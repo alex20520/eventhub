@@ -1,0 +1,92 @@
+name: eventhub-doubles
+
+# Тестовые двойники внешних сервисов EventHub: платёжный шлюз, API партнёра и почта.
+# Запуск: cp .env.example .env && docker compose up -d --build
+
+x-node-double: &node-double
+  build: ./doubles
+  image: eventhub-doubles-node:1.0
+  env_file: .env
+  restart: unless-stopped
+
+services:
+  gateway:
+    <<: *node-double
+    command: ["node", "src/gateway.js"]
+    environment:
+      STATE_FILE: /data/gateway.json
+    ports:
+      - "${GATEWAY_PORT:-8081}:8080"
+    volumes:
+      - gateway-data:/data
+    # Чтобы уведомления доходили до вашего сервиса, запущенного на хосте: http://host.docker.internal:<порт>/...
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  partner:
+    <<: *node-double
+    command: ["node", "src/partner.js"]
+    environment:
+      STATE_FILE: /data/partner.json
+    ports:
+      - "${PARTNER_PORT:-8082}:8080"
+    volumes:
+      - partner-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Почтовый сервер: принимает все письма и показывает их в веб-интерфейсе.
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_MAX_MESSAGES: "20000"
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    volumes:
+      - mailpit-data:/data
+    restart: unless-stopped
+
+  # SMTP для вашего сервиса идёт через Toxiproxy: так почта бывает медленной и недоступной, как в ТЗ.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    ports:
+      - "${SMTP_PORT:-1025}:1025"
+      - "${TOXIPROXY_API_PORT:-8474}:8474"
+    depends_on:
+      - mailpit
+    networks:
+      default:
+        aliases:
+          - smtp
+    restart: unless-stopped
+
+  # Включает и выключает сбои почты по расписанию из .env.
+  mail-chaos:
+    <<: *node-double
+    command: ["node", "src/mail-chaos.js"]
+    depends_on:
+      - toxiproxy
+
+volumes:
+  gateway-data:
+  partner-data:
+  mailpit-data:
+
+networks:
+  default:
+    # Имя фиксировано: ваш docker compose может подключиться к этой сети как к внешней.
+    name: eventhub-doubles
