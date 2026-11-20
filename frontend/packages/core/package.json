@@ -1,0 +1,35 @@
+{
+    "name": "@repo/core",
+    "version": "1.0.0",
+    "description": "",
+    "keywords": [],
+    "license": "ISC",
+    "author": "",
+    "main": "index.js",
+    "scripts": {
+        "add": "npx shadcn@latest add"
+    },
+    "dependencies": {
+        "@base-ui/react": "1.9.0",
+        "@maskito/core": "5.6.1",
+        "@maskito/kit": "5.6.1",
+        "@maskito/phone": "5.6.1",
+        "@maskito/react": "5.6.1",
+        "@tanstack/react-form": "1.33.5",
+        "isomorphic-dompurify": "4.7.0",
+        "libphonenumber-js": "1.13.16",
+        "zod": "4.6.7"
+    },
+    "peerDependencies": {
+        "@vitest/browser": "*",
+        "class-variance-authority": "^0",
+        "clsx": "^2",
+        "lucide-react": "*",
+        "next": "^16",
+        "react": "^19",
+        "react-dom": "^19",
+        "tailwind-merge": "^3",
+        "vitest": "^5",
+        "vitest-browser-react": "^2"
+    }
+}

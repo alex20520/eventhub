@@ -1,0 +1,192 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import './tokens.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@plugin '@tailwindcss/typography';
+
+@theme inline {
+    --font-sans: var(--eventhub-font-body);
+    --font-display: var(--eventhub-font-display);
+    --font-mono: var(--eventhub-font-mono);
+    --text-xs: var(--eventhub-text-xs);
+    --text-sm: var(--eventhub-text-sm);
+    --text-base: var(--eventhub-text-md);
+    --text-lg: var(--eventhub-text-lg);
+    --text-xl: var(--eventhub-text-xl);
+    --text-2xl: var(--eventhub-text-2xl);
+    --text-3xl: var(--eventhub-text-3xl);
+    --text-hero: var(--eventhub-text-hero);
+    --text-hero-mobile: var(--eventhub-text-hero-mobile);
+    --text-section-mobile: var(--eventhub-text-section-mobile);
+    --text-display: var(--eventhub-text-display);
+    --radius-xs: var(--eventhub-radius-xs);
+    --radius-sm: var(--eventhub-radius-sm);
+    --radius-md: var(--eventhub-radius-md);
+    --radius-lg: var(--eventhub-radius-lg);
+    --radius-xl: var(--eventhub-radius-xl);
+    --shadow-xs: var(--eventhub-shadow-xs);
+    --shadow-sm: var(--eventhub-shadow-sm);
+    --shadow-lg: var(--eventhub-shadow-lg);
+
+    --color-background: var(--canvas);
+    --color-foreground: var(--ink);
+    --color-border: var(--line);
+    --color-input: var(--line-strong);
+    --color-ring: var(--focus);
+    --color-card: var(--surface);
+    --color-card-foreground: var(--ink);
+    --color-popover: var(--surface-raised);
+    --color-popover-foreground: var(--ink);
+    --color-primary: var(--action);
+    --color-primary-foreground: var(--action-ink);
+    --color-primary-hover: var(--action-hover);
+    --color-primary-active: var(--action-active);
+    --color-secondary: var(--surface-inverse);
+    --color-secondary-foreground: var(--ink-inverse);
+    --color-muted: var(--canvas-deep);
+    --color-muted-foreground: var(--ink-secondary);
+    --color-accent: var(--action-soft);
+    --color-accent-foreground: var(--action-hover);
+    --color-destructive: var(--danger);
+    --color-destructive-foreground: var(--surface-raised);
+    --color-destructive-soft: var(--danger-soft);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+    --color-overlay: var(--overlay);
+}
+
+@theme {
+    --animate-accordion-down: accordion-down 0.2s ease-out;
+    --animate-accordion-up: accordion-up 0.2s ease-out;
+
+    @keyframes accordion-down {
+        from {
+            height: 0;
+        }
+        to {
+            height: var(--radix-accordion-content-height);
+        }
+    }
+    @keyframes accordion-up {
+        from {
+            height: var(--radix-accordion-content-height);
+        }
+        to {
+            height: 0;
+        }
+    }
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--line);
+    }
+
+    html,
+    body {
+        overscroll-behavior: none;
+    }
+
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        @apply bg-background font-sans text-foreground;
+        min-width: 320px;
+        line-height: var(--eventhub-leading-body);
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+    }
+
+    #__next {
+        @apply h-full;
+    }
+}
+
+/* EventHub v3 dark theme: the same semantic tokens, dark values. */
+[data-theme='dark'] {
+    color-scheme: dark;
+    --canvas: #161713;
+    --canvas-deep: #20211c;
+    --surface: #1d1e1a;
+    --surface-raised: #252620;
+    --surface-inverse: #f2eee4;
+    --ink: #f2eee4;
+    --ink-secondary: #c2c0b6;
+    --ink-tertiary: #9c9d92;
+    --ink-inverse: #20211d;
+    --line: #383a32;
+    --line-strong: #5b5e52;
+    --action: #ff8054;
+    --action-hover: #ff9877;
+    --action-active: #e9683e;
+    --action-ink: #23150f;
+    --action-soft: #41271c;
+    --focus: #8cafff;
+    --success: #85d7a4;
+    --success-soft: #1c3827;
+    --warning: #f2c66d;
+    --warning-soft: #3a301b;
+    --danger: #ff9d8e;
+    --danger-soft: #40241f;
+    --info: #a9c2ff;
+    --info-soft: #222f4b;
+    --neutral-soft: #2b2d26;
+    --online: #83d8cd;
+    --online-soft: #193733;
+    --poster-lime: #d9ed82;
+    --poster-blue: #a9c5ff;
+    --poster-orange: #ff9a69;
+    --poster-pink: #f0b5c8;
+    /* Hero stays dark in both themes; on the dark canvas it is lifted so the panel reads as a block. */
+    --eventhub-hero-surface: #2a2c24;
+    --eventhub-hero-ink: #fffdf8;
+    --overlay: rgb(0 0 0 / 68%);
+    --eventhub-shadow-xs: 0 1px 1px rgb(0 0 0 / 20%);
+    --eventhub-shadow-sm: 0 8px 24px rgb(0 0 0 / 24%);
+    --eventhub-shadow-lg: 0 28px 80px rgb(0 0 0 / 45%);
+}
+
+@utility eventhub-container {
+    width: min(100%, var(--content));
+    margin-inline: auto;
+    padding-inline: 14px;
+
+    @media (width > 380px) {
+        padding-inline: 18px;
+    }
+
+    @media (width >= 768px) {
+        padding-inline: 24px;
+    }
+
+    @media (width > 900px) {
+        padding-inline: 32px;
+    }
+}
+
+@utility container {
+    margin-inline: auto;
+    padding-inline: 2rem;
+    @media (width >= --theme(--breakpoint-sm)) {
+        max-width: none;
+    }
+    @media (width >= 1400px) {
+        max-width: 1400px;
+    }
+}

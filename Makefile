@@ -1,7 +1,90 @@
-.PHONY: up down logs ps smoke reset calm chaos-default
+.DEFAULT_GOAL := help
+.PHONY: help up down logs ps smoke reset calm chaos-default
 
-# Порты берём из .env (как docker compose); если .env нет, он создаётся из .env.example по правилу ниже.
--include .env
+# Полный стенд: приложения EventHub, БД, прокси и двойники внешних сервисов.
+APP_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.app.yml
+.PHONY: bootstrap app-up app-down app-logs app-ps app-smoke sync
+.PHONY: frontend-deps backend-deps backend-migrate backend-migrations
+.PHONY: bitrix-migrate bitrix-migrations bitrix-seed
+.PHONY: bitrix-test proxy-test
+
+## Показать справку по командам (также выводится при запуске make без аргументов).
+help:
+	@awk '/^## / {description = substr($$0, 4); next} /^[[:alnum:]_.-]+:/ {if (description != "") {split($$0, parts, ":"); printf "  %-22s %s\n", parts[1], description} description = ""}' $(firstword $(MAKEFILE_LIST))
+
+## Проверить целостность истории миграций Битрикса без БД; нужен образ после bootstrap.
+bitrix-test:
+	docker run --rm --entrypoint php -v "$(CURDIR)/bitrix:/project:ro" eventhub-bitrix-dev -d display_errors=1 /project/tests/migration-plan.php
+
+## Проверить смену IP сервисов без перезапуска прокси; нужны Docker и Python 3.
+proxy-test:
+	python3 scripts/check-proxy-dns.py
+
+## Применить новые миграции Битрикса на запущенном стенде.
+bitrix-migrate:
+	$(APP_COMPOSE) exec -T bitrix php /opt/eventhub/migrate.php up
+
+## Показать статус миграций Битрикса на запущенном стенде.
+bitrix-migrations:
+	$(APP_COMPOSE) exec -T bitrix php /opt/eventhub/migrate.php status
+
+## Создать отсутствующее тестовое мероприятие, сохранив существующий контент.
+bitrix-seed:
+	$(APP_COMPOSE) exec -T bitrix php /opt/eventhub/seed.php
+
+## Подготовить и запустить полный стенд: зависимости, CMS, миграции и импорт мероприятия.
+# Использовать при первом запуске; повторный запуск сохраняет данные в томах.
+bootstrap:
+	bash scripts/bootstrap.sh
+
+## Запустить подготовленный полный стенд и дождаться готовности, без установки зависимостей.
+app-up: .env
+	$(APP_COMPOSE) up -d --wait --wait-timeout 120
+
+## Остановить полный стенд и удалить его контейнеры и сеть, сохранив тома с данными.
+app-down:
+	$(APP_COMPOSE) down
+
+## Смотреть логи полного стенда; Ctrl+C завершает просмотр.
+app-logs:
+	$(APP_COMPOSE) logs -f --tail=100
+
+## Показать состояние контейнеров полного стенда.
+app-ps:
+	$(APP_COMPOSE) ps -a
+
+## Установить зависимости frontend по lock-файлу и перезапустить сервис после bootstrap.
+frontend-deps:
+	$(APP_COMPOSE) stop frontend
+	$(APP_COMPOSE) run --rm --no-deps frontend npm ci
+	$(APP_COMPOSE) up -d --wait --wait-timeout 120 frontend
+
+## Установить зависимости backend по lock-файлу и перезапустить API после bootstrap.
+backend-deps:
+	$(APP_COMPOSE) stop api
+	$(APP_COMPOSE) run --rm --no-deps api composer install --no-interaction
+	$(APP_COMPOSE) up -d --no-deps api
+
+## Применить новые миграции Symfony к PostgreSQL на запущенном стенде.
+backend-migrate:
+	$(APP_COMPOSE) exec -T api php bin/console doctrine:migrations:migrate --no-interaction
+
+## Показать статус миграций Symfony на запущенном стенде.
+backend-migrations:
+	$(APP_COMPOSE) exec -T api php bin/console doctrine:migrations:status --no-interaction
+
+## Проверить запущенные API, БД, страницу мероприятия, защиту Bitrix API и маршруты прокси.
+app-smoke:
+	bash scripts/smoke-app.sh
+
+## Вручную импортировать актуальные мероприятия из Битрикса в Symfony на запущенном стенде.
+sync:
+	$(APP_COMPOSE) exec -T api php bin/console app:events:sync
+
+# Порты берём из существующего .env; команды запуска создают его по правилу ниже.
+ifneq ($(wildcard .env),)
+include .env
+endif
 GATEWAY_PORT ?= 8081
 PARTNER_PORT ?= 8082
 MAILPIT_UI_PORT ?= 8025
@@ -12,34 +95,38 @@ PARTNER ?= http://localhost:$(PARTNER_PORT)
 MAILPIT ?= http://localhost:$(MAILPIT_UI_PORT)
 TOXIPROXY ?= http://localhost:$(TOXIPROXY_API_PORT)
 
+## Создать корневой .env из шаблона, если файла ещё нет.
 .env:
 	cp .env.example .env
 
-## Поднять все двойники
+## Собрать и запустить двойники: платёжный шлюз, партнёра, почту и имитацию сбоев.
 up: .env
 	docker compose up -d --build
 
-## Остановить
+## Остановить и удалить контейнеры и сеть двойников, сохранив тома с данными.
 down:
 	docker compose down
 
+## Смотреть последние 100 строк логов двойников и новые записи; Ctrl+C завершает просмотр.
 logs:
 	docker compose logs -f --tail=100
 
+## Показать состояние контейнеров двойников.
 ps:
 	docker compose ps
 
-## Быстрая проверка, что всё живое
+## Проверить двойники: создать и оплатить тестовый платёж, выпустить билет, проверить почту.
 smoke: .env
 	./scripts/smoke.sh
 
-## Очистить платежи, билеты и письма
+## Удалить тестовые платежи, билеты и письма из двойников; данные EventHub не очищаются.
 reset:
 	curl -fsS -X POST $(GATEWAY)/_admin/reset && echo
 	curl -fsS -X POST $(PARTNER)/_admin/reset && echo
 	curl -fsS -X DELETE $(MAILPIT)/api/v1/messages >/dev/null && echo "mailpit: очищено"
 
-## Выключить все сбои до перезапуска (для локальной отладки)
+## Отключить сбои шлюза и партнёра, остановить имитацию сбоев почты и включить SMTP.
+# Для локальной отладки; вернуть настройки командой make chaos-default.
 calm:
 	curl -fsS -X PUT $(GATEWAY)/_admin/chaos -H 'Content-Type: application/json' \
 	  -d '{"error_rate":0,"timeout_rate":0,"webhook_late_rate":0,"webhook_duplicate_rate":0}' && echo
@@ -49,7 +136,8 @@ calm:
 	-curl -fsS -X DELETE $(TOXIPROXY)/proxies/smtp/toxics/slow
 	curl -fsS -X POST $(TOXIPROXY)/proxies/smtp -H 'Content-Type: application/json' -d '{"enabled":true}' && echo
 
-## Вернуть сбои из .env
+## Вернуть настройки сбоев шлюза и партнёра из окружения контейнеров и запустить сбои почты.
+# После изменения .env сначала пересоздать контейнеры командой make up.
 chaos-default:
 	curl -fsS -X POST $(GATEWAY)/_admin/chaos/reset && echo
 	curl -fsS -X POST $(PARTNER)/_admin/chaos/reset && echo

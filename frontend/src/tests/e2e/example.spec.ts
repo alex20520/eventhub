@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test'
+
+test('главная страница показывает заголовок Next Starter', async ({ page }) => {
+    await page.goto('/')
+
+    await expect(page.getByRole('heading')).toContainText('Next Starter')
+})
+
+test('health endpoint сообщает о работоспособности приложения', async ({ request }) => {
+    const healthResponse = await request.get('/api/health')
+
+    expect(healthResponse.ok()).toBe(true)
+    expect(await healthResponse.json()).toEqual({ message: 'OK' })
+})
+
+test('readiness endpoint сообщает о готовности приложения принимать трафик', async ({
+    request,
+}) => {
+    const readinessResponse = await request.get('/api/ready')
+
+    expect(readinessResponse.ok()).toBe(true)
+    expect(await readinessResponse.json()).toEqual({ message: 'OK' })
+})
+
+test('metrics endpoint отдаёт метрики Prometheus как текст', async ({ request }) => {
+    const metricsResponse = await request.get('/api/metrics')
+
+    expect(metricsResponse.ok()).toBe(true)
+    expect(metricsResponse.headers()['content-type']).toContain('text/plain')
+})
+
+test('неизвестный маршрут отвечает статусом 404 и показывает страницу ошибки', async ({ page }) => {
+    await page.setExtraHTTPHeaders({ 'Accept-Language': 'en' })
+    const response = await page.goto('/unknown-route-for-e2e')
+
+    expect(response?.status()).toBe(404)
+    const html = await response?.text()
+    expect(html?.match(/<html\b/g)).toHaveLength(1)
+    expect(html?.match(/<body\b/g)).toHaveLength(1)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
+})
+
+test('метаданные страниц соответствуют языку интерфейса', async ({ page }) => {
+    await page.setExtraHTTPHeaders({ 'Accept-Language': 'en' })
+
+    for (const [path, title, description] of [
+        ['/', 'EventHub', 'EventHub. Events worth attending.'],
+        ['/affiche', 'Events · EventHub', 'Browse events on EventHub.'],
+        ['/cabinet', 'My events · EventHub', 'Your participant account on EventHub.'],
+        ['/events/metadata-check-missing', 'Event · EventHub', 'Event details on EventHub.'],
+    ] as const) {
+        await page.goto(path)
+        await expect(page).toHaveTitle(title)
+        await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+            'content',
+            description,
+        )
+    }
+})

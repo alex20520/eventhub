@@ -1,0 +1,14 @@
+{
+    "name": "eventhub/bitrix",
+    "description": "EventHub Bitrix integration",
+    "type": "project",
+    "require": {
+        "php": "^8.4",
+        "ext-mysqli": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "EventHub\\": "local/modules/eventhub/lib/"
+        }
+    }
+}

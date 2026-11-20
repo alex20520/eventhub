@@ -1,0 +1,129 @@
+services:
+  frontend-cache-init:
+    image: node:24.22.3-alpine
+    user: "0:0"
+    # Only the generated cache is writable here; the source tree is not mounted.
+    command: [chown, -R, "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}", /cache]
+    volumes:
+      - frontend-next-cache:/cache
+
+  frontend:
+    image: node:24.22.3-alpine
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    env_file: ./frontend/.env
+    environment:
+      BACK_INTERNAL_URL: http://api:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+      npm_config_cache: /tmp/npm-cache
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      # Isolate container builds from host .next files and their ownership.
+      - type: volume
+        source: frontend-next-cache
+        target: /app/.next
+        volume:
+          nocopy: true
+    depends_on:
+      frontend-cache-init:
+        condition: service_completed_successfully
+    command: [./node_modules/.bin/next, dev, --webpack, --hostname, 0.0.0.0]
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  proxy:
+    image: nginx:stable-alpine
+    volumes:
+      - ./infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${APP_PORT:-8080}:80"
+    depends_on: [frontend, api, bitrix]
+
+  bitrix-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: bitrix
+      MYSQL_USER: bitrix
+      MYSQL_PASSWORD: ${BITRIX_DB_PASSWORD:-bitrix_local}
+      MYSQL_ROOT_PASSWORD: ${BITRIX_DB_ROOT_PASSWORD:-bitrix_root_local}
+    volumes:
+      - bitrix-db-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'mysqladmin ping -h localhost -u root -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  bitrix:
+    build: ./bitrix
+    image: eventhub-bitrix-dev
+    volumes:
+      - bitrix-files:/var/www/html
+      - ./bitrix/local:/var/www/html/local:ro
+      - ./bitrix/scripts:/opt/eventhub:ro
+    environment:
+      BITRIX_DB_PASSWORD: ${BITRIX_DB_PASSWORD:-bitrix_local}
+      BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
+      BITRIX_ADMIN_PASSWORD: ${BITRIX_ADMIN_PASSWORD:-EventHub-local-2026!}
+    ports:
+      - "${BITRIX_PORT:-8088}:80"
+    depends_on:
+      bitrix-db:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: eventhub
+      POSTGRES_USER: eventhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eventhub_local}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U eventhub -d eventhub"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./backend
+    image: eventhub-api-dev
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: dev
+      APP_DEBUG: "0"
+      APP_SECRET: ${APP_SECRET:-local_development_only}
+      DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
+      BITRIX_API_URL: http://bitrix/local/api/events.php
+      BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
+      COMPOSER_HOME: /tmp/composer
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, php, -r, "exit(@file_get_contents('http://localhost:8000/ready') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  frontend-next-cache:
+  postgres-data:
+  bitrix-db-data:
+  bitrix-files:
+
+networks:
+  default:
+    name: ${EVENTHUB_NETWORK:-eventhub-doubles}
