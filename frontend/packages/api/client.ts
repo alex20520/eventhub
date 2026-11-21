@@ -21,13 +21,15 @@ export interface Config extends Omit<RequestInit, 'body' | 'headers' | 'method'>
 
 export interface RequestOptions extends Config {
     body?: unknown
+    contentType?: { request?: string; response?: string }
     method: string
     path?: Record<string, unknown>
     query?: Record<string, unknown>
+    security?: { scheme: string; type: 'http' }[]
     styles?: { query?: Record<string, ParameterStyle> }
     throwOnError?: boolean
     url: string
-    validator?: { error?: Validator; response?: Validator }
+    validator?: { error?: Record<number, Validator> | Validator; response?: Validator }
 }
 
 export type Options<
@@ -67,7 +69,12 @@ interface ClientResult {
 type MethodOptions = Omit<RequestOptions, 'method'>
 
 export interface Client {
-    (options: RequestOptions): Promise<ClientResult>
+    <
+        TResponses extends Record<string, unknown> = Record<string, unknown>,
+        ThrowOnError extends boolean = false,
+    >(
+        options: RequestOptions,
+    ): Promise<RequestResult<TResponses, ThrowOnError>>
     delete: (options: MethodOptions) => Promise<ClientResult>
     get: (options: MethodOptions) => Promise<ClientResult>
     getConfig: () => Config
@@ -138,17 +145,35 @@ function requestHeaders(defaultHeaders: HeadersInit | undefined, headers: Header
     return result
 }
 
+async function responsePayload(response: Response): Promise<unknown> {
+    if (response.status === 204) {
+        return undefined
+    }
+
+    const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim()
+    const isJson = contentType === 'application/json' || contentType?.endsWith('+json') === true
+
+    return isJson ? response.json() : response.text()
+}
+
 export function createClient(override: Config = {}): Client {
     let defaults: Config = { ...createClientConfig(override), ...override }
 
-    const request = async (options: RequestOptions): Promise<ClientResult> => {
+    const request = async <
+        TResponses extends Record<string, unknown> = Record<string, unknown>,
+        ThrowOnError extends boolean = false,
+    >(
+        options: RequestOptions,
+    ): Promise<RequestResult<TResponses, ThrowOnError>> => {
         const {
             baseUrl = '',
             body,
+            contentType: _contentType,
             fetch = globalThis.fetch,
             headers,
             path,
             query,
+            security: _security,
             styles,
             throwOnError = false,
             url,
@@ -170,25 +195,40 @@ export function createClient(override: Config = {}): Client {
                 body: body === undefined ? undefined : JSON.stringify(body),
                 headers: mergedHeaders,
             })
-            const payload: unknown = response.status === 204 ? undefined : await response.json()
+            const payload = await responsePayload(response)
 
             if (!response.ok) {
+                const configuredValidator = validator?.error
+                const errorValidator =
+                    configuredValidator !== undefined && 'parse' in configuredValidator
+                        ? configuredValidator
+                        : configuredValidator?.[response.status]
+                const errorPayload = errorValidator?.parse(payload) ?? payload
+
                 if (throwOnError) {
-                    throw payload
+                    throw errorPayload
                 }
-                return { data: undefined, error: payload, response }
+
+                const result = { data: undefined, error: errorPayload, response }
+
+                return result as RequestResult<TResponses, ThrowOnError>
             }
 
             const data =
                 response.status === 204
                     ? undefined
                     : (validator?.response?.parse(payload) ?? payload)
-            return { data, error: undefined, response }
+            const result = { data, error: undefined, response }
+
+            return result as RequestResult<TResponses, ThrowOnError>
         } catch (error) {
             if (throwOnError) {
                 throw error
             }
-            return { data: undefined, error, response }
+
+            const result = { data: undefined, error, response }
+
+            return result as RequestResult<TResponses, ThrowOnError>
         }
     }
 

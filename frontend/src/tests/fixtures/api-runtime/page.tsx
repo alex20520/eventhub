@@ -1,26 +1,26 @@
-import { getPetById } from '@repo/api'
-import { pets } from '@repo/api/cache-tags'
-import { zPet } from '@repo/api/schemas'
+import { getEvent } from '@repo/api'
+import { events } from '@repo/api/cache-tags'
+import { zEventResponse } from '@repo/api/schemas'
 import { connection } from 'next/server'
 import { Suspense } from 'react'
 
-import { BrowserPet } from './client'
+import { BrowserEvent } from './client'
 
-async function ServerPet() {
+async function ServerEvent() {
     await connection()
-    const { data, response } = await getPetById({
+    const { data, response } = await getEvent({
         headers: { cookie: 'mock-mode=true' },
-        path: { petId: 'server' },
+        path: { sourceId: 'server' },
         throwOnError: true,
     })
-    const pet = zPet.parse(data)
+    const event = zEventResponse.parse(data)
     return (
         <main>
             <h1>API runtime smoke</h1>
-            <output aria-label="Server SDK">{pet.name}</output>
+            <output aria-label="Server SDK">{event.event.title}</output>
             <output aria-label="Mock response">{response.headers.get('x-mock-mode')}</output>
-            <output aria-label="Cache tag">{pets.petTag({ petId: pet.id })}</output>
-            <BrowserPet />
+            <output aria-label="Cache tag">{events.eventTag({ sourceId: event.event.sourceId })}</output>
+            <BrowserEvent />
         </main>
     )
 }
@@ -28,7 +28,7 @@ async function ServerPet() {
 export default function ApiRuntimePage() {
     return (
         <Suspense fallback={<p>Loading API runtime</p>}>
-            <ServerPet />
+            <ServerEvent />
         </Suspense>
     )
 }

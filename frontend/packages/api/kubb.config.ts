@@ -12,7 +12,28 @@ export default defineConfig({
             enum: { constCasing: 'pascalCase', type: 'asConst', typeSuffix: '' },
             output: { barrel: { type: 'named' }, path: 'types' },
         }),
-        pluginZod({ output: { barrel: { type: 'named' }, path: 'schemas' } }),
+        pluginZod({
+            output: { barrel: { type: 'named' }, path: 'schemas' },
+            printer: {
+                nodes: {
+                    object(node) {
+                        // A default does not make a required OpenAPI property optional.
+                        // Only change Zod printing; retain metadata for types and Faker.
+                        return this.base({
+                            ...node,
+                            properties: node.properties.map((property) =>
+                                property.required
+                                    ? {
+                                          ...property,
+                                          schema: { ...property.schema, default: undefined },
+                                      }
+                                    : property,
+                            ),
+                        })
+                    },
+                },
+            },
+        }),
         pluginClient({
             importPath: '../../client',
             output: { barrel: { type: 'named' }, path: 'clients' },
@@ -30,7 +51,7 @@ export default defineConfig({
     // Redocly validates the canonical 3.2 contract before this adapter runs.
     // Kubb's validator accepts only 2.0/3.0/3.1; parity checks cover our 3.2 subset.
     adapter: adapterOas({
-        dateType: 'string',
+        dateType: 'stringOffset',
         emptySchemaType: 'unknown',
         integerType: 'number',
         unknownType: 'unknown',

@@ -63,7 +63,7 @@ function createRequestFaker() {
 export async function getMockResponse(config: MockRequestConfig, scenario?: BaseMockScenarioName) {
     const method = normalizeMethod(config.method)
     const path = normalizePath(config.url)
-    const route =
+    const route: MockRoute | undefined =
         getMockScenarioRoute(method, path, scenario) ??
         mockRoutes.find((item) => item.method === method && item.pattern.test(path))
 

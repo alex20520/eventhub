@@ -1,5 +1,5 @@
 import { en, Faker } from '@faker-js/faker'
-import * as mocks from '@repo/api/mocks'
+import * as mocks from './petstore-codegen/mocks'
 import {
     zCreatePet,
     zDeletePetResponse,
@@ -7,7 +7,7 @@ import {
     zPetPage,
     zProblem,
     zUpdatePet,
-} from '@repo/api/schemas'
+} from './petstore-codegen/schema-facade'
 import * as allure from 'allure-js-commons'
 import { describe, expect, it } from 'vitest'
 
@@ -43,7 +43,8 @@ describe('схемы и Faker через публичные facets', () => {
             name: 'Pixel',
             status: 'available',
         })
-        expect(zUpdatePet.parse({})).toStrictEqual({})
+        expect(zUpdatePet.parse({ name: 'Pixel II' })).toStrictEqual({ name: 'Pixel II' })
+        expect(zUpdatePet.safeParse({}).success).toBe(false)
         expect(zDeletePetResponse.safeParse(undefined).success).toBe(true)
         expect(zDeletePetResponse.safeParse({}).success).toBe(false)
     })

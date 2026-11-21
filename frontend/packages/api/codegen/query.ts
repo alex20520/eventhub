@@ -2,12 +2,7 @@
 
 import type { Client, Options, RequestResult } from '../client'
 
-import {
-    infiniteQueryOptions,
-    queryOptions,
-    type InfiniteData,
-    type UseMutationOptions,
-} from '@tanstack/react-query'
+import { queryOptions } from '@tanstack/react-query'
 
 import { client } from '../client'
 interface KeyOptions {
@@ -53,23 +48,23 @@ export function createQueryKey(
         },
     ] as const
 }
-import type { FindPetsByStatusOptions, FindPetsByStatusResponses } from './types/FindPetsByStatus'
+import type { GetEventOptions, GetEventResponses } from './types/GetEvent'
 
-import { findPetsByStatus } from './clients/findPetsByStatus'
-type FindPetsByStatusError = Exclude<RequestResult<FindPetsByStatusResponses>['error'], undefined>
-export const findPetsByStatusQueryKey = (options: Options<FindPetsByStatusOptions> = {}) =>
-    createQueryKey('findPetsByStatus', options, ['pets'])
-export const findPetsByStatusOptions = (options: Options<FindPetsByStatusOptions> = {}) =>
+import { getEvent } from './clients/getEvent'
+type GetEventError = Exclude<RequestResult<GetEventResponses>['error'], undefined>
+export const getEventQueryKey = (options: Options<GetEventOptions>) =>
+    createQueryKey('getEvent', options, ['Events'])
+export const getEventOptions = (options: Options<GetEventOptions>) =>
     queryOptions<
-        RequestResult<FindPetsByStatusResponses, true>['data'],
-        FindPetsByStatusError,
-        RequestResult<FindPetsByStatusResponses, true>['data'],
-        ReturnType<typeof findPetsByStatusQueryKey>
+        RequestResult<GetEventResponses, true>['data'],
+        GetEventError,
+        RequestResult<GetEventResponses, true>['data'],
+        ReturnType<typeof getEventQueryKey>
     >({
-        queryKey: findPetsByStatusQueryKey(options),
+        queryKey: getEventQueryKey(options),
         queryFn: async ({ queryKey, signal }) =>
             (
-                await findPetsByStatus({
+                await getEvent({
                     ...options,
                     baseUrl: queryKey[0].baseUrl,
                     signal,
@@ -77,102 +72,3 @@ export const findPetsByStatusOptions = (options: Options<FindPetsByStatusOptions
                 })
             ).data,
     })
-export const findPetsByStatusInfiniteQueryKey = (options: Options<FindPetsByStatusOptions> = {}) =>
-    createQueryKey('findPetsByStatus', options, ['pets'], true)
-export const findPetsByStatusInfiniteOptions = (options: Options<FindPetsByStatusOptions> = {}) =>
-    infiniteQueryOptions<
-        RequestResult<FindPetsByStatusResponses, true>['data'],
-        FindPetsByStatusError,
-        InfiniteData<RequestResult<FindPetsByStatusResponses, true>['data'], number>,
-        ReturnType<typeof findPetsByStatusInfiniteQueryKey>,
-        number
-    >({
-        initialPageParam: 0,
-        getNextPageParam: () => undefined,
-        queryKey: findPetsByStatusInfiniteQueryKey(options),
-        queryFn: async ({ queryKey, signal, pageParam }) =>
-            (
-                await findPetsByStatus({
-                    ...options,
-                    baseUrl: queryKey[0].baseUrl,
-                    query: { ...options.query, offset: pageParam },
-                    signal,
-                    throwOnError: true,
-                })
-            ).data,
-    })
-import type { CreatePetOptions, CreatePetResponses } from './types/CreatePet'
-
-import { createPet } from './clients/createPet'
-type CreatePetError = Exclude<RequestResult<CreatePetResponses>['error'], undefined>
-export const createPetMutationKey = (options: Partial<Options<CreatePetOptions>> = {}) =>
-    createQueryKey('createPet', options, ['pets'])
-export const createPetMutation = (
-    options: Partial<Options<CreatePetOptions>> = {},
-): UseMutationOptions<
-    RequestResult<CreatePetResponses, true>['data'],
-    CreatePetError,
-    Options<CreatePetOptions>
-> => ({
-    mutationKey: createPetMutationKey(options),
-    mutationFn: async (variables) =>
-        (await createPet({ ...options, ...variables, throwOnError: true })).data,
-})
-import type { GetPetByIdOptions, GetPetByIdResponses } from './types/GetPetById'
-
-import { getPetById } from './clients/getPetById'
-type GetPetByIdError = Exclude<RequestResult<GetPetByIdResponses>['error'], undefined>
-export const getPetByIdQueryKey = (options: Options<GetPetByIdOptions>) =>
-    createQueryKey('getPetById', options, ['pets'])
-export const getPetByIdOptions = (options: Options<GetPetByIdOptions>) =>
-    queryOptions<
-        RequestResult<GetPetByIdResponses, true>['data'],
-        GetPetByIdError,
-        RequestResult<GetPetByIdResponses, true>['data'],
-        ReturnType<typeof getPetByIdQueryKey>
-    >({
-        queryKey: getPetByIdQueryKey(options),
-        queryFn: async ({ queryKey, signal }) =>
-            (
-                await getPetById({
-                    ...options,
-                    baseUrl: queryKey[0].baseUrl,
-                    signal,
-                    throwOnError: true,
-                })
-            ).data,
-    })
-import type { UpdatePetOptions, UpdatePetResponses } from './types/UpdatePet'
-
-import { updatePet } from './clients/updatePet'
-type UpdatePetError = Exclude<RequestResult<UpdatePetResponses>['error'], undefined>
-export const updatePetMutationKey = (options: Partial<Options<UpdatePetOptions>> = {}) =>
-    createQueryKey('updatePet', options, ['pets'])
-export const updatePetMutation = (
-    options: Partial<Options<UpdatePetOptions>> = {},
-): UseMutationOptions<
-    RequestResult<UpdatePetResponses, true>['data'],
-    UpdatePetError,
-    Options<UpdatePetOptions>
-> => ({
-    mutationKey: updatePetMutationKey(options),
-    mutationFn: async (variables) =>
-        (await updatePet({ ...options, ...variables, throwOnError: true })).data,
-})
-import type { DeletePetOptions, DeletePetResponses } from './types/DeletePet'
-
-import { deletePet } from './clients/deletePet'
-type DeletePetError = Exclude<RequestResult<DeletePetResponses>['error'], undefined>
-export const deletePetMutationKey = (options: Partial<Options<DeletePetOptions>> = {}) =>
-    createQueryKey('deletePet', options, ['pets'])
-export const deletePetMutation = (
-    options: Partial<Options<DeletePetOptions>> = {},
-): UseMutationOptions<
-    RequestResult<DeletePetResponses, true>['data'],
-    DeletePetError,
-    Options<DeletePetOptions>
-> => ({
-    mutationKey: deletePetMutationKey(options),
-    mutationFn: async (variables) =>
-        (await deletePet({ ...options, ...variables, throwOnError: true })).data,
-})

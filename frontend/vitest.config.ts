@@ -128,7 +128,7 @@ export default defineConfig({
                 extends: true,
                 test: {
                     name: 'unit',
-                    exclude: testExclude,
+                    exclude: [...testExclude, '**/*.component.test.{ts,tsx}'],
                     environment: 'node',
                     include: ['**/*.unit.test.{ts,tsx}', 'packages/**/*.test.ts'],
                     setupFiles: ['./src/tests/setup-env.ts', './src/tests/setup-allure-unit.ts'],
@@ -138,7 +138,7 @@ export default defineConfig({
                 extends: true,
                 test: {
                     name: 'component',
-                    exclude: testExclude,
+                    exclude: [...testExclude, '**/*.unit.test.{ts,tsx}'],
                     browser: {
                         enabled: true,
                         headless: true,

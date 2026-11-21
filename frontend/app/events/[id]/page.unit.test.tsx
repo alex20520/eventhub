@@ -11,7 +11,7 @@ vi.mock('#/env/server', () => ({
 vi.mock('#/observability/logger', () => ({ default: { error: vi.fn() } }))
 
 describe('обработка ответа API на странице мероприятия', () => {
-    it('показывает локальную ошибку с повтором и ID запроса для зоны Factory', async () => {
+    it('показывает локальную ошибку с повтором и ID запроса для некорректной зоны', async () => {
         vi.mocked(fetch).mockResolvedValue(
             Response.json({
                 schemaVersion: 1,
@@ -20,7 +20,7 @@ describe('обработка ответа API на странице меропр
                     title: 'EventHub',
                     description: 'Event description',
                     startsAt: '2026-12-10T10:00:00+03:00',
-                    timezone: 'Factory',
+                    timezone: 'Invalid/Zone',
                     capacity: 120,
                 },
             }),

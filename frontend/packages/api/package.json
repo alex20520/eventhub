@@ -17,13 +17,14 @@
         "access": "public"
     },
     "scripts": {
-        "bundle": "redocly bundle openapi/openapi.yaml -o bundled.yaml",
+        "bundle": "redocly bundle --config redocly.yaml eventhub@v1 -o bundled.yaml",
         "format:generated": "oxfmt codegen && oxfmt codegen",
         "gen": "npm run lint:openapi && npm run bundle && npm run generate:client && npm run generate:helpers && npm run format:generated && npm --prefix ../.. run tsc",
         "gen:check": "tsx generators/check-generated.ts",
         "generate:client": "kubb generate",
         "generate:helpers": "tsx generators/run-post-generate.ts",
-        "lint:openapi": "redocly lint",
+        "gen:petstore": "redocly lint --config redocly.petstore.yaml && redocly bundle --config redocly.petstore.yaml petstore@v1 -o var/petstore.yaml && kubb generate --config kubb.petstore.config.ts && tsx generators/run-post-generate.ts petstore-codegen var/petstore.yaml && oxfmt petstore-codegen && oxfmt petstore-codegen",
+        "lint:openapi": "redocly lint --config redocly.yaml",
         "test": "vitest run --root ../.. --config vitest.config.ts --project unit packages/api"
     },
     "dependencies": {

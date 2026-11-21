@@ -1,0 +1,107 @@
+import { getEvent } from '@repo/api'
+import { createClient } from '@repo/api/client'
+import { describe, expect, it, vi } from 'vitest'
+import * as z from 'zod'
+
+const event = {
+    schemaVersion: 1,
+    event: {
+        sourceId: 'source/one',
+        title: 'EventHub',
+        description: 'Contract test',
+        startsAt: '2026-11-20T12:00:00+03:00',
+        timezone: 'Europe/Moscow',
+        capacity: 20,
+    },
+}
+
+describe('сгенерированный клиент EventHub', () => {
+    it('использует один /api/v1, возвращает typed success и native Response', async () => {
+        const response = Response.json(event)
+        const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
+        const client = createClient({ baseUrl: 'https://api.example.test/', fetch })
+        const result = await getEvent({ client, path: { sourceId: 'source/one' } })
+
+        const request = fetch.mock.calls[0]?.[0]
+        const url = request instanceof Request ? request.url : request?.toString()
+        expect(url).toBe('https://api.example.test/api/v1/events/source%2Fone')
+        expect(url).not.toContain('/api/v1/api/v1')
+        expect(result.data).toStrictEqual(event)
+        expect(result.error).toBeUndefined()
+        expect(result.response).toBe(response)
+    })
+
+    it('сохраняет legacy JSON 404 и opt-in throw', async () => {
+        const error = { error: 'event_not_found' }
+        const response = Response.json(error, { status: 404 })
+        const client = createClient({ fetch: async () => response })
+        const result = await getEvent({ client, path: { sourceId: 'missing' } })
+
+        expect(result.data).toBeUndefined()
+        expect(result.error).toStrictEqual(error)
+        expect(result.response).toBe(response)
+        const throwing = createClient({
+            fetch: async () => Response.json(error, { status: 404 }),
+        })
+        await expect(
+            getEvent({ client: throwing, path: { sourceId: 'missing' }, throwOnError: true }),
+        ).rejects.toStrictEqual(error)
+    })
+
+    it.each([
+        { status: 200, body: { event: event.event }, missing: 'schemaVersion' },
+        { status: 404, body: {}, missing: 'error' },
+    ])(
+        'отклоняет HTTP $status без обязательного поля $missing вместо подстановки default',
+        async ({ body, missing, status }) => {
+            const client = createClient({
+                fetch: async () => Response.json(body, { status }),
+            })
+            const result = await getEvent({ client, path: { sourceId: 'one' } })
+
+            expect(result.data).toBeUndefined()
+            expect(result.response?.status).toBe(status)
+            expect(result.error).toBeInstanceOf(z.ZodError)
+            expect(result.error).toHaveProperty('issues.0.path', [missing])
+            await expect(
+                getEvent({ client, path: { sourceId: 'one' }, throwOnError: true }),
+            ).rejects.toBeInstanceOf(z.ZodError)
+        },
+    )
+})
+
+describe('contract transport examples', () => {
+    it('возвращает CSV текстом, не вызывает JSON parser и сохраняет headers/Response', async () => {
+        const csv =
+            'name;email;status;created_at\r\nИван;ivan@example.com;held;20.11.2026 12:00\r\n'
+        const response = new Response(csv, {
+            headers: {
+                'Content-Type': 'text/csv; charset=UTF-8',
+                'Content-Disposition': 'attachment; filename="participants.csv"',
+            },
+        })
+        const json = vi.spyOn(response, 'json')
+        const client = createClient({ fetch: async () => response })
+        const result = await client.get({
+            url: '/contract-fixtures/participants/export',
+            validator: { response: z.string() },
+        })
+
+        expect(result.data).toBe(csv)
+        expect(result.response).toBe(response)
+        expect(result.response?.headers.get('content-disposition')).toContain('participants.csv')
+        expect(json).not.toHaveBeenCalled()
+    })
+
+    it('не разбирает 204 как JSON', async () => {
+        const response = new Response(null, { status: 204 })
+        const json = vi.spyOn(response, 'json')
+        const text = vi.spyOn(response, 'text')
+        const client = createClient({ fetch: async () => response })
+        const result = await client.delete({ url: '/contract-fixtures/registrations/one' })
+
+        expect(result).toStrictEqual({ data: undefined, error: undefined, response })
+        expect(json).not.toHaveBeenCalled()
+        expect(text).not.toHaveBeenCalled()
+    })
+})

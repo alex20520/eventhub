@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help up down logs ps smoke reset calm chaos-default
+.PHONY: help up down logs ps smoke reset calm chaos-default api-gen api-check
 
 # Полный стенд: приложения EventHub, БД, прокси и двойники внешних сервисов.
 APP_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.app.yml
@@ -15,6 +15,23 @@ help:
 ## Проверить целостность истории миграций Битрикса без БД; нужен образ после bootstrap.
 bitrix-test:
 	docker run --rm --entrypoint php -v "$(CURDIR)/bitrix:/project:ro" eventhub-bitrix-dev -d display_errors=1 /project/tests/migration-plan.php
+
+## Экспортировать OpenAPI из Symfony и перегенерировать frontend SDK; нужны зависимости после bootstrap.
+# HTTP-серверы, внешние сервисы, миграции и установка зависимостей не выполняются.
+api-gen:
+	$(APP_COMPOSE) run --rm --no-deps -e APP_DEBUG=1 api php bin/console app:openapi:export
+	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run lint:openapi
+	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run gen
+
+## Проверить экспорт, OpenAPI, реальные HTTP-ответы и generated SDK после bootstrap.
+api-check:
+	$(APP_COMPOSE) run --rm --no-deps -e APP_DEBUG=1 api php bin/console app:openapi:export --check
+	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run lint:openapi
+	$(APP_COMPOSE) up -d postgres
+	$(APP_COMPOSE) run --rm --no-deps api php bin/console doctrine:schema:validate
+	$(APP_COMPOSE) run --rm --no-deps api php bin/phpunit
+	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run gen:check
+	$(APP_COMPOSE) run --rm --no-deps frontend npm --workspace @repo/api run test
 
 ## Проверить смену IP сервисов без перезапуска прокси; нужны Docker и Python 3.
 proxy-test:

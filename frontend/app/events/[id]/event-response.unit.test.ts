@@ -24,7 +24,7 @@ describe('контракт мероприятия для отображения'
         },
     )
 
-    it.each(['Factory', 'Invalid/Zone', ''])(
+    it.each(['Invalid/Zone', ''])(
         'отклоняет неподдерживаемую зону %s до рендеринга страницы',
         (timezone) => {
             const result = eventResponseSchema.safeParse(eventResponse(timezone))

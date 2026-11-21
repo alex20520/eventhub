@@ -1,51 +1,34 @@
 # Генерация API-клиента
 
-> Тип: справочник · Статус: актуально · Источники истины:
-> [`packages/api/openapi/`](../packages/api/openapi/),
-> [`packages/api/redocly.yaml`](../packages/api/redocly.yaml),
-> [`packages/api/kubb.config.ts`](../packages/api/kubb.config.ts)
+> Тип: справочник · Статус: актуально · Источник истины:
+> [`backend/openapi/eventhub.yaml`](../../backend/openapi/eventhub.yaml)
 
 ## Главное
 
-- Меняйте контракт в `packages/api/openapi/`, а не файлы в `packages/api/codegen/`.
-- После изменения запускайте полный `gen`, тесты `@repo/api` и корневой `tsc`.
-- Каноническая версия контракта — OpenAPI 3.2.0. Не понижайте её и не создавайте скрытую 3.1-копию.
-- Импортируйте только публичные точки входа пакета; `@repo/api/codegen/*` — внутренний код.
+- Продуктовый контракт принадлежит backend: его источники — реализованные маршруты Symfony, DTO и PHP-атрибуты.
+- Меняйте API и `backend/openapi/eventhub.yaml` одной ревизией. Не редактируйте frontend-копию или `packages/api/codegen/` вручную.
+- Каноническая версия — OpenAPI 3.2.0. Не понижайте её и не создавайте скрытую схему 3.1.
+- Импортируйте только публичные точки входа `@repo/api`; `codegen/` и `petstore-codegen/` — внутренняя реализация и fixture соответственно.
 
-Petstore-контракт — пример для проверки генератора, без бэкенда: Next.js не обслуживает `/pets`.
+Сейчас продуктовый контракт содержит только реально реализованную операцию:
 
-## Где лежит контракт
+| Метод | Путь | `operationId` | Ответы |
+| ----- | ---- | ------------- | ------ |
+| `GET` | `/api/v1/events/{sourceId}` | `getEvent` | `200 EventResponse`, legacy `404 LegacyEventNotFound` |
 
-[`openapi.yaml`](../packages/api/openapi/openapi.yaml) подключает остальные части относительными
-`$ref`.
+Базовый URL клиента — origin backend без `/api/v1`: префикс уже входит в path операции.
 
-```text
-packages/api/openapi/
-├── openapi.yaml
-├── paths/
-│   ├── pets.yaml
-│   └── pets-by-id.yaml
-└── components/
-    ├── parameters/
-    ├── responses/
-    └── schemas/
+## Генерация EventHub
+
+Из корня подготовленного проекта с установленными зависимостями:
+
+```bash
+make api-gen
 ```
 
-Пример содержит пять операций:
+Команда экспортирует Symfony-контракт, проверяет OpenAPI, выполняет полный frontend `gen` и TypeScript. HTTP-серверы, внешние сервисы и бизнес-данные для генерации не нужны.
 
-| Метод    | Путь            | `operationId`      | Успешный ответ |
-| -------- | --------------- | ------------------ | -------------- |
-| `GET`    | `/pets`         | `findPetsByStatus` | `200 PetPage`  |
-| `POST`   | `/pets`         | `createPet`        | `201 Pet`      |
-| `GET`    | `/pets/{petId}` | `getPetById`       | `200 Pet`      |
-| `PATCH`  | `/pets/{petId}` | `updatePet`        | `200 Pet`      |
-| `DELETE` | `/pets/{petId}` | `deletePet`        | `204`          |
-
-`findPetsByStatus` принимает массив `status`; `offset` задаёт страницу для Infinite Query.
-
-## Как запустить генерацию
-
-Из корня репозитория:
+Для генерации только из уже зафиксированного backend-артефакта, из `frontend/`:
 
 ```bash
 npm --workspace @repo/api run lint:openapi
@@ -54,208 +37,140 @@ npm --workspace @repo/api run test
 npm run tsc
 ```
 
-`gen` выполняет этапы по порядку:
+`gen` выполняет:
 
 ```text
-openapi/openapi.yaml и $ref-файлы
-    → Redocly lint → Redocly bundle → bundled.yaml
-    → Kubb 5: TypeScript, Zod, plugin-client и Faker → очищенный codegen/
-    → проверка AST и project helpers: facets, Query, cache tags, mock routes
+backend/openapi/eventhub.yaml
+    → Redocly lint → Redocly bundle → packages/api/bundled.yaml
+    → Kubb: TypeScript, Zod, plugin-client и Faker → очищенный codegen/
+    → parity и project helpers: facets, Query, cache tags, mock routes
     → Oxfmt только для codegen/
-    → root TypeScript check, включающий codegen/
+    → корневой TypeScript check
 ```
 
-Команды `bundle`, `generate:client`, `generate:helpers` и `format:generated` позволяют
-диагностировать отдельные этапы. Изменения контракта проверяйте полным `gen`.
+Отдельные `bundle`, `generate:client`, `generate:helpers` и `format:generated` нужны для диагностики; изменения проверяйте полным `gen`.
 
-`gen:check` сохраняет имена и SHA-256 всех файлов `codegen/`, запускает полный `gen` и
-сравнивает результат, включая новые, удалённые и скрытые файлы. GitLab CI выполняет эту проверку
-перед `verify:fast`. После изменения контракта сначала выполните `gen` и включите output в diff.
+`gen:check` сохраняет SHA-256 всех файлов `codegen/`, запускает полный `gen` и обнаруживает изменённые, новые, удалённые и скрытые файлы:
 
 ```bash
 npm --workspace @repo/api run gen:check
 ```
 
-`format:generated` выполняет два прохода Oxfmt только по generated output. Постгенератор
-проверяет наличие response-фабрик для всех операций с телом; при изменении ожидаемой формы
-Kubb output генерация останавливается.
+После изменения контракта сначала выполните генерацию и включите backend-артефакт и SDK в один diff.
 
-## Toolchain и границы совместимости
+## Petstore — отдельная fixture
 
-Версии Node.js, TypeScript и общих библиотек заданы в корневом [`package.json`](../package.json),
-версии Kubb и его плагинов — в [`packages/api/package.json`](../packages/api/package.json).
+Каталог `packages/api/openapi/` и generated `packages/api/petstore-codegen/` сохраняют покрытие Query, enum, mutations, ошибок, Faker и bodyless responses. Petstore не входит в продуктовый контракт или public facets `@repo/api`; тесты импортируют fixture прямым относительным путём.
 
-Текущий блокер полной перегенерации: `normalizeFaker` отклоняет часть output установленного
-`plugin-faker` с ошибкой `pinned generator shape`. Для полного `gen`/`gen:check` требуется
-синхронизировать адаптер с output текущих плагинов. Query-фасет генерируется отдельно функцией
-`generateQueryFactories`; его результат проверен на совпадение с `codegen/query.ts`.
+Обновление fixture:
 
-Версии плагинов Kubb выпускаются независимо. Прямого compiler workspace TypeScript 6 и Node
-resolution hook больше нет; корневой TypeScript 7 проверяет конфиг и весь generated output.
+```bash
+npm --workspace @repo/api run gen:petstore
+```
 
-Канонический контракт остаётся **OpenAPI 3.2.0**. Встроенный валидатор Kubb пока объявляет
-поддержку только 2.0/3.0/3.1, поэтому `adapterOas.validate` выключен. Обязательная валидация
-выполняется Redocly перед генерацией. Дополнительная проверка сравнивает версию, операции,
-методы, пути, path-параметры, теги и response statuses адаптера с тем же bundle.
+Next.js не обслуживает `/pets`.
 
-Это подтверждает используемый Petstore-поднабор контракта, а не произвольные возможности 3.2.
-При добавлении новых конструкций OpenAPI отдельно проверяйте их AST, generated types и runtime.
-Bundle не понижается и скрытая 3.1-копия не создаётся. Для bodyless responses Kubb создаёт
-synthetic unknown schema; guarded post-generation заменяет её на `undefined` в types и Zod.
+## Совместимость OpenAPI 3.2
 
-`plugin-client` генерирует операции поверх проектного Fetch-клиента `client.ts`. Он сохраняет
-SDK options, native `Response`, настройки Next.js и runtime mock mode. Официальный Query-плагин
-пока ориентирован на plugin-fetch/plugin-axios, поэтому options factories создаёт небольшой
-проектный генератор из Kubb operation types. Готовые React hooks не генерируются.
+Версии Kubb и его плагинов зафиксированы в `packages/api/package.json`. Встроенный валидатор адаптера объявляет поддержку только 2.0/3.0/3.1, поэтому `adapterOas.validate` выключен. Обязательные проверки — Redocly, сравнение Kubb AST с каноническим bundle и assertions generated types/runtime.
 
-Фабрики Faker адаптируются генератором для передачи `options.faker` каждому вложенному вызову.
-Глобальный экземпляр не перенастраивается. Для mock request фиксируются seed и reference date.
-Zod object schemas сохраняют прежнюю политику: дополнительные поля удаляются при parse.
+Проверки выполняются по `backend/openapi/eventhub.yaml`: `lint:openapi` и `gen:check`
+работают с реальными операциями; HTTP-тесты backend проверяют их JSON-ответы
+через PHPUnit и Opis. Из корня подготовленного проекта запускайте `make api-check`.
+Команда также запускает runtime-тесты пакета `@repo/api` после проверки генерации.
+Версия bundle остаётся 3.2.0. Совместимость новых конструкций проверяется при
+реализации использующих их операций; отдельной EventHub compatibility fixture
+и команды тестовой генерации нет.
 
-## Какие файлы можно менять
+Для bodyless responses project helper заменяет synthetic `unknown` Kubb на `undefined` в types и Zod. `date-time` генерируется как ISO-строка с обязательным offset/UTC.
 
-| Путь                               | Коммитить | Менять вручную | Назначение                         |
-| ---------------------------------- | --------- | -------------- | ---------------------------------- |
-| `openapi/`                         | Да        | Да             | Источник истины                    |
-| `redocly.yaml`                     | Да        | Да             | Валидация и bundle                 |
-| `kubb.config.ts`, `generators/`    | Да        | Да             | Generation и post-generation       |
-| Public facets и `client-config.ts` | Да        | Да             | Стабильный API и runtime transport |
-| `bundled.yaml`                     | Нет       | Нет            | Временный bundle Redocly           |
-| `codegen/`                         | Да        | Нет            | Generated implementation           |
+Zod printer в `kubb.config.ts` сохраняет обязательность свойств с `default`:
+для required-полей не генерируется `.default()`. Отсутствующие `schemaVersion`
+в ответе 200 и `error` в legacy 404 дают `ZodError`, а не подставленное значение.
+Метаданные исходного контракта, TypeScript и Faker при этом сохраняются;
+defaults необязательных полей работают по-прежнему.
 
-Kubb использует `output.clean: true`: следующий `gen` удалит ручные и устаревшие файлы из
-`codegen/`. Меняйте источник, конфиг или постгенератор и повторяйте генерацию.
+## Файлы
 
-## Что появляется в `codegen/`
+| Путь | Коммитить | Менять вручную | Назначение |
+| ---- | --------- | -------------- | ---------- |
+| `../../backend/openapi/eventhub.yaml` | Да | Через backend export | Единственный продуктовый контракт |
+| `redocly.yaml`, `kubb.config.ts`, `generators/` | Да | Да | Продуктовый pipeline |
+| `openapi/`, `redocly.petstore.yaml`, `kubb.petstore.config.ts` | Да | Да | Изолированная fixture |
+| `codegen/` | Да | Нет | Generated EventHub SDK |
+| `petstore-codegen/` | Да | Нет | Generated fixture для тестов |
+| `bundled.yaml`, `var/` | Нет | Нет | Временные bundle продуктового контракта и Petstore |
 
-| Путь                           | Содержимое                                                       |
-| ------------------------------ | ---------------------------------------------------------------- |
-| `types/`                       | OpenAPI types и `as const` enum objects                          |
-| `clients/`                     | SDK с `path`/`query`/`body` options поверх проектного транспорта |
-| `schemas/`, `schema-facade.ts` | Zod 4 schemas и публичные `z...` aliases                         |
-| `query.ts`                     | Query/mutation/infinite options и tagged keys                    |
-| `faker/`, `mocks.ts`           | Faker factories и публичные request/response aliases             |
-| `cache-tags/`                  | Server-only cache tag namespaces                                 |
-| `mock-client-routes.ts`        | Method/path/status → Faker factory                               |
-
-Числовые алиасы вроде `Pet2`, порядок файлов и пути плагинов не входят в контракт приложения.
+Kubb использует `output.clean: true`: генерация удалит ручные и устаревшие файлы. Меняйте источник, конфиг или постгенератор и повторяйте команду.
 
 ## Public facets
 
 ```ts
-import type { Pet } from '@repo/api'
-
-import { getPetById, PetStatus } from '@repo/api'
-import { pets } from '@repo/api/cache-tags' // только server
+import type { EventResponse } from '@repo/api'
+import { getEvent } from '@repo/api'
+import { events } from '@repo/api/cache-tags' // только server
 import { client, createClient } from '@repo/api/client'
-import { fakePet } from '@repo/api/mocks'
-import { getPetByIdOptions } from '@repo/api/query'
-import { zPet } from '@repo/api/schemas'
+import { fakeEventResponse } from '@repo/api/mocks'
+import { getEventOptions } from '@repo/api/query'
+import { zEventResponse } from '@repo/api/schemas'
 ```
 
-Доступны ровно шесть точек входа: `@repo/api`, `/client`, `/query`, `/schemas`, `/mocks` и
-`/cache-tags`. `exports` направляет их на сгенерированные точки входа и рукописные runtime-адаптеры.
-Внутренности `codegen/` и числовые алиасы зависят от версии генератора: не импортируйте их.
+Доступны ровно шесть точек входа: `@repo/api`, `/client`, `/query`, `/schemas`, `/mocks` и `/cache-tags`. Внутренние пути `codegen/` не являются API приложения.
 
-## SDK options и result model
-
-Параметры пути передаются в `path`, строки запроса — в `query`, тело JSON — в `body`:
+## SDK options и результат
 
 ```ts
-const result = await getPetById({
-    path: { petId: 'pet_123' },
-})
+const result = await getEvent({ path: { sourceId: 'event_123' } })
 
 if (result.error !== undefined) {
-    // result.data === undefined; result.error типизирован по documented responses.
+    // Включая legacy { error: 'event_not_found' } для HTTP 404.
     return
 }
 
-result.data.name
+result.data.event.title
 result.response
 ```
 
-При ошибке HTTP SDK по умолчанию возвращает `{ data: undefined, error, response }`.
-Для исключений включите `throwOnError`:
+HTTP-ошибка по умолчанию возвращает `{ data: undefined, error, response }`; `throwOnError: true` включает исключения. JSON успеха и документированные JSON-ошибки проходят сгенерированные Zod-схемы. Native `Response`, Fetch/Next.js options, CSV bytes и пустой 204 сохраняются транспортом.
 
 ```ts
-const { data, response } = await getPetById({
-    path: { petId: 'pet_123' },
-    throwOnError: true,
-})
-```
-
-Успешный JSON-ответ проверяется сгенерированной схемой Zod; невалидный возвращает `ZodError` в `error` по умолчанию и бросает его при `throwOnError: true`.
-`DELETE` с описанным статусом `204` возвращает `data: undefined` и исходный `Response`.
-Нативные опции Fetch/Next.js передаются вместе с опциями SDK:
-
-```ts
-await getPetById({
+await getEvent({
     cache: 'force-cache',
-    next: { revalidate: 60, tags: ['pets', 'pets:petId:pet_123'] },
-    path: { petId: 'pet_123' },
+    next: { revalidate: 60, tags: ['Events', 'Events:sourceId:event_123'] },
+    path: { sourceId: 'event_123' },
 })
 ```
 
-## TanStack Query composition
+## TanStack Query
 
-Генератор создаёт фабрики опций, а не готовые хуки `use...`:
+Генератор создаёт factories, а не готовые hooks:
 
 ```tsx
 'use client'
 
-import { createPetMutation, getPetByIdOptions } from '@repo/api/query'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { getEventOptions } from '@repo/api/query'
+import { useQuery } from '@tanstack/react-query'
 
-const pet = useQuery(getPetByIdOptions({ path: { petId } }))
-const create = useMutation(createPetMutation())
-
-create.mutate({ body: { name: 'Pixel' } })
+const event = useQuery(getEventOptions({ path: { sourceId } }))
 ```
 
-В ключ попадают нормализованные публичные заголовки `Accept`, `Accept-Language` и `Content-Type`.
-Остальные заголовки остаются транспортными. Для них задавайте `cacheScope` в опциях запроса или
-конфиге клиента: это публичный идентификатор контекста пользователя/организации и других
-параметров ответа, а не токен или пароль. При смене такого контекста меняйте `cacheScope`.
-Без него Query-фабрика отклонит запрос с непубличными заголовками, чтобы не смешать кеш разных
-пользователей. SDK-вызовы без Query-фабрики не требуют `cacheScope`.
+В ключ попадают нормализованные публичные заголовки `Accept`, `Accept-Language` и `Content-Type`. Для непубличных заголовков задавайте несекретный `cacheScope`, чтобы не смешивать кеш пользователей. Токен в `cacheScope` не помещайте. Petstore-fixture отдельно покрывает mutations и offset-based Infinite Query.
 
-Ключи запросов и мутаций включают теги OpenAPI. Для пагинации по смещению дополняйте сгенерированные
-опции Infinite Query правилами экрана:
+## Добавление реализованной операции
 
-```tsx
-const pets = useInfiniteQuery({
-    ...findPetsByStatusInfiniteOptions({
-        query: { limit: 20, status: ['available'] },
-    }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage) => {
-        const nextOffset = lastPage.offset + lastPage.limit
-        return nextOffset < lastPage.total ? nextOffset : undefined
-    },
-})
-```
+1. Реализуйте Symfony endpoint и точные DTO; укажите стабильный `operationId`, параметры, auth, Content-Type и все применимые ответы.
+2. Добавьте реальные `WebTestCase`-проверки успеха и отказов через общий OpenAPI response validator.
+3. Выполните `make api-gen` и включите обновлённые schema/SDK одной ревизией.
+4. Проверьте backend PHPUnit, тесты `@repo/api`, `gen:check` и корневой `tsc`.
+5. Проверьте публичные экспорты, Query keys, mocks и cache tags. Не добавляйте плановые операции как заглушки.
 
-Числовой `pageParam` заменяет только `query.offset`, сохраняя фильтры, лимит, заголовки, путь и
-остальные опции. В компоненте явно импортируйте `useInfiniteQuery` и фабрику.
-
-## Как добавить или изменить операцию
-
-1. Добавьте схемы, параметры и ответы в `openapi/components/`.
-2. Опишите путь в `openapi/paths/` и подключите его в `openapi.yaml`.
-3. Укажите уникальный `operationId`, обязательный `summary`, корректные теги и ответы.
-4. Запустите `lint:openapi` и полный `gen`.
-5. Проверьте diff сгенерированного кода и экспортов пакета: имена, обязательность, статусы, ключи
-   запросов, моки и теги кеша.
-6. Запустите тесты `@repo/api` и корневой `tsc`.
-7. Повторите `gen` и убедитесь, что второй запуск ничего не меняет.
-
-Не копируйте сгенерированные Zod-схемы в `src/schemas`. Для тестов и Storybook берите фабрики
-из `@repo/api/mocks`, если нужная уже есть.
+Приватные SDK-операции сайта подключаются внутри server-only checkout-адаптера: он преобразует HttpOnly-cookie в Bearer. Bearer не передаётся браузерному JavaScript.
 
 ## Связанные документы
 
+- [Правило завершения HTTP API и статусы политик](../../docs/api-contract-delivery.md)
+- [Backend OpenAPI и provider-тесты](../../backend/README.md#openapi)
 - [Как API-запрос доходит до backend](bff-proxy.md)
-- [Как работает режим моков](mock-mode.md)
-- [Кеширование и сгенерированные теги](cache-and-streaming.md)
-- [Как тестировать проект](testing-guidelines.md)
+- [Режим моков](mock-mode.md)
+- [Кеширование и теги](cache-and-streaming.md)
+- [Тестирование проекта](testing-guidelines.md)

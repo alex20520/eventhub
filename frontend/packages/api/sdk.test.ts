@@ -1,6 +1,6 @@
-import { createPet, deletePet, findPetsByStatus, getPetById, updatePet } from '@repo/api'
+import { createPet, deletePet, findPetsByStatus, getPetById, updatePet } from './petstore-codegen'
 import { createClient } from '@repo/api/client'
-import { fakePet, fakePetPage, fakeProblem } from '@repo/api/mocks'
+import { fakePet, fakePetPage, fakeProblem } from './petstore-codegen/mocks'
 import * as allure from 'allure-js-commons'
 import { describe, expect, it, vi } from 'vitest'
 import { ZodError } from 'zod'

@@ -1,6 +1,6 @@
 apis:
-    petstore@v1:
-        root: ./openapi/openapi.yaml
+    eventhub@v1:
+        root: ../../../backend/openapi/eventhub.yaml
 
 extends:
     - recommended

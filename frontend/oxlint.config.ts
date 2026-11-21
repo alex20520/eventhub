@@ -25,6 +25,7 @@ export default defineOxlintConfig({
         'docs',
         'packages/api/bundled.yaml',
         'packages/api/codegen',
+        'packages/api/petstore-codegen',
     ],
     // Корпоративный preset не включает проверку определений Server Components.
     jsPlugins: ['eslint-plugin-react-rsc'],

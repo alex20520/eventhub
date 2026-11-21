@@ -22,6 +22,15 @@ export function fakePet(data?: Partial<Pet>) {
         expect(result).not.toContain('fakerEN as faker')
     })
 
+    it('принимает operation factory без прямого вызова Faker', () => {
+        const source = `export function fakeGetPetResponse(data?: Partial<Pet>) {
+    return fakePet(data)
+}`
+        const result = normalizeFaker(source)
+        expect(result).toContain('options: FactoryOptions = {}')
+        expect(result).toContain('fakePet(options, data)')
+    })
+
     it('останавливает генерацию, если upstream изменил ожидаемую структуру', async () => {
         await allure.labels(
             { name: 'layer', value: 'Unit-front' },

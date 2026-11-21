@@ -8,7 +8,10 @@ import { pascalCase } from 'change-case'
 const warning = '// ВНИМАНИЕ: файл сгенерирован из OpenAPI/Kubb. Не редактируйте вручную.\n'
 
 export function normalizeFaker(source: string) {
-    if (!source.includes('export function fake') || !source.includes('fakerEN as faker')) {
+    if (
+        !source.includes('export function fake') ||
+        (/\bfaker\./.test(source) && !source.includes('fakerEN as faker'))
+    ) {
         throw new Error('Kubb Faker output no longer matches the pinned generator shape')
     }
 
@@ -27,7 +30,11 @@ export function normalizeFaker(source: string) {
         .replaceAll(/\bfaker\./g, '(options.faker ?? defaultFaker).')
         .replaceAll(
             /export function fake(\w+Status\d+)\(options: FactoryOptions = \{\}\) \{\s*return undefined/g,
-            'export function fake$1(_options: FactoryOptions = {}): $1 { return undefined',
+            'export function fake$1(_options: FactoryOptions = {}) { return undefined',
+        )
+        .replaceAll(
+            /export function fake(\w+Response)\(options: FactoryOptions = \{\}\) \{\s*return undefined/g,
+            'export function fake$1(_options: FactoryOptions = {}) { return undefined',
         )
     return `${warning}import type { FactoryOptions } from '../../factory-options'\n${result}`
 }
@@ -36,6 +43,24 @@ function exportedNames(source: string, pattern: RegExp) {
     return [...source.matchAll(pattern)].flatMap((match) =>
         match[1] === undefined ? [] : [match[1]],
     )
+}
+
+async function operationTypeFile(outputDirectory: string, operationName: string) {
+    const directory = path.join(outputDirectory, 'types')
+
+    for (const file of await readdir(directory)) {
+        if (!file.endsWith('.ts')) {
+            continue
+        }
+
+        const filePath = path.join(directory, file)
+        const source = await readFile(filePath, 'utf8')
+
+        if (source.includes(`export type ${operationName}Responses`)) {
+            return { filePath, importPath: `./types/${file.slice(0, -3)}`, source }
+        }
+    }
+    throw new Error(`Missing Kubb operation types: ${operationName}`)
 }
 
 export async function generateKubbFacets(contract: ContractModel, outputDirectory: string) {
@@ -114,7 +139,7 @@ async function generateMockFacet(
         }
 
         mockLines.push(
-            `export function fake${name}Request(options: FactoryOptions = {}) { return { ${groups.map((group) => `${group.toLowerCase()}: fake${name}${group}(options)`).join(', ')} } }`,
+            `export function fake${name}Request(${groups.length === 0 ? '_options' : 'options'}: FactoryOptions = {}) { return { ${groups.map((group) => `${group.toLowerCase()}: fake${name}${group}(options)`).join(', ')} } }`,
         )
 
         for (const response of operation.responses) {
@@ -154,11 +179,10 @@ async function normalizeSchemas(contract: ContractModel, outputDirectory: string
     for (const operation of contract.operations) {
         for (const response of operation.responses.filter((item) => !item.hasBody)) {
             const name = `${pascalCase(operation.operationId)}Status${response.status}`
-            const typePath = path.join(
+            const { filePath: typePath, source } = await operationTypeFile(
                 outputDirectory,
-                `types/${pascalCase(operation.operationId)}.ts`,
+                pascalCase(operation.operationId),
             )
-            const source = await readFile(typePath, 'utf8')
             const declaration = `export type ${name} = unknown;`
 
             if (!source.includes(declaration)) {
@@ -189,11 +213,30 @@ async function normalizeSchemas(contract: ContractModel, outputDirectory: string
 }
 
 export async function generateQueryFactories(contract: ContractModel, outputDirectory: string) {
+    const operations = await Promise.all(
+        contract.operations.map(async (operation) => {
+            const name = pascalCase(operation.operationId)
+            return { operation, name, typeFile: await operationTypeFile(outputDirectory, name) }
+        }),
+    )
+    const hasQueries = operations.some(({ operation }) => operation.method === 'get')
+    const hasMutations = operations.some(({ operation }) => operation.method !== 'get')
+    const hasInfinite = operations.some(
+        ({ operation, typeFile }) =>
+            operation.method === 'get' && /\boffset\??: number/.test(typeFile.source),
+    )
+    const tanstackImports = [
+        ...(hasQueries ? ['queryOptions'] : []),
+        ...(hasInfinite ? ['infiniteQueryOptions', 'type InfiniteData'] : []),
+        ...(hasMutations ? ['type UseMutationOptions'] : []),
+    ]
     const lines = [
         warning,
         `import type { Client, Options, RequestResult } from '../client'`,
         `import { client } from '../client'`,
-        `import { infiniteQueryOptions, queryOptions, type InfiniteData, type UseMutationOptions } from '@tanstack/react-query'`,
+        ...(tanstackImports.length === 0
+            ? []
+            : [`import { ${tanstackImports.join(', ')} } from '@tanstack/react-query'`]),
         `interface KeyOptions { baseUrl?: string; body?: unknown; cacheScope?: string; client?: Client; headers?: HeadersInit; path?: object; query?: object }`,
         `const publicQueryHeaders = new Set(['accept', 'accept-language', 'content-type'])`,
         `export function createQueryKey(id: string, options: KeyOptions = {}, tags: readonly string[] = [], infinite = false) {
@@ -211,12 +254,10 @@ export async function generateQueryFactories(contract: ContractModel, outputDire
         }`,
     ]
 
-    for (const operation of contract.operations) {
+    for (const { name, operation, typeFile } of operations) {
         const { operationId: id, tags } = operation
-        const name = pascalCase(id)
-        const types = await readFile(path.join(outputDirectory, `types/${name}.ts`), 'utf8')
         lines.push(
-            `import type { ${name}Options, ${name}Responses } from './types/${name}'`,
+            `import type { ${name}Options, ${name}Responses } from '${typeFile.importPath}'`,
             `import { ${id} } from './clients/${id}'`,
             `type ${name}Error = Exclude<RequestResult<${name}Responses>['error'], undefined>`,
         )
@@ -232,7 +273,7 @@ export async function generateQueryFactories(contract: ContractModel, outputDire
                 `export const ${id}Options = (${parameter}) => queryOptions<${resultType}, ${name}Error, ${resultType}, ReturnType<typeof ${id}QueryKey>>({ queryKey: ${id}QueryKey(options), queryFn: async ({ queryKey, signal }) => (await ${id}({ ...options, baseUrl: queryKey[0].baseUrl, signal, throwOnError: true })).data })`,
             )
 
-            if (/\boffset\??: number/.test(types)) {
+            if (/\boffset\??: number/.test(typeFile.source)) {
                 lines.push(
                     `export const ${id}InfiniteQueryKey = (${parameter}) => createQueryKey('${id}', options, ${JSON.stringify(tags)}, true)`,
                     `export const ${id}InfiniteOptions = (${parameter}) => infiniteQueryOptions<${resultType}, ${name}Error, InfiniteData<${resultType}, number>, ReturnType<typeof ${id}InfiniteQueryKey>, number>({ initialPageParam: 0, getNextPageParam: () => undefined, queryKey: ${id}InfiniteQueryKey(options), queryFn: async ({ queryKey, signal, pageParam }) => (await ${id}({ ...options, baseUrl: queryKey[0].baseUrl, query: { ...options.query, offset: pageParam }, signal, throwOnError: true })).data })`,

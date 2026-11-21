@@ -1,14 +1,14 @@
-import type { PetStatus } from '@repo/api'
+import type { PetStatus } from './petstore-codegen'
 
 import { createClient } from '@repo/api/client'
-import { fakePet, fakePetPage, fakeProblem } from '@repo/api/mocks'
+import { fakePet, fakePetPage, fakeProblem } from './petstore-codegen/mocks'
 import {
     createPetMutation,
     findPetsByStatusInfiniteOptions,
     findPetsByStatusInfiniteQueryKey,
     findPetsByStatusQueryKey,
     getPetByIdOptions,
-} from '@repo/api/query'
+} from './petstore-codegen/query'
 import { CancelledError, dehydrate, MutationObserver, QueryClient } from '@tanstack/react-query'
 import * as allure from 'allure-js-commons'
 import { describe, expect, it, vi } from 'vitest'
