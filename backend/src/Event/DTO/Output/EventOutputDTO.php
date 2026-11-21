@@ -22,10 +22,12 @@ final readonly class EventOutputDTO
 
     public static function fromEvent(EventContent $event): self
     {
+        $ru = $event->translations['ru'] ?? null;
+
         return new self(
             sourceId: $event->sourceId,
-            title: $event->title,
-            description: $event->description,
+            title: (string) ($ru?->title ?? ''),
+            description: (string) ($ru?->description ?? ''),
             startsAt: $event->startsAt->format(\DateTimeInterface::RFC3339),
             timezone: $event->timezone,
             capacity: $event->capacity,

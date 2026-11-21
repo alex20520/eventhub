@@ -15,6 +15,8 @@ use-case services. Keep SQL in repositories. Add folders as features need them.
 | `App\Notification` | Durable email delivery and retries via `EmailDelivery`. |
 | `App\Management` | Staff lists, history and CSV. Delegate registration changes to the same use cases used by participants. |
 
+The target Bitrix projection extends the existing event_content table (Event). EventTranslation, Speaker, Venue and EventSpeaker map to four additional tables. Event and shared-object versions are scoped to their respective source IDs. The physical schema and compatibility rollout are specified in [extend-bitrix-event-content](../openspec/changes/archive/2026-11-22-extend-bitrix-event-content/design.md).
+
 The current event slice follows these boundaries:
 
 - `EventController` calls `App\Event\GetEvent`; HTTP status selection and JSON

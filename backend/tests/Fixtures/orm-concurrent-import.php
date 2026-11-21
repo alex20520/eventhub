@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Event\ImportEvent;
 use App\Event\Integration\Bitrix\BitrixEventSource;
-use App\Event\Repository\EventRepository;
 use App\Event\SyncEvents;
 use App\Kernel;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
-use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -39,21 +38,33 @@ $manager->getEventManager()->addEventListener([Events::onFlush], new class {
 });
 
 $response = new MockResponse(json_encode([
-    'schemaVersion' => 1,
+    'schemaVersion' => 2,
     'items' => [[
         'sourceId' => $argv[1],
-        'title' => $argv[2],
-        'description' => '',
+        'sourceVersion' => 1,
+        'published' => true,
         'startsAt' => '2026-12-15T18:00:00+03:00',
         'timezone' => 'Europe/Moscow',
         'capacity' => 100,
+        'format' => '',
+        'cityCode' => '',
+        'topicCode' => '',
+        'priceAmountMinor' => null,
+        'priceCurrency' => null,
+        'registrationOpensAt' => null,
+        'organizerId' => null,
+        'coverImageUrl' => null,
+        'translations' => [
+            'ru' => ['title' => $argv[2], 'description' => '', 'programme' => null],
+        ],
+        'venue' => null,
+        'speakers' => [],
     ]],
 ], JSON_THROW_ON_ERROR));
 $service = new SyncEvents(
     new BitrixEventSource(new MockHttpClient($response), 'https://bitrix.example.test/events', 'test-secret'),
-    $container->get(EventRepository::class),
+    new ImportEvent($manager),
     $manager,
-    $container->get(ManagerRegistry::class),
 );
-fwrite(STDOUT, 'Imported: '.$service->sync()."\n");
+fwrite(STDOUT, 'Imported: '.json_encode($service->sync()->total())."\n");
 $kernel->shutdown();

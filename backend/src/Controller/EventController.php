@@ -20,7 +20,7 @@ final class EventController extends AbstractController
     public function show(string $sourceId, GetEvent $getEvent): JsonResponse
     {
         $event = $getEvent->get($sourceId);
-        if (null === $event) {
+        if (null === $event || !$event->published) {
             return $this->json(new EventNotFoundOutputDTO(), 404);
         }
 

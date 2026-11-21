@@ -17,8 +17,8 @@ try {
     if ($id !== null && !is_string($id)) {
         throw new \InvalidArgumentException('invalid_id');
     }
-    $items = (new \EventHub\Content\EventRepository())->published($id);
-    echo json_encode(['schemaVersion' => 1, 'items' => $items], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    $items = (new \EventHub\Content\EventRepository())->export($id);
+    echo json_encode(['schemaVersion' => 2, 'items' => $items], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 } catch (\InvalidArgumentException) {
     http_response_code(400);
     echo json_encode(['error' => 'invalid_id']);

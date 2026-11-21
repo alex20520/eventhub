@@ -1,0 +1,74 @@
+# Изолированный стенд для приёмки изменения extend-bitrix-event-content.
+# Отдельный проект, сеть и тома; порты на хост не публикуются, поэтому работающий
+# стенд eventhub-doubles не затрагивается. Запуск: bash scripts/run-change-tests.sh
+name: eventhub-ecr-test
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: eventhub
+      POSTGRES_USER: eventhub
+      POSTGRES_PASSWORD: ecr_test_local
+    volumes:
+      - ecr-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U eventhub -d eventhub"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  bitrix-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: bitrix
+      MYSQL_USER: bitrix
+      MYSQL_PASSWORD: bitrix_local
+      MYSQL_ROOT_PASSWORD: bitrix_root_local
+    volumes:
+      - ecr-bitrix-db-data:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'mysqladmin ping -h localhost -u root -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  bitrix:
+    image: eventhub-bitrix-dev
+    volumes:
+      - ecr-bitrix-files:/var/www/html
+      - ./bitrix/local:/var/www/html/local:ro
+      - ./bitrix/scripts:/opt/eventhub:ro
+    environment:
+      BITRIX_DB_PASSWORD: bitrix_local
+      BITRIX_API_SECRET: ecr_test_integration_secret
+      BITRIX_ADMIN_PASSWORD: EventHub-local-2026!
+    depends_on:
+      bitrix-db:
+        condition: service_healthy
+
+  api:
+    image: eventhub-api-dev
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: test
+      APP_DEBUG: "1"
+      APP_SECRET: ecr_test_only
+      DATABASE_URL: postgresql://eventhub:ecr_test_local@postgres:5432/eventhub?serverVersion=18&charset=utf8
+      BITRIX_API_URL: http://bitrix/local/api/events.php
+      BITRIX_API_SECRET: ecr_test_integration_secret
+      COMPOSER_HOME: /tmp/composer
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  ecr-postgres-data:
+  ecr-bitrix-db-data:
+  ecr-bitrix-files:
+
+networks:
+  default:
+    name: eventhub-ecr-test

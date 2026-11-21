@@ -74,16 +74,35 @@ final class EventApiTest extends WebTestCase
         self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
     }
 
+    public function testUnpublishedEventIsHiddenFromGuest(): void
+    {
+        $client = self::createClient();
+        $db = self::getContainer()->get(Connection::class);
+        $db->beginTransaction();
+        try {
+            $id = 'hidden-'.bin2hex(random_bytes(8));
+            $db->executeStatement("INSERT INTO event_content (source_id,title,description,starts_at,timezone,capacity,published) VALUES (?, 'Private', 'Private details', CURRENT_TIMESTAMP, 'UTC', 1, false)", [$id]);
+            $client->request('GET', '/api/v1/events/'.$id);
+            self::assertResponseStatusCodeSame(404);
+            self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
+        } finally {
+            $db->rollBack();
+        }
+    }
+
     #[TestDox('Импортированное событие возвращается по HTTP с обязательными полями и соответствует OpenAPI')]
     public function testImportedEvent(): void
     {
+        // Any imported event works: element IDs depend on the source database.
         $client = self::createClient();
-        $client->request('GET', '/api/v1/events/1');
+        $sourceId = $client->getContainer()->get(Connection::class)->fetchOne('SELECT source_id FROM event_content WHERE published ORDER BY source_id LIMIT 1');
+        self::assertNotNull($sourceId, 'Run the Bitrix sync import before the API tests');
+        $client->request('GET', '/api/v1/events/'.$sourceId);
         self::assertResponseIsSuccessful();
         $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
         $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(1, $data['schemaVersion']);
-        self::assertSame('1', $data['event']['sourceId']);
+        self::assertSame((string) $sourceId, $data['event']['sourceId']);
         self::assertNotEmpty($data['event']['title']);
         self::assertIsInt($data['event']['capacity']);
         self::assertGreaterThanOrEqual(0, $data['event']['capacity']);

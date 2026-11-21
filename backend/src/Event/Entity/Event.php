@@ -6,6 +6,9 @@ namespace App\Event\Entity;
 
 use App\Event\EventContent;
 use App\Event\Repository\EventRepository;
+use App\Event\Type\BigIntIntType;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -17,14 +20,24 @@ class Event
     #[ORM\Column(name: 'source_id', type: Types::STRING, length: 100)]
     private string $sourceId;
 
+    // Legacy columns kept for the version coexistence period; they mirror RU text.
     #[ORM\Column(type: Types::TEXT)]
     private string $title;
 
     #[ORM\Column(type: Types::TEXT)]
     private string $description;
 
+    #[ORM\Column(name: 'source_version', type: BigIntIntType::NAME, options: ['default' => 0])]
+    private int $sourceVersion = 0;
+
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => true])]
+    private bool $published = true;
+
     #[ORM\Column(name: 'starts_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $startsAt;
+
+    #[ORM\Column(name: 'registration_opens_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $registrationOpensAt = null;
 
     #[ORM\Column(type: Types::STRING, length: 100)]
     private string $timezone;
@@ -32,12 +45,51 @@ class Event
     #[ORM\Column(type: Types::INTEGER)]
     private int $capacity;
 
+    #[ORM\Column(type: Types::STRING, length: 100, options: ['default' => ''])]
+    private string $format = '';
+
+    #[ORM\Column(name: 'city_code', type: Types::STRING, length: 100, options: ['default' => ''])]
+    private string $cityCode = '';
+
+    #[ORM\Column(name: 'topic_code', type: Types::STRING, length: 100, options: ['default' => ''])]
+    private string $topicCode = '';
+
+    #[ORM\Column(name: 'price_amount_minor', type: BigIntIntType::NAME, nullable: true)]
+    private ?int $priceAmountMinor = null;
+
+    #[ORM\Column(name: 'price_currency', type: Types::STRING, length: 3, nullable: true)]
+    private ?string $priceCurrency = null;
+
+    #[ORM\Column(name: 'cover_image_url', type: Types::STRING, length: 2048, nullable: true)]
+    private ?string $coverImageUrl = null;
+
+    #[ORM\ManyToOne(targetEntity: Venue::class)]
+    #[ORM\JoinColumn(name: 'venue_id', referencedColumnName: 'source_id', onDelete: 'RESTRICT')]
+    private ?Venue $venue = null;
+
     #[ORM\Column(name: 'imported_at', type: Types::DATETIMETZ_IMMUTABLE, options: ['default' => 'CURRENT_TIMESTAMP'])]
     private \DateTimeImmutable $importedAt;
+
+    #[ORM\Column(name: 'last_error', type: Types::TEXT, nullable: true)]
+    private ?string $lastError = null;
+
+    #[ORM\Column(name: 'last_invalid_version', type: BigIntIntType::NAME, nullable: true)]
+    private ?int $lastInvalidVersion = null;
+
+    /** @var Collection<int, EventTranslation> */
+    #[ORM\OneToMany(mappedBy: 'event', targetEntity: EventTranslation::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
+    private Collection $translations;
+
+    /** @var Collection<int, EventSpeaker> */
+    #[ORM\OneToMany(mappedBy: 'event', targetEntity: EventSpeaker::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
+    private Collection $speakers;
 
     public function __construct(EventContent $content)
     {
         $this->sourceId = $content->sourceId;
+        $this->translations = new ArrayCollection();
+        $this->speakers = new ArrayCollection();
+        $this->importedAt = new \DateTimeImmutable();
         $this->updateContent($content);
     }
 
@@ -47,23 +99,133 @@ class Event
             throw new \InvalidArgumentException('An event source identifier cannot change');
         }
 
-        $this->title = $content->title;
-        $this->description = $content->description;
+        $ru = $content->translations['ru'] ?? null;
+        $this->title = (string) ($ru?->title ?? '');
+        $this->description = (string) ($ru?->description ?? '');
+        $this->sourceVersion = $content->sourceVersion;
+        $this->published = $content->published;
         $this->startsAt = $content->startsAt;
+        $this->registrationOpensAt = $content->registrationOpensAt;
         $this->timezone = $content->timezone;
         $this->capacity = $content->capacity;
+        $this->format = $content->format;
+        $this->cityCode = $content->cityCode;
+        $this->topicCode = $content->topicCode;
+        $this->priceAmountMinor = $content->priceAmountMinor;
+        $this->priceCurrency = $content->priceCurrency;
+        $this->coverImageUrl = $content->coverImageUrl;
+        // The venue association is managed by the import use case, which resolves shared entities.
+        $this->lastError = null;
+        $this->lastInvalidVersion = null;
         $this->importedAt = new \DateTimeImmutable();
+    }
+
+    public function recordInvalidSnapshot(int $version, string $diagnostic): void
+    {
+        $this->lastError = $diagnostic;
+        $this->lastInvalidVersion = $version;
+    }
+
+    /** Replace the RU/EN translation rows with the snapshot's locales. */
+    public function replaceTranslations(array $translations): void
+    {
+        foreach ($this->translations->toArray() as $existing) {
+            if (!isset($translations[$existing->getLocale()])) {
+                $this->translations->removeElement($existing);
+            }
+        }
+        foreach ($translations as $locale => $translation) {
+            $existing = null;
+            foreach ($this->translations->toArray() as $candidate) {
+                if ($candidate->getLocale() === $locale) {
+                    $existing = $candidate;
+                    break;
+                }
+            }
+            if (null === $existing) {
+                $existing = new EventTranslation($this, $locale);
+                $this->translations->add($existing);
+            }
+            $existing->setTexts($translation->title, $translation->description, $translation->programme);
+        }
     }
 
     public function toContent(): EventContent
     {
+        $translations = [];
+        foreach ($this->translations->toArray() as $translation) {
+            $translations[$translation->getLocale()] = new \App\Event\EventTranslationContent(
+                locale: $translation->getLocale(),
+                title: $translation->getTitle(),
+                description: $translation->getDescription(),
+                programme: $translation->getProgramme(),
+            );
+        }
+        if (!isset($translations['ru'])) {
+            // Rows imported before the relational projection was introduced.
+            $translations['ru'] = new \App\Event\EventTranslationContent('ru', $this->title, $this->description, null);
+        }
+
+        $speakers = [];
+        foreach ($this->speakers->toArray() as $link) {
+            $speakers[] = new \App\Event\RelatedSpeaker($link->getPosition(), $link->getSpeaker()->toContent());
+        }
+        usort($speakers, static fn (\App\Event\RelatedSpeaker $a, \App\Event\RelatedSpeaker $b): int => $a->position <=> $b->position);
+
         return new EventContent(
             sourceId: $this->sourceId,
-            title: $this->title,
-            description: $this->description,
+            sourceVersion: $this->sourceVersion,
+            published: $this->published,
             startsAt: $this->startsAt,
             timezone: $this->timezone,
             capacity: $this->capacity,
+            format: $this->format,
+            cityCode: $this->cityCode,
+            topicCode: $this->topicCode,
+            priceAmountMinor: $this->priceAmountMinor,
+            priceCurrency: $this->priceCurrency,
+            registrationOpensAt: $this->registrationOpensAt,
+            organizerId: null, // Composed by GetEvent from the Identity OrganizerAssignment projection
+            coverImageUrl: $this->coverImageUrl,
+            translations: $translations,
+            venue: $this->venue?->toContent(),
+            speakers: $speakers,
         );
+    }
+
+    public function getSourceId(): string
+    {
+        return $this->sourceId;
+    }
+
+    public function getSourceVersion(): int
+    {
+        return $this->sourceVersion;
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->published;
+    }
+
+    public function getLastError(): ?string
+    {
+        return $this->lastError;
+    }
+
+    public function getLastInvalidVersion(): ?int
+    {
+        return $this->lastInvalidVersion;
+    }
+
+    /** @return Collection<int, EventSpeaker> */
+    public function getSpeakers(): Collection
+    {
+        return $this->speakers;
+    }
+
+    public function setVenue(?Venue $venue): void
+    {
+        $this->venue = $venue;
     }
 }

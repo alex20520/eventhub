@@ -5,53 +5,129 @@ declare(strict_types=1);
 namespace App\Event;
 
 use App\Event\Integration\Bitrix\BitrixEventSource;
-use App\Event\Repository\EventRepository;
+use App\Event\Integration\Bitrix\EventData;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\Persistence\ManagerRegistry;
 
-final readonly class SyncEvents
+/**
+ * Atomic batch import: fetches the full snapshot list once, then applies every
+ * event in a single transaction ordered by sourceId. Invalid snapshots never
+ * stop valid ones; a unique-violation race is retried exactly once after
+ * resetting the manager.
+ *
+ * On any failure the transaction level owned by this import is rolled back and
+ * the entity manager is reset, so the next import in the same process starts
+ * clean. A caller that already ran sync() inside its own transaction keeps
+ * that transaction: only the savepoint opened by this import is released.
+ */
+final class SyncEvents
 {
+    private BitrixEventSource $source;
+    private ImportEvent $importEvent;
+    private EntityManagerInterface $entityManager;
+
     public function __construct(
-        private BitrixEventSource $source,
-        private EventRepository $events,
-        private EntityManagerInterface $entityManager,
-        private ManagerRegistry $doctrine,
+        BitrixEventSource $source,
+        ImportEvent $importEvent,
+        EntityManagerInterface $entityManager,
     ) {
+        $this->source = $source;
+        $this->importEvent = $importEvent;
+        $this->entityManager = $entityManager;
     }
 
-    public function sync(): int
+    public function sync(): SyncResult
     {
-        // Fetch and validate the complete snapshot before acquiring database locks.
-        $events = $this->source->fetchEvents();
-
-        // Preserve the source's last occurrence of each ID and acquire locks in a stable order.
-        $bySourceId = [];
-        foreach ($events as $event) {
-            $bySourceId[$event->sourceId] = $event;
-        }
-        ksort($bySourceId, SORT_STRING);
+        [$keyed, $orphans] = $this->fetchAndDeduplicate();
+        $items = array_merge(array_values($keyed), $orphans);
 
         for ($attempt = 0; ; ++$attempt) {
-            try {
-                $this->entityManager->wrapInTransaction(function () use ($bySourceId): void {
-                    foreach ($bySourceId as $event) {
-                        $this->events->save($event);
-                    }
-                });
+            $manager = $this->entityManager;
+            $importEvent = $this->importEvent;
+            $ownTransaction = false;
 
-                return count($events);
-            } catch (\Throwable $exception) {
-                // Failed ORM transactions close the manager; discard its in-memory changes.
-                $this->doctrine->resetManager();
-                // Two imports can both observe a new ID before either INSERT commits.
-                // Retry the complete validated batch once against the winning row.
-                if ($exception instanceof UniqueConstraintViolationException && 0 === $attempt) {
-                    continue;
+            try {
+                $result = SyncResult::empty();
+                // The row lock from apply() must outlive the flush, so the batch
+                // runs in one explicit transaction that flush() commits. When a
+                // caller already has a transaction open, DBAL opens a savepoint
+                // instead, which is released by the matching commit/rollBack.
+                $manager->beginTransaction();
+                $ownTransaction = true;
+                foreach ($items as $item) {
+                    $result = $result->add($importEvent->apply($item));
+                }
+                $manager->flush();
+
+                // A no-op flush returns without committing the open transaction.
+                if ($manager->getConnection()->isTransactionActive()) {
+                    $manager->getConnection()->commit();
                 }
 
-                throw $exception;
+                return $result;
+            } catch (\Throwable $exception) {
+                // Release only the transaction level this import opened; an outer
+                // caller transaction (if any) stays active and intact.
+                if ($ownTransaction && $this->entityManager->getConnection()->isTransactionActive()) {
+                    $this->entityManager->getConnection()->rollBack();
+                }
+
+                if (!$exception instanceof UniqueConstraintViolationException || 1 <= $attempt) {
+                    $this->resetManager($manager);
+
+                    throw $exception;
+                }
+
+                // Two first imports raced on the same row. ORM 3 closes the
+                // manager after a failed flush, so rebuild it on the same
+                // connection and retry once against the committed rows.
+                $this->resetManager($manager);
             }
         }
+    }
+
+    /** @return array{0: array<string, array<string, mixed>>, 1: list<array<string, mixed>>} */
+    private function fetchAndDeduplicate(): array
+    {
+        $keyed = [];
+        $orphans = [];
+        foreach ($this->source->fetchSnapshots() as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $sourceId = $item['sourceId'] ?? null;
+            if (!is_string($sourceId) || '' === $sourceId) {
+                $orphans[] = $item;
+
+                continue;
+            }
+            $previous = $keyed[$sourceId] ?? null;
+            if (null === $previous) {
+                $keyed[$sourceId] = $item;
+
+                continue;
+            }
+            // A repeated sourceId keeps the highest version regardless of the
+            // order inside the package; an equal version is a pure duplicate.
+            $newVersion = EventData::integerOrNull($item['sourceVersion'] ?? null);
+            $previousVersion = EventData::integerOrNull($previous['sourceVersion'] ?? null);
+            if (null !== $newVersion && (null === $previousVersion || $newVersion > $previousVersion)) {
+                $keyed[$sourceId] = $item;
+            }
+        }
+        ksort($keyed);
+
+        return [$keyed, $orphans];
+    }
+
+    private function resetManager(EntityManagerInterface $manager): void
+    {
+        // ORM 3 closes the manager after a failed flush; rebuild it on the same
+        // connection so the next import in this process works. ImportEvent must
+        // be rebuilt with it: it resolves rows through its own manager, so a
+        // stale container repository could hydrate into a dead unit of work.
+        $this->entityManager = new EntityManager($manager->getConnection(), $manager->getConfiguration());
+        $this->importEvent = new ImportEvent($this->entityManager);
     }
 }

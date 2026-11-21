@@ -53,7 +53,9 @@ final class ConcurrentImportTest extends KernelTestCase
 
             $repository = self::getContainer()->get(EventRepository::class);
             self::assertSame(1, $repository->count(['sourceId' => $sourceId]));
-            self::assertContains($repository->findBySourceId($sourceId)?->title, ['First import', 'Second import']);
+            $stored = $repository->findBySourceId($sourceId);
+            self::assertNotNull($stored);
+            self::assertContains($stored->translations['ru']->title, ['First import', 'Second import']);
         } finally {
             foreach ($processes as $process) {
                 if ($process->isRunning()) {
