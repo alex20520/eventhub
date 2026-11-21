@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller;
 
-use Doctrine\DBAL\Connection;
+use App\Health\CheckReadiness;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -16,13 +18,12 @@ final class HealthController extends AbstractController
     }
 
     #[Route('/ready', methods: ['GET'])]
-    public function ready(Connection $connection): JsonResponse
+    public function ready(CheckReadiness $readiness): JsonResponse
     {
-        try {
-            $connection->executeQuery('SELECT 1');
+        if ($readiness->isReady()) {
             return new JsonResponse(['status' => 'ready', 'database' => 'ok']);
-        } catch (\Throwable) {
-            return new JsonResponse(['status' => 'unavailable', 'database' => 'unavailable'], 503);
         }
+
+        return new JsonResponse(['status' => 'unavailable', 'database' => 'unavailable'], 503);
     }
 }

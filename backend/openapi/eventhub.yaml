@@ -1,0 +1,85 @@
+openapi: 3.2.0
+info:
+  title: 'EventHub API'
+  description: 'Реализованные продуктовые HTTP-операции EventHub.'
+  version: 1.0.0
+servers:
+  -
+    url: /
+paths:
+  '/api/v1/events/{sourceId}':
+    get:
+      tags:
+        - Events
+      summary: 'Получить событие по стабильному идентификатору источника'
+      operationId: getEvent
+      parameters:
+        -
+          name: sourceId
+          in: path
+          description: 'Идентификатор события в источнике контента'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Опубликованное событие'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '404':
+          description: 'Событие не найдено; сохранён legacy-формат ошибки'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyEventNotFound'
+      security: []
+components:
+  schemas:
+    EventView:
+      required:
+        - sourceId
+        - title
+        - description
+        - startsAt
+        - timezone
+        - capacity
+      properties:
+        sourceId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        capacity:
+          type: integer
+      type: object
+    EventResponse:
+      required:
+        - event
+        - schemaVersion
+      properties:
+        event:
+          $ref: '#/components/schemas/EventView'
+        schemaVersion:
+          type: integer
+          default: 1
+      type: object
+    LegacyEventNotFound:
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          default: event_not_found
+      type: object
+tags:
+  -
+    name: Events
+    description: Events

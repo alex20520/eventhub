@@ -1,0 +1,13 @@
+nelmio_api_doc:
+    operation_id_generation: no_prepend
+    documentation:
+        openapi: 3.2.0
+        servers:
+            - url: /
+        info:
+            title: EventHub API
+            description: Реализованные продуктовые HTTP-операции EventHub.
+            version: 1.0.0
+    areas:
+        path_patterns:
+            - ^/api/v1

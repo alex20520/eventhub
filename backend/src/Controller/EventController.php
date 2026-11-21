@@ -4,24 +4,26 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Doctrine\DBAL\Connection;
+use App\Event\Documentation\GetEventDocumentation;
+use App\Event\DTO\Output\EventNotFoundOutputDTO;
+use App\Event\DTO\Output\EventOutputDTO;
+use App\Event\DTO\Output\EventResponseOutputDTO;
+use App\Event\GetEvent;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class EventController extends AbstractController
 {
-    #[Route('/api/v1/events/{id}', methods: ['GET'])]
-    public function show(string $id, Connection $connection): JsonResponse
+    #[Route('/api/v1/events/{sourceId}', methods: ['GET'])]
+    #[GetEventDocumentation]
+    public function show(string $sourceId, GetEvent $getEvent): JsonResponse
     {
-        $row = $connection->fetchAssociative('SELECT * FROM event_content WHERE source_id = ?', [$id]);
-        if (!$row) {
-            return new JsonResponse(['error' => 'event_not_found'], 404);
+        $event = $getEvent->get($sourceId);
+        if (null === $event) {
+            return $this->json(new EventNotFoundOutputDTO(), 404);
         }
-        return new JsonResponse(['schemaVersion' => 1, 'event' => [
-            'sourceId' => $row['source_id'], 'title' => $row['title'], 'description' => $row['description'],
-            'startsAt' => (new \DateTimeImmutable($row['starts_at']))->format(\DateTimeInterface::RFC3339),
-            'timezone' => $row['timezone'], 'capacity' => (int) $row['capacity'],
-        ]]);
+
+        return $this->json(new EventResponseOutputDTO(EventOutputDTO::fromEvent($event)));
     }
 }
