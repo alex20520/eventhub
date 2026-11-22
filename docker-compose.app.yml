@@ -92,6 +92,24 @@ services:
       timeout: 3s
       retries: 30
 
+  email-worker:
+    image: eventhub-api-dev
+    build: ./backend
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: dev
+      APP_DEBUG: "0"
+      DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
+      MAILER_DSN: smtp://smtp:1025
+    command: [php, bin/console, app:email:work]
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build: ./backend
     image: eventhub-api-dev
