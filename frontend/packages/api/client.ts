@@ -153,6 +153,15 @@ async function responsePayload(response: Response): Promise<unknown> {
     const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim()
     const isJson = contentType === 'application/json' || contentType?.endsWith('+json') === true
 
+    if (response.status === 202) {
+        const body = await response.text()
+
+        if (body === '') {
+            return undefined
+        }
+        return isJson ? JSON.parse(body) : body
+    }
+
     return isJson ? response.json() : response.text()
 }
 

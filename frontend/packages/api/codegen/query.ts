@@ -2,7 +2,7 @@
 
 import type { Client, Options, RequestResult } from '../client'
 
-import { queryOptions } from '@tanstack/react-query'
+import { queryOptions, type UseMutationOptions } from '@tanstack/react-query'
 
 import { client } from '../client'
 interface KeyOptions {
@@ -72,3 +72,79 @@ export const getEventOptions = (options: Options<GetEventOptions>) =>
                 })
             ).data,
     })
+import type { RequestEmailCodeOptions, RequestEmailCodeResponses } from './types/RequestEmailCode'
+
+import { requestEmailCode } from './clients/requestEmailCode'
+type RequestEmailCodeError = Exclude<RequestResult<RequestEmailCodeResponses>['error'], undefined>
+export const requestEmailCodeMutationKey = (
+    options: Partial<Options<RequestEmailCodeOptions>> = {},
+) => createQueryKey('requestEmailCode', options, ['Identity'])
+export const requestEmailCodeMutation = (
+    options: Partial<Options<RequestEmailCodeOptions>> = {},
+): UseMutationOptions<
+    RequestResult<RequestEmailCodeResponses, true>['data'],
+    RequestEmailCodeError,
+    Options<RequestEmailCodeOptions>
+> => ({
+    mutationKey: requestEmailCodeMutationKey(options),
+    mutationFn: async (variables) =>
+        (await requestEmailCode({ ...options, ...variables, throwOnError: true })).data,
+})
+import type { CreateSessionOptions, CreateSessionResponses } from './types/CreateSession'
+
+import { createSession } from './clients/createSession'
+type CreateSessionError = Exclude<RequestResult<CreateSessionResponses>['error'], undefined>
+export const createSessionMutationKey = (options: Partial<Options<CreateSessionOptions>> = {}) =>
+    createQueryKey('createSession', options, ['Identity'])
+export const createSessionMutation = (
+    options: Partial<Options<CreateSessionOptions>> = {},
+): UseMutationOptions<
+    RequestResult<CreateSessionResponses, true>['data'],
+    CreateSessionError,
+    Options<CreateSessionOptions>
+> => ({
+    mutationKey: createSessionMutationKey(options),
+    mutationFn: async (variables) =>
+        (await createSession({ ...options, ...variables, throwOnError: true })).data,
+})
+import type { GetSessionOptions, GetSessionResponses } from './types/GetSession'
+
+import { getSession } from './clients/getSession'
+type GetSessionError = Exclude<RequestResult<GetSessionResponses>['error'], undefined>
+export const getSessionQueryKey = (options: Options<GetSessionOptions> = {}) =>
+    createQueryKey('getSession', options, ['Identity'])
+export const getSessionOptions = (options: Options<GetSessionOptions> = {}) =>
+    queryOptions<
+        RequestResult<GetSessionResponses, true>['data'],
+        GetSessionError,
+        RequestResult<GetSessionResponses, true>['data'],
+        ReturnType<typeof getSessionQueryKey>
+    >({
+        queryKey: getSessionQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getSession({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type { RevokeSessionOptions, RevokeSessionResponses } from './types/RevokeSession'
+
+import { revokeSession } from './clients/revokeSession'
+type RevokeSessionError = Exclude<RequestResult<RevokeSessionResponses>['error'], undefined>
+export const revokeSessionMutationKey = (options: Partial<Options<RevokeSessionOptions>> = {}) =>
+    createQueryKey('revokeSession', options, ['Identity'])
+export const revokeSessionMutation = (
+    options: Partial<Options<RevokeSessionOptions>> = {},
+): UseMutationOptions<
+    RequestResult<RevokeSessionResponses, true>['data'],
+    RevokeSessionError,
+    Options<RevokeSessionOptions>
+> => ({
+    mutationKey: revokeSessionMutationKey(options),
+    mutationFn: async (variables) =>
+        (await revokeSession({ ...options, ...variables, throwOnError: true })).data,
+})

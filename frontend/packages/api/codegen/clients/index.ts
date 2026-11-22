@@ -1,1 +1,5 @@
+export { createSession } from './createSession'
 export { getEvent } from './getEvent'
+export { getSession } from './getSession'
+export { requestEmailCode } from './requestEmailCode'
+export { revokeSession } from './revokeSession'

@@ -1,9 +1,42 @@
 // ВНИМАНИЕ: файл сгенерирован generate-mock-routes. Не редактируйте вручную.
 import type { MockRoute } from '../mock-client'
 
-import { fakeGetEventResponse200 } from './mocks'
+import {
+    fakeCreateSessionResponse201,
+    fakeGetEventResponse200,
+    fakeGetSessionResponse200,
+} from './mocks'
 
 export const mockRoutes = [
+    {
+        method: 'POST',
+        pattern: /^\/api\/v1\/auth\/email-codes$/,
+        operationId: 'requestEmailCode',
+        tag: 'Identity',
+        status: 202,
+    },
+    {
+        method: 'POST',
+        pattern: /^\/api\/v1\/auth\/sessions$/,
+        operationId: 'createSession',
+        tag: 'Identity',
+        status: 201,
+        create: fakeCreateSessionResponse201,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/auth\/session$/,
+        operationId: 'getSession',
+        tag: 'Identity',
+        create: fakeGetSessionResponse200,
+    },
+    {
+        method: 'DELETE',
+        pattern: /^\/api\/v1\/auth\/session$/,
+        operationId: 'revokeSession',
+        tag: 'Identity',
+        status: 204,
+    },
     {
         method: 'GET',
         pattern: /^\/api\/v1\/events\/[^/]+$/,

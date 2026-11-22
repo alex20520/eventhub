@@ -1,3 +1,12 @@
+export {
+    createSessionBodySchema,
+    createSessionErrorSchema,
+    createSessionResponseSchema,
+    createSessionStatus201HeadersSchema,
+    createSessionStatus201Schema,
+    createSessionStatus401Schema,
+    createSessionStatus422Schema,
+} from './createSessionSchema'
 export { eventResponseSchema } from './eventResponseSchema'
 export { eventViewSchema } from './eventViewSchema'
 export {
@@ -8,4 +17,26 @@ export {
     getEventStatus200Schema,
     getEventStatus404Schema,
 } from './getEventSchema'
+export {
+    getSessionErrorSchema,
+    getSessionResponseSchema,
+    getSessionStatus200HeadersSchema,
+    getSessionStatus200Schema,
+    getSessionStatus401Schema,
+} from './getSessionSchema'
+export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
+export {
+    requestEmailCodeBodySchema,
+    requestEmailCodeErrorSchema,
+    requestEmailCodeResponseSchema,
+    requestEmailCodeStatus202Schema,
+    requestEmailCodeStatus422Schema,
+    requestEmailCodeStatus429Schema,
+} from './requestEmailCodeSchema'
+export {
+    revokeSessionErrorSchema,
+    revokeSessionResponseSchema,
+    revokeSessionStatus204Schema,
+    revokeSessionStatus401Schema,
+} from './revokeSessionSchema'

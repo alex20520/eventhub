@@ -2,6 +2,22 @@ nelmio_api_doc:
     operation_id_generation: no_prepend
     documentation:
         openapi: 3.2.0
+        components:
+            schemas:
+                IdentityError:
+                    type: object
+                    required: [error]
+                    properties:
+                        error:
+                            type: object
+                            required: [code, message, details, requestId]
+                            properties:
+                                code: { type: string }
+                                message: { type: string }
+                                details: { type: object }
+                                requestId: { type: string }
+            securitySchemes:
+                bearerAuth: { type: http, scheme: bearer }
         servers:
             - url: /
         info:

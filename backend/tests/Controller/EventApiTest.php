@@ -14,7 +14,7 @@ final class EventApiTest extends WebTestCase
 {
     use ApiAssertions;
 
-    #[TestDox('Документация содержит только getEvent, OpenAPI 3.2, ответы 200/404 и обязательные поля')]
+    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/404 и обязательные поля')]
     public function testDocumentationDescribesOnlyImplementedEventOperation(): void
     {
         $client = self::createClient();
@@ -23,7 +23,7 @@ final class EventApiTest extends WebTestCase
         self::assertResponseIsSuccessful();
         $document = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('3.2.0', $document['openapi']);
-        self::assertSame(['/api/v1/events/{sourceId}'], array_keys($document['paths']));
+        self::assertArrayHasKey('/api/v1/events/{sourceId}', $document['paths']);
         self::assertSame('getEvent', $document['paths']['/api/v1/events/{sourceId}']['get']['operationId']);
         self::assertSame(['200', '404'], array_map('strval', array_keys($document['paths']['/api/v1/events/{sourceId}']['get']['responses'])));
         self::assertSame('#/components/schemas/EventResponse', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][200]['content']['application/json']['schema']['$ref']);

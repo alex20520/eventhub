@@ -1,4 +1,4 @@
-import { getEvent } from '@repo/api'
+import { getEvent, requestEmailCode } from '@repo/api'
 import { createClient } from '@repo/api/client'
 import { describe, expect, it, vi } from 'vitest'
 import * as z from 'zod'
@@ -16,6 +16,16 @@ const event = {
 }
 
 describe('сгенерированный клиент EventHub', () => {
+    it('отправляет код на email и возвращает исходный ответ', async () => {
+        const mockResponse = new Response(null, { status: 202, headers: { 'Content-Type': 'application/json' } })
+        const client = createClient({ fetch: async () => mockResponse })
+        const result = await requestEmailCode({ client, body: { email: 'user@example.test' } })
+
+        expect(result.error).toBeUndefined()
+        expect(result.data).toBeUndefined()
+        expect(result.response).toBe(mockResponse)
+    })
+
     it('использует один /api/v1, возвращает typed success и native Response', async () => {
         const response = Response.json(event)
         const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)

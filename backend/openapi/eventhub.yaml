@@ -35,8 +35,178 @@ paths:
               schema:
                 $ref: '#/components/schemas/LegacyEventNotFound'
       security: []
+  /api/v1/auth/email-codes:
+    post:
+      tags:
+        - Identity
+      summary: 'Запросить одноразовый код подтверждения email'
+      operationId: requestEmailCode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+              type: object
+              additionalProperties: false
+      responses:
+        '202':
+          description: 'Код принят в обработку'
+        '422':
+          description: 'Некорректный email'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityError'
+        '429':
+          description: 'Превышена частота запросов кода'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityError'
+      security: []
+  /api/v1/auth/sessions:
+    post:
+      tags:
+        - Identity
+      summary: 'Подтвердить код и создать сессию'
+      operationId: createSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - email
+                - code
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                code:
+                  type: string
+                  pattern: '^[0-9]{6}$'
+                  maxLength: 6
+                  minLength: 6
+              type: object
+              additionalProperties: false
+      responses:
+        '201':
+          description: 'Сессия создана'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования ответа с токеном'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                required:
+                  - token
+                  - expiresAt
+                properties:
+                  token: { type: string, minLength: 1 }
+                  expiresAt: { type: string, format: date-time }
+                type: object
+                additionalProperties: false
+        '401':
+          description: 'Код недействителен'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityError'
+        '422':
+          description: 'Некорректные email или код'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityError'
+      security: []
+  /api/v1/auth/session:
+    get:
+      tags:
+        - Identity
+      summary: 'Получить текущую сессию и пользователя'
+      operationId: getSession
+      responses:
+        '200':
+          description: 'Действующая сессия'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                required:
+                  - user
+                  - expiresAt
+                properties:
+                  user: { required: [id, email, roles], properties: { id: { type: string, format: uuid }, email: { type: string, format: email }, roles: { type: array, items: { type: string }, minItems: 1, uniqueItems: true } }, type: object, additionalProperties: false }
+                  expiresAt: { type: string, format: date-time }
+                type: object
+                additionalProperties: false
+        '401':
+          description: 'Сессия отсутствует, истекла или отозвана'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityError'
+      security:
+        -
+          bearerAuth: []
+    delete:
+      tags:
+        - Identity
+      summary: 'Отозвать текущую сессию'
+      operationId: revokeSession
+      responses:
+        '204':
+          description: 'Сессия отозвана'
+        '401':
+          description: 'Сессия отсутствует, истекла или уже отозвана'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityError'
+      security:
+        -
+          bearerAuth: []
 components:
   schemas:
+    IdentityError:
+      required:
+        - error
+      properties:
+        error:
+          required:
+            - code
+            - message
+            - details
+            - requestId
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+            requestId:
+              type: string
+          type: object
+      type: object
     EventView:
       required:
         - sourceId
@@ -79,7 +249,14 @@ components:
           type: string
           default: event_not_found
       type: object
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
 tags:
   -
     name: Events
     description: Events
+  -
+    name: Identity
+    description: Identity
