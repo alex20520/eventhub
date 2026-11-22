@@ -1,5 +1,7 @@
 doctrine:
     dbal:
+        # These four PostgreSQL tables are managed by the DBAL identity and delivery services.
+        schema_filter: '~^(?!(identity_user|identity_session|email_verification_request|email_delivery)$)~'
         url: '%env(resolve:DATABASE_URL)%'
         types:
             bigint_int: App\Event\Type\BigIntIntType

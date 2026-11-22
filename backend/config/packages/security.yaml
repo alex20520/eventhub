@@ -1,0 +1,18 @@
+security:
+    providers:
+        participants: { memory: null }
+    firewalls:
+        public_auth:
+            pattern: ^/api/v1/auth/(?:email-codes|sessions)\z
+            methods: [POST]
+            security: false
+        public_event:
+            pattern: ^/api/v1/events/[^/]+\z
+            methods: [GET, HEAD]
+            security: false
+        main:
+            pattern: ^/api/v1
+            stateless: true
+            access_token:
+                token_handler: App\Identity\SessionTokens
+                failure_handler: App\Identity\AuthenticationFailure

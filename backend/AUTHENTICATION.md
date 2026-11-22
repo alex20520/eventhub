@@ -51,3 +51,28 @@ Symfony проверяет права при каждом защищённом �
 
 [Сценарий входа в OpenSpec](../openspec/changes/add-event-registration-checkout/design.md#вход-и-общая-сессия) ·
 [Роли и бизнес-правила](../planning/EventHub%20—%20разбор%20перед%20реализацией.md#подтверждённые-правила)
+
+## Эксплуатация входа и доставки
+
+После применения миграций запустите воркер командой
+`docker compose -f docker-compose.yml -f docker-compose.app.yml up -d email-worker`.
+Для однократной обработки в контейнере воркера используйте
+`php bin/console app:email:work --once`. В Compose письма идут через
+`smtp://smtp:1025` в Mailpit (порт 8025). Остановка воркера сохраняет очередь.
+
+Сервис читает настройки из окружения PHP. По умолчанию код действует
+600 секунд (`CODE_TTL`), минимальный интервал выдачи по адресу составляет
+60 секунд (`CODE_RESEND_INTERVAL`), а число проверок кода ограничено пятью
+(`CODE_ATTEMPTS`). Сессия действует 86400 секунд (`SESSION_TTL`).
+Для нового письма предусмотрено пять попыток (`DELIVERY_ATTEMPTS`).
+Для HMAC кода используется серверный `APP_SECRET`.
+
+У задания в `email_delivery` проверяйте `status`, `attempts`, `available_at`,
+`lease_expires_at` и `last_error`. После доставки, пропуска или исчерпания
+попыток воркер очищает payload. После сбоя между приёмом письма SMTP и
+фиксацией результата в PostgreSQL возможна повторная передача того же письма.
+
+Для демонстрационного стенда роли организатора и администратора задаёт
+`backend/tests/Fixtures/identity-demo.sql`. Применить демонстрационные данные
+можно командой `docker compose -f docker-compose.yml -f docker-compose.app.yml exec -T postgres psql -U eventhub < backend/tests/Fixtures/identity-demo.sql`.
+Вход для этих адресов также требует кода из Mailpit.
