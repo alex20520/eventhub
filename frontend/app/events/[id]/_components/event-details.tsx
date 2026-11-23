@@ -1,4 +1,5 @@
 import type { Locale, Messages } from '#/i18n/messages'
+import type { EventView } from '@/events/[id]/event-response'
 
 import { Card, CardContent, CardHeader } from '@repo/core/card'
 import { CalendarDaysIcon, UsersIcon } from 'lucide-react'
@@ -11,13 +12,8 @@ import {
     eventHeroGridClassName,
 } from '@/events/[id]/_components/event-layout'
 
-export interface EventDetailsProps {
-    capacity: number
-    description: string
+export interface EventDetailsProps extends Omit<EventView, 'sourceId'> {
     locale: Locale
-    startsAt: string
-    timezone: string
-    title: string
 }
 
 function capacityLabel(count: number, locale: Locale): string {
@@ -147,28 +143,83 @@ function EventFacts({
 export function EventDetails({
     capacity,
     description,
+    descriptionEn,
     locale,
+    speakers,
     startsAt,
     timezone,
     title,
+    titleEn,
+    venue,
 }: EventDetailsProps) {
     const labels = getMessages(locale).event
+    const displayTitle = locale === 'en' ? (titleEn ?? title) : title
+    const displayDescription = locale === 'en' ? (descriptionEn ?? description) : description
 
     return (
         <article>
-            <EventHeading locale={locale} title={title} startsAt={startsAt} timezone={timezone} />
+            <EventHeading
+                locale={locale}
+                title={displayTitle}
+                startsAt={startsAt}
+                timezone={timezone}
+            />
             <div className={eventFactsGridClassName}>
-                <section aria-labelledby="event-about">
-                    <h2 className={`
-                        mb-[18px] font-display text-section-mobile leading-[1.3]
-                        md:text-2xl
-                    `} id="event-about">
-                        {labels.about}
-                    </h2>
-                    <p className={`
-                        max-w-prose wrap-anywhere whitespace-pre-wrap text-muted-foreground
-                    `}>{description}</p>
-                </section>
+                <div className="space-y-8">
+                    <section aria-labelledby="event-about">
+                        <h2
+                            className="mb-4 font-display text-section-mobile md:text-2xl"
+                            id="event-about"
+                        >
+                            {labels.about}
+                        </h2>
+                        <p className="max-w-prose wrap-anywhere whitespace-pre-wrap text-muted-foreground">
+                            {displayDescription}
+                        </p>
+                    </section>
+                    {speakers?.length ? (
+                        <section aria-labelledby="event-speakers">
+                            <h2
+                                className="mb-4 font-display text-section-mobile md:text-2xl"
+                                id="event-speakers"
+                            >
+                                {labels.speakers}
+                            </h2>
+                            <ul className="space-y-4">
+                                {speakers.map((speaker) => {
+                                    const bio =
+                                        locale === 'en'
+                                            ? (speaker.bioEn ?? speaker.bioRu)
+                                            : (speaker.bioRu ?? speaker.bioEn)
+                                    return (
+                                        <li key={`${speaker.sourceId}:${speaker.position}`}>
+                                            <h3 className="font-semibold">{speaker.name}</h3>
+                                            {bio ? (
+                                                <p className="max-w-prose whitespace-pre-wrap text-muted-foreground">
+                                                    {bio}
+                                                </p>
+                                            ) : null}
+                                        </li>
+                                    )
+                                })}
+                            </ul>
+                        </section>
+                    ) : null}
+                    {venue ? (
+                        <section aria-labelledby="event-venue">
+                            <h2
+                                className="mb-4 font-display text-section-mobile md:text-2xl"
+                                id="event-venue"
+                            >
+                                {labels.venue}
+                            </h2>
+                            <p className="font-semibold">{venue.name}</p>
+                            {venue.address ? (
+                                <p className="text-muted-foreground">{venue.address}</p>
+                            ) : null}
+                        </section>
+                    ) : null}
+                </div>
                 <EventFacts
                     capacity={capacity}
                     labels={labels}

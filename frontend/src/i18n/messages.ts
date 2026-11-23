@@ -36,7 +36,9 @@ export const messages = {
             facts: 'Дата и вместимость',
             loading: 'Загрузка мероприятия…',
             skip: 'Перейти к содержимому',
+            speakers: 'Спикеры',
             startsAt: 'Начало мероприятия',
+            venue: 'Площадка',
         },
         notFound: {
             affiche: 'Афиша',
@@ -120,7 +122,9 @@ export const messages = {
             facts: 'Date & capacity',
             loading: 'Loading event…',
             skip: 'Skip to content',
+            speakers: 'Speakers',
             startsAt: 'Starts at',
+            venue: 'Venue',
         },
         notFound: {
             affiche: 'Events',
