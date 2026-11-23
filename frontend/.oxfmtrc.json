@@ -1,6 +1,6 @@
 {
     "$schema": "./node_modules/oxfmt/configuration_schema.json",
-    "ignorePatterns": ["**/.agents", "**/.claude"],
+    "ignorePatterns": ["**/.agents", "**/.claude", "src/fonts/source/Prata-OFL.txt"],
     "singleQuote": true,
     "useTabs": false,
     "printWidth": 100,
