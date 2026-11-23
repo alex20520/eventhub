@@ -9,6 +9,8 @@ export type {
     CreateSessionStatus422,
 } from './CreateSession'
 export type { EventResponse } from './EventResponse'
+export type { EventSpeakerView } from './EventSpeakerView'
+export type { EventVenueView } from './EventVenueView'
 export type { EventView } from './EventView'
 export type {
     GetEventOptions,

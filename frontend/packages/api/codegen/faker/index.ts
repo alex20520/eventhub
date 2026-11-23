@@ -6,6 +6,8 @@ export {
     fakeCreateSessionStatus422,
 } from './createCreateSession'
 export { fakeEventResponse } from './createEventResponse'
+export { fakeEventSpeakerView } from './createEventSpeakerView'
+export { fakeEventVenueView } from './createEventVenueView'
 export { fakeEventView } from './createEventView'
 export {
     fakeGetEventPath,

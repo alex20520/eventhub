@@ -7,6 +7,8 @@ export { createSessionStatus201Schema as zCreateSessionStatus201 } from './schem
 export { createSessionStatus401Schema as zCreateSessionStatus401 } from './schemas'
 export { createSessionStatus422Schema as zCreateSessionStatus422 } from './schemas'
 export { eventResponseSchema as zEventResponse } from './schemas'
+export { eventSpeakerViewSchema as zEventSpeakerView } from './schemas'
+export { eventVenueViewSchema as zEventVenueView } from './schemas'
 export { eventViewSchema as zEventView } from './schemas'
 export { getEventErrorSchema as zGetEventError } from './schemas'
 export { getEventPathSchema as zGetEventPath } from './schemas'

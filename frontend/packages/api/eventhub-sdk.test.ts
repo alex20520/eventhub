@@ -12,12 +12,16 @@ const event = {
         startsAt: '2026-11-20T12:00:00+03:00',
         timezone: 'Europe/Moscow',
         capacity: 20,
+        speakers: [],
     },
 }
 
 describe('сгенерированный клиент EventHub', () => {
     it('отправляет код на email и возвращает исходный ответ', async () => {
-        const mockResponse = new Response(null, { status: 202, headers: { 'Content-Type': 'application/json' } })
+        const mockResponse = new Response(null, {
+            status: 202,
+            headers: { 'Content-Type': 'application/json' },
+        })
         const client = createClient({ fetch: async () => mockResponse })
         const result = await requestEmailCode({ client, body: { email: 'user@example.test' } })
 
@@ -39,6 +43,28 @@ describe('сгенерированный клиент EventHub', () => {
         expect(result.data).toStrictEqual(event)
         expect(result.error).toBeUndefined()
         expect(result.response).toBe(response)
+    })
+
+    it.each([
+        {
+            label: 'подставляет пустой список при отсутствующем необязательном speakers',
+            properties: {},
+            expected: [],
+        },
+        {
+            label: 'сохраняет переданный непустой список speakers',
+            properties: { speakers: [{ sourceId: 'speaker-one', position: 0, name: 'Anna' }] },
+            expected: [{ sourceId: 'speaker-one', position: 0, name: 'Anna' }],
+        },
+    ])('$label', async ({ expected, properties }) => {
+        const { speakers: _speakers, ...content } = event.event
+        const client = createClient({
+            fetch: async () => Response.json({ ...event, event: { ...content, ...properties } }),
+        })
+        const result = await getEvent({ client, path: { sourceId: 'source/one' } })
+
+        expect(result.error).toBeUndefined()
+        expect(result.data).toStrictEqual({ ...event, event: { ...content, speakers: expected } })
     })
 
     it('сохраняет legacy JSON 404 и opt-in throw', async () => {

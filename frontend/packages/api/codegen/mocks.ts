@@ -7,6 +7,8 @@ export {
     fakeCreateSessionStatus401,
     fakeCreateSessionStatus422,
     fakeEventResponse,
+    fakeEventSpeakerView,
+    fakeEventVenueView,
     fakeEventView,
     fakeGetEventPath,
     fakeGetEventStatus200,

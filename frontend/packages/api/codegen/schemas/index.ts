@@ -8,6 +8,8 @@ export {
     createSessionStatus422Schema,
 } from './createSessionSchema'
 export { eventResponseSchema } from './eventResponseSchema'
+export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
+export { eventVenueViewSchema } from './eventVenueViewSchema'
 export { eventViewSchema } from './eventViewSchema'
 export {
     getEventErrorSchema,

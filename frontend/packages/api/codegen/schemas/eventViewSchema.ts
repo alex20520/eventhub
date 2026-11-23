@@ -2,6 +2,9 @@
 
 import * as z from 'zod'
 
+import { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
+import { eventVenueViewSchema } from './eventVenueViewSchema'
+
 export const eventViewSchema = z.object({
     sourceId: z.string(),
     title: z.string(),
@@ -9,4 +12,8 @@ export const eventViewSchema = z.object({
     startsAt: z.iso.datetime({ offset: true }),
     timezone: z.string(),
     capacity: z.int(),
+    titleEn: z.string().nullish(),
+    descriptionEn: z.string().nullish(),
+    speakers: z.array(eventSpeakerViewSchema).optional().default([]),
+    venue: z.union([eventVenueViewSchema, z.null().nullable()]).optional(),
 })

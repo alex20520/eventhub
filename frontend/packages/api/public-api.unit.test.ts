@@ -21,6 +21,7 @@ it('публикует EventHub getEvent с типизированным усп�
             startsAt: '2026-11-20T12:00:00+03:00',
             timezone: 'Europe/Moscow',
             capacity: 10,
+            speakers: [],
         },
     }
     const client = createClient({ fetch: async () => Response.json(event) })

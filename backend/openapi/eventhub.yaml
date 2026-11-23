@@ -207,6 +207,38 @@ components:
               type: string
           type: object
       type: object
+    EventSpeakerView:
+      required:
+        - sourceId
+        - position
+        - name
+      properties:
+        sourceId:
+          type: string
+        position:
+          type: integer
+        name:
+          type: string
+        bioRu:
+          type:
+            - string
+            - 'null'
+        bioEn:
+          type:
+            - string
+            - 'null'
+      type: object
+    EventVenueView:
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        address:
+          type:
+            - string
+            - 'null'
+      type: object
     EventView:
       required:
         - sourceId
@@ -229,6 +261,30 @@ components:
           type: string
         capacity:
           type: integer
+        titleEn:
+          type:
+            - string
+            - 'null'
+          default: null
+        descriptionEn:
+          type:
+            - string
+            - 'null'
+          default: null
+        speakers:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventSpeakerView'
+          default: []
+        venue:
+          anyOf:
+            -
+              $ref: '#/components/schemas/EventVenueView'
+            -
+              type: 'null'
+            -
+              type: 'null'
+          default: null
       type: object
     EventResponse:
       required:
