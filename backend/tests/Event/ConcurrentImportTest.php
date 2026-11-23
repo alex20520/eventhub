@@ -14,7 +14,7 @@ use Symfony\Component\Process\Process;
 #[TestDox('Конкурентный импорт в PostgreSQL')]
 final class ConcurrentImportTest extends KernelTestCase
 {
-    #[TestDox('Два процесса одновременно импортируют новый sourceId: оба успешны, в БД одна запись')]
+    #[TestDox('Два процесса одновременно импортируют новый sourceId: в БД одна запись с новой версией')]
     public function testConcurrentImportsOfANewSourceIdBothSucceedWithoutDuplicates(): void
     {
         self::bootKernel();
@@ -23,10 +23,10 @@ final class ConcurrentImportTest extends KernelTestCase
         $inputs = [];
 
         try {
-            foreach (['First import', 'Second import'] as $title) {
+            foreach ([1 => 'First import', 2 => 'Second import'] as $version => $title) {
                 $input = new InputStream();
                 $process = new Process(
-                    [PHP_BINARY, __DIR__.'/../Fixtures/orm-concurrent-import.php', $sourceId, $title],
+                    [PHP_BINARY, __DIR__.'/../Fixtures/orm-concurrent-import.php', $sourceId, $title, (string) $version],
                     dirname(__DIR__, 2),
                     ['APP_ENV' => 'test', 'APP_DEBUG' => '1'],
                     $input,
@@ -55,7 +55,8 @@ final class ConcurrentImportTest extends KernelTestCase
             self::assertSame(1, $repository->count(['sourceId' => $sourceId]));
             $stored = $repository->findBySourceId($sourceId);
             self::assertNotNull($stored);
-            self::assertContains($stored->translations['ru']->title, ['First import', 'Second import']);
+            self::assertSame('Second import', $stored->translations['ru']->title);
+            self::assertSame(2, $stored->sourceVersion);
         } finally {
             foreach ($processes as $process) {
                 if ($process->isRunning()) {

@@ -40,7 +40,63 @@ final class SyncEvents
     public function sync(): SyncResult
     {
         [$keyed, $orphans] = $this->fetchAndDeduplicate();
-        $items = array_merge(array_values($keyed), $orphans);
+
+        return $this->applySnapshots(array_merge(array_values($keyed), $orphans));
+    }
+
+    public function syncOne(string $sourceId): SyncResult
+    {
+        $connection = $this->entityManager->getConnection();
+        $connection->executeQuery('SELECT pg_advisory_lock(hashtextextended(CAST(? AS text), 20261122))', [$sourceId]);
+        try {
+            $items = $this->source->fetchSnapshots($sourceId);
+            if (1 !== count($items) || !is_array($items[0]) || $sourceId !== ($items[0]['sourceId'] ?? null)) {
+                throw new \UnexpectedValueException('Missing or mismatched event snapshot');
+            }
+
+            return $this->applySnapshots($items);
+        } finally {
+            // Release on the original session even if a failed flush replaced the manager.
+            $connection->executeQuery('SELECT pg_advisory_unlock(hashtextextended(CAST(? AS text), 20261122))', [$sourceId]);
+            if (!$connection->isTransactionActive()) {
+                $this->entityManager->clear();
+            }
+        }
+    }
+
+    public function reconcile(): SyncResult
+    {
+        $known = $this->entityManager->getConnection()->fetchFirstColumn('SELECT source_id FROM event_content ORDER BY source_id');
+        [$keyed, $orphans] = $this->fetchAndDeduplicate();
+        $result = $this->applySnapshots(array_merge(array_values($keyed), $orphans));
+
+        foreach (array_diff($known, array_keys($keyed)) as $sourceId) {
+            try {
+                $result = $result->merge($this->syncOne((string) $sourceId));
+            } catch (\Exception) {
+                $result = $result->add(ImportEvent::INVALID);
+            }
+        }
+
+        if (!$this->entityManager->getConnection()->isTransactionActive()) {
+            $this->entityManager->clear();
+        }
+
+        return $result;
+    }
+
+    /** @param list<array<string, mixed>> $items */
+    private function applySnapshots(array $items): SyncResult
+    {
+        $sourceIds = [];
+        foreach ($items as $item) {
+            $sourceId = $item['sourceId'] ?? null;
+            if (is_string($sourceId) && '' !== $sourceId) {
+                $sourceIds[$sourceId] = $sourceId;
+            }
+        }
+        // Acquire all batch locks before any writes and in the same order across batches.
+        sort($sourceIds, SORT_STRING);
 
         for ($attempt = 0; ; ++$attempt) {
             $manager = $this->entityManager;
@@ -55,6 +111,9 @@ final class SyncEvents
                 // instead, which is released by the matching commit/rollBack.
                 $manager->beginTransaction();
                 $ownTransaction = true;
+                foreach ($sourceIds as $sourceId) {
+                    $manager->getConnection()->executeQuery('SELECT pg_advisory_xact_lock(hashtextextended(CAST(? AS text), 20261122))', [$sourceId]);
+                }
                 foreach ($items as $item) {
                     $result = $result->add($importEvent->apply($item));
                 }

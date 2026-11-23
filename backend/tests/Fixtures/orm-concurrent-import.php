@@ -7,8 +7,6 @@ use App\Event\Integration\Bitrix\BitrixEventSource;
 use App\Event\SyncEvents;
 use App\Kernel;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Event\OnFlushEventArgs;
-use Doctrine\ORM\Events;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -19,29 +17,11 @@ $kernel = new Kernel('test', true);
 $kernel->boot();
 $container = $kernel->getContainer()->get('test.service_container');
 $manager = $container->get(EntityManagerInterface::class);
-$manager->getEventManager()->addEventListener([Events::onFlush], new class {
-    private bool $firstFlush = true;
-
-    public function onFlush(OnFlushEventArgs $event): void
-    {
-        if (!$this->firstFlush || [] === $event->getObjectManager()->getUnitOfWork()->getScheduledEntityInsertions()) {
-            return;
-        }
-        $this->firstFlush = false;
-        // Both imports have observed the missing ID before either INSERT starts.
-        fwrite(STDOUT, "READY\n");
-        fflush(STDOUT);
-        if ("GO\n" !== fgets(STDIN)) {
-            throw new \RuntimeException('Concurrent import barrier was not released');
-        }
-    }
-});
-
 $response = new MockResponse(json_encode([
     'schemaVersion' => 2,
     'items' => [[
         'sourceId' => $argv[1],
-        'sourceVersion' => 1,
+        'sourceVersion' => (int) $argv[3],
         'published' => true,
         'startsAt' => '2026-12-15T18:00:00+03:00',
         'timezone' => 'Europe/Moscow',
@@ -66,5 +46,11 @@ $service = new SyncEvents(
     new ImportEvent($manager),
     $manager,
 );
-fwrite(STDOUT, 'Imported: '.json_encode($service->sync()->total())."\n");
+// The barrier precedes the per-event lock so both processes can start concurrently.
+fwrite(STDOUT, "READY\n");
+fflush(STDOUT);
+if ("GO\n" !== fgets(STDIN)) {
+    throw new \RuntimeException('Concurrent import barrier was not released');
+}
+fwrite(STDOUT, 'Imported: '.json_encode($service->syncOne($argv[1])->total())."\n");
 $kernel->shutdown();

@@ -24,10 +24,11 @@ final readonly class BitrixEventSource
     }
 
     /** @return list<array<string, mixed>> raw snapshots exactly as exported */
-    public function fetchSnapshots(): array
+    public function fetchSnapshots(?string $sourceId = null): array
     {
         $response = $this->client->request('GET', $this->url, [
             'headers' => ['X-Integration-Secret' => $this->secret],
+            'query' => null === $sourceId ? [] : ['id' => $sourceId],
             'timeout' => 10,
             'max_duration' => 15,
             'max_redirects' => 0,

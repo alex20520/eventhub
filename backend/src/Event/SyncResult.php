@@ -28,6 +28,15 @@ final readonly class SyncResult
         );
     }
 
+    public function merge(self $other): self
+    {
+        return new self(
+            $this->applied + $other->applied,
+            $this->stale + $other->stale,
+            $this->invalid + $other->invalid,
+        );
+    }
+
     public function total(): int
     {
         return $this->applied + $this->stale + $this->invalid;
