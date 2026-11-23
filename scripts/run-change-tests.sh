@@ -57,14 +57,30 @@ step 'Миграции и seed Битрикса'
 bx_sql() {
     "${COMPOSE[@]}" exec -T bitrix-db mysql -ubitrix -pbitrix_local bitrix -N -e "$1" 2>/dev/null
 }
+# Ожидаемый набор версий из имён файлов (без расширения), отсортирован
+EXPECTED_MIGRATIONS=$(ls bitrix/local/migrations/Version*.php 2>/dev/null | xargs -n1 basename | sed 's/\.php$//' | sort)
 MIGRATE_OUT=$("${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/migrate.php up 2>&1)
+MIGRATE_RC=$?
 echo "$MIGRATE_OUT" | tail -3
-check 'миграции Битрикса применены (4/4)' "$([ "$(bx_sql 'SELECT COUNT(*) FROM b_eventhub_migration')" -eq 4 ]; echo $?)"
+JOURNAL_MIGRATIONS=$(bx_sql 'SELECT VERSION FROM b_eventhub_migration ORDER BY VERSION')
+[ "$MIGRATE_RC" -eq 0 ] && [ "$EXPECTED_MIGRATIONS" = "$JOURNAL_MIGRATIONS" ]
+CHECK_RC=$?
+check "миграции Битрикса применены ($(echo "$EXPECTED_MIGRATIONS" | wc -l)/$(echo "$EXPECTED_MIGRATIONS" | wc -l))" "$CHECK_RC"
 "${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/migrate.php up >/dev/null 2>&1
-check 'повтор миграций идемпотентен' "$([ "$(bx_sql 'SELECT COUNT(*) FROM b_eventhub_migration')" -eq 4 ]; echo $?)"
+MIGRATE_RC2=$?
+JOURNAL_MIGRATIONS_2=$(bx_sql 'SELECT VERSION FROM b_eventhub_migration ORDER BY VERSION')
+[ "$MIGRATE_RC2" -eq 0 ] && [ "$EXPECTED_MIGRATIONS" = "$JOURNAL_MIGRATIONS_2" ]
+CHECK_RC=$?
+check "повтор миграций идемпотентен (набор $(echo "$EXPECTED_MIGRATIONS" | wc -l) версий неизменён)" "$CHECK_RC"
 SEED_OUT=$("${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/seed.php 2>&1)
 echo "$SEED_OUT" | tail -2
 check 'seed Битрикса выполнен (7 объектов)' "$([ "$(bx_sql 'SELECT COUNT(*) FROM b_iblock_element')" -ge 7 ]; echo $?)"
+
+step 'Обработчики уведомлений: успешные и отклонённые сохранения'
+for script in bitrix/scripts/acceptance/*notification*check.php; do
+    "${COMPOSE[@]}" exec -T bitrix php "/opt/eventhub/acceptance/$(basename "$script")"
+    check "$(basename "$script")" $?
+done
 
 step 'Защищённый экспорт: структура и стабильность версий'
 "${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/export-check.php initial

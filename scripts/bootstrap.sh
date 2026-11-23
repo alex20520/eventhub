@@ -11,7 +11,7 @@ if [ ! -f backend/.env ]; then cp backend/.env.example backend/.env; fi
 compose=(docker compose -f docker-compose.yml -f docker-compose.app.yml)
 "${compose[@]}" config --quiet
 "${compose[@]}" build api bitrix
-"${compose[@]}" stop frontend api
+"${compose[@]}" stop frontend api bitrix-delivery event-import-worker event-reconcile email-worker
 "${compose[@]}" run --rm --no-deps frontend npm ci
 "${compose[@]}" run --rm --no-deps api composer install --no-interaction
 "${compose[@]}" up -d --wait --wait-timeout 120
@@ -33,6 +33,9 @@ fi
 "${compose[@]}" exec -T api php bin/console cache:clear
 "${compose[@]}" exec -T api php bin/console doctrine:migrations:migrate --no-interaction
 "${compose[@]}" exec -T api php bin/console app:events:sync
+"${compose[@]}" restart bitrix-delivery event-import-worker event-reconcile
+source scripts/published-event-id.sh
+event_id=$(published_event_id "${compose[@]}")
 # Read published ports from Compose so .env and shell overrides are both respected.
 frontend_binding=$("${compose[@]}" port frontend 3000)
 api_binding=$("${compose[@]}" port api 8000)
@@ -46,12 +49,12 @@ proxy_port=${proxy_binding##*:}
 mailpit_port=${mailpit_binding##*:}
 
 printf '\nBootstrap завершён. Адреса сервисов:\n'
-printf '  Сайт:          http://localhost:%s/events/1\n' "$frontend_port"
-printf '  API:           http://localhost:%s/api/v1/events/1\n' "$api_port"
+printf '  Сайт:          http://localhost:%s/events/%s\n' "$frontend_port" "$event_id"
+printf '  API:           http://localhost:%s/api/v1/events/%s\n' "$api_port" "$event_id"
 printf '  Админка:       http://localhost:%s/bitrix/admin/\n' "$bitrix_port"
 printf '  Mailpit:       http://localhost:%s\n' "$mailpit_port"
 printf '\nЧерез прокси:\n'
-printf '  Сайт:          http://eventhub.127.0.0.1.nip.io:%s/events/1\n' "$proxy_port"
-printf '  API:           http://api.eventhub.127.0.0.1.nip.io:%s/api/v1/events/1\n' "$proxy_port"
+printf '  Сайт:          http://eventhub.127.0.0.1.nip.io:%s/events/%s\n' "$proxy_port" "$event_id"
+printf '  API:           http://api.eventhub.127.0.0.1.nip.io:%s/api/v1/events/%s\n' "$proxy_port" "$event_id"
 printf '  Админка:       http://bitrix.eventhub.127.0.0.1.nip.io:%s/bitrix/admin/\n' "$proxy_port"
 printf '\nПроверка: make app-smoke и make smoke. Инструкция: docs/local-development.md\n'

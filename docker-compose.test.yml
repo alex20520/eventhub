@@ -35,7 +35,7 @@ services:
 
   bitrix:
     image: eventhub-bitrix-dev
-    volumes:
+    volumes: &test_bitrix_volumes
       - ecr-bitrix-files:/var/www/html
       - ./bitrix/local:/var/www/html/local:ro
       - ./bitrix/scripts:/opt/eventhub:ro
@@ -52,7 +52,7 @@ services:
     working_dir: /app
     volumes:
       - ./backend:/app
-    environment:
+    environment: &test_api_environment
       APP_ENV: test
       APP_DEBUG: "1"
       APP_SECRET: ecr_test_only
@@ -64,11 +64,83 @@ services:
       postgres:
         condition: service_healthy
 
+  bitrix-delivery:
+    profiles: [delivery]
+    image: eventhub-bitrix-dev
+    volumes: *test_bitrix_volumes
+    environment:
+      BITRIX_API_SECRET: ecr_test_integration_secret
+      BITRIX_WEBHOOK_URL: http://api:8000/_internal/bitrix/content-notifications
+      BITRIX_DELIVERY_INTERVAL: "1"
+    command: [php, /opt/eventhub/deliver.php]
+    restart: on-failure
+    depends_on: [bitrix]
+
+  event-import-worker:
+    profiles: [delivery]
+    image: eventhub-api-dev
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment: *test_api_environment
+    command: [php, bin/console, app:events:import-work]
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  event-reconcile:
+    profiles: [reconcile]
+    image: eventhub-api-dev
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment: *test_api_environment
+    command: [php, bin/console, app:events:reconcile, "--interval=${BITRIX_RECONCILE_INTERVAL:-5}"]
+    depends_on: [bitrix, postgres]
+
+  frontend-cache-init:
+    profiles: [delivery]
+    image: node:24.22.3-alpine
+    command: [chown, "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}", /cache]
+    volumes:
+      - ecr-frontend-cache:/cache
+
+  frontend:
+    profiles: [delivery]
+    image: node:24.22.3-alpine
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    env_file: ./frontend/.env
+    environment:
+      BACK_INTERNAL_URL: http://api:8000
+      NEXT_TELEMETRY_DISABLED: "1"
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - type: volume
+        source: ecr-frontend-cache
+        target: /app/.next
+        volume:
+          nocopy: true
+    depends_on:
+      frontend-cache-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+    command: [./node_modules/.bin/next, dev, --webpack, --hostname, 0.0.0.0]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
 volumes:
   ecr-postgres-data:
   ecr-bitrix-db-data:
   ecr-bitrix-files:
+  ecr-frontend-cache:
 
 networks:
   default:
-    name: eventhub-ecr-test
+    name: ${EVENTHUB_TEST_NETWORK:-eventhub-ecr-test}

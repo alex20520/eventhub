@@ -1,3 +1,22 @@
+x-event-worker: &event_worker
+  image: eventhub-api-dev
+  user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+  working_dir: /app
+  volumes:
+    - ./backend:/app
+  environment:
+    APP_ENV: dev
+    APP_DEBUG: "0"
+    DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
+    BITRIX_API_URL: http://bitrix/local/api/events.php
+    BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
+  restart: on-failure
+  depends_on:
+    postgres:
+      condition: service_healthy
+    bitrix:
+      condition: service_started
+
 services:
   frontend-cache-init:
     image: node:24.22.3-alpine
@@ -91,6 +110,28 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
+
+  bitrix-delivery:
+    image: eventhub-bitrix-dev
+    volumes:
+      - bitrix-files:/var/www/html
+      - ./bitrix/local:/var/www/html/local:ro
+      - ./bitrix/scripts:/opt/eventhub:ro
+    environment:
+      BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
+      BITRIX_WEBHOOK_URL: http://api:8000/_internal/bitrix/content-notifications
+      BITRIX_DELIVERY_INTERVAL: ${BITRIX_DELIVERY_INTERVAL:-10}
+    command: [php, /opt/eventhub/deliver.php]
+    restart: on-failure
+    depends_on: [bitrix, api]
+
+  event-import-worker:
+    <<: *event_worker
+    command: [php, bin/console, app:events:import-work]
+
+  event-reconcile:
+    <<: *event_worker
+    command: [php, bin/console, app:events:reconcile, "--interval=${BITRIX_RECONCILE_INTERVAL:-300}"]
 
   email-worker:
     image: eventhub-api-dev
