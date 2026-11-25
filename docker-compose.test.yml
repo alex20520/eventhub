@@ -64,6 +64,28 @@ services:
       postgres:
         condition: service_healthy
 
+  mailpit:
+    profiles: [registration]
+    image: axllent/mailpit:v1.32.0
+
+  email-worker:
+    profiles: [registration]
+    image: eventhub-api-dev
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      <<: *test_api_environment
+      MAILER_DSN: smtp://mailpit:1025
+    command: [php, bin/console, app:email:work]
+    restart: "on-failure:3"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
   bitrix-delivery:
     profiles: [delivery]
     image: eventhub-bitrix-dev
@@ -73,7 +95,7 @@ services:
       BITRIX_WEBHOOK_URL: http://api:8000/_internal/bitrix/content-notifications
       BITRIX_DELIVERY_INTERVAL: "1"
     command: [php, /opt/eventhub/deliver.php]
-    restart: on-failure
+    restart: "on-failure:3"
     depends_on: [bitrix]
 
   event-import-worker:
@@ -84,7 +106,7 @@ services:
       - ./backend:/app
     environment: *test_api_environment
     command: [php, bin/console, app:events:import-work]
-    restart: on-failure
+    restart: "on-failure:3"
     depends_on:
       postgres:
         condition: service_healthy

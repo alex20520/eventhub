@@ -5,16 +5,19 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+project=${EVENTHUB_TEST_PROJECT:-eventhub-ecr-test}
+export EVENTHUB_TEST_NETWORK=${EVENTHUB_TEST_NETWORK:-$project}
+
 # Полный лог прогона по однозначному пути. Секретов в выводе нет: значения
 # паролей и токенов в команды не печатаются, а ошибки синка санируются.
 LOG_DIR="$(pwd)/var/acceptance"
 mkdir -p "$LOG_DIR"
-LOG="$LOG_DIR/extend-bitrix-event-content.log"
+LOG="$LOG_DIR/$project.log"
 : > "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 echo "Лог прогона: $LOG"
 
-COMPOSE=(docker compose -f docker-compose.test.yml)
+COMPOSE=(docker compose -p "$project" -f docker-compose.test.yml)
 PASS=0
 FAIL=0
 

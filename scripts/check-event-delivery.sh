@@ -2,13 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-project=${EVENTHUB_TEST_PROJECT:-eventhub-ecr-test}
-export EVENTHUB_TEST_NETWORK=${EVENTHUB_TEST_NETWORK:-$project}
+project="eventhub-delivery-check-$$-$RANDOM"
+export EVENTHUB_TEST_PROJECT=$project
+export EVENTHUB_TEST_NETWORK=$project
 compose=(docker compose -p "$project" -f docker-compose.test.yml --profile delivery)
 limit=${DELIVERY_CHECK_TIMEOUT_SECONDS:-60}
-"${compose[@]}" up -d --wait
-# A previously started reconciliation service survives `up --profile delivery`.
-"${compose[@]}" --profile reconcile stop event-reconcile
 
 release_import_lock() {
     if [[ -v lock_process ]]; then
@@ -18,19 +16,27 @@ release_import_lock() {
     fi
 }
 
-restore() {
-    release_import_lock
-    "${compose[@]}" --profile reconcile stop event-reconcile >/dev/null 2>&1 || true
-    if [[ -v speaker_before ]]; then
-        probe set speaker "$speaker_before" >/dev/null
+cleanup() {
+    local status=$? cleanup_status
+    trap - EXIT
+    if "${compose[@]}" --profile reconcile down --volumes --remove-orphans; then
+        :
+    else
+        cleanup_status=$?
+        printf 'FAIL: cleanup of %s (exit %s)\n' "$project" "$cleanup_status" >&2
+        if (( status == 0 )); then
+            status=$cleanup_status
+        fi
     fi
-    if [[ -v venue_before ]]; then
-        probe set venue "$venue_before" >/dev/null
+    if [[ -v lock_process ]]; then
+        kill "$lock_process" 2>/dev/null || true
+        wait "$lock_process" 2>/dev/null || true
     fi
-    "${compose[@]}" exec -T bitrix php /opt/eventhub/acceptance/ui-admin-check.php restore
-    "${compose[@]}" start api bitrix-delivery event-import-worker >/dev/null
+    exit "$status"
 }
-trap restore EXIT
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 probe() {
     "${compose[@]}" exec -T bitrix php /opt/eventhub/acceptance/delivery-probe.php "$@"
@@ -94,6 +100,12 @@ event_is_hidden() {
     [[ $(api --output /dev/null --write-out '%{http_code}') == 404 ]]
 }
 
+printf 'Isolated delivery stand: %s\n' "$project"
+# Prepare empty databases before starting the consumers.
+"${compose[@]}" up -d --wait postgres bitrix-db bitrix api
+bash scripts/run-change-tests.sh
+"${compose[@]}" up -d --wait
+
 before=$("${compose[@]}" exec -T bitrix php /opt/eventhub/acceptance/ui-admin-check.php show)
 [[ "$before" =~ capacity=([0-9]+) ]]
 capacity_before=${BASH_REMATCH[1]}
@@ -113,7 +125,6 @@ capacity_version=${BASH_REMATCH[1]}
 wait_for 'Symfony projected the editor change' capacity_projected
 
 speaker=$(probe get speaker)
-speaker_before=$(jq -er '.value' <<< "$speaker")
 mapfile -t page_ids < <(jq -r '.sourceIds[]' <<< "$speaker")
 (( ${#page_ids[@]} >= 2 ))
 for id in "${page_ids[@]}"; do
@@ -166,7 +177,6 @@ wait_for 'related event pages show the new speaker biography after both workers 
 
 "${compose[@]}" stop bitrix-delivery event-import-worker
 venue=$(probe get venue)
-venue_before=$(jq -er '.value' <<< "$venue")
 mapfile -t page_ids < <(jq -r '.sourceIds[]' <<< "$venue")
 (( ${#page_ids[@]} >= 1 ))
 marker="Reconciled venue $(date +%s%N)"
