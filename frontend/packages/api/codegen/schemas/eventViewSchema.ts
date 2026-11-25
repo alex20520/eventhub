@@ -2,6 +2,7 @@
 
 import * as z from 'zod'
 
+import { eventAvailabilitySchema } from './eventAvailabilitySchema'
 import { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
 import { eventVenueViewSchema } from './eventVenueViewSchema'
 
@@ -16,4 +17,5 @@ export const eventViewSchema = z.object({
     descriptionEn: z.string().nullish(),
     speakers: z.array(eventSpeakerViewSchema).optional().default([]),
     venue: z.union([eventVenueViewSchema, z.null().nullable()]).optional(),
+    availability: z.union([eventAvailabilitySchema, z.null().nullable()]).optional(),
 })

@@ -1,10 +1,25 @@
 export {
+    fakeCreateRegistrationGroupBody,
+    fakeCreateRegistrationGroupHeaders,
+    fakeCreateRegistrationGroupResponse,
+    fakeCreateRegistrationGroupStatus200,
+    fakeCreateRegistrationGroupStatus201,
+    fakeCreateRegistrationGroupStatus401,
+    fakeCreateRegistrationGroupStatus404,
+    fakeCreateRegistrationGroupStatus409,
+    fakeCreateRegistrationGroupStatus422,
+    fakeCreateRegistrationGroupStatus429,
+} from './createCreateRegistrationGroup'
+export { fakeCreateRegistrationInputDto } from './createCreateRegistrationInputDTO'
+export {
     fakeCreateSessionBody,
     fakeCreateSessionResponse,
     fakeCreateSessionStatus201,
     fakeCreateSessionStatus401,
     fakeCreateSessionStatus422,
 } from './createCreateSession'
+export { fakeErrorResponse } from './createErrorResponse'
+export { fakeEventAvailability } from './createEventAvailability'
 export { fakeEventResponse } from './createEventResponse'
 export { fakeEventSpeakerView } from './createEventSpeakerView'
 export { fakeEventVenueView } from './createEventVenueView'
@@ -22,6 +37,10 @@ export {
 } from './createGetSession'
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
+export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
+export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'
+export { fakeRegistrationResponse } from './createRegistrationResponse'
+export { fakeRegistrationSeatView } from './createRegistrationSeatView'
 export {
     fakeRequestEmailCodeBody,
     fakeRequestEmailCodeResponse,

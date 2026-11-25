@@ -1,4 +1,20 @@
 export type {
+    CreateRegistrationGroupBody,
+    CreateRegistrationGroupHeaders,
+    CreateRegistrationGroupOptions,
+    CreateRegistrationGroupResponse,
+    CreateRegistrationGroupResponses,
+    CreateRegistrationGroupStatus200,
+    CreateRegistrationGroupStatus201,
+    CreateRegistrationGroupStatus401,
+    CreateRegistrationGroupStatus404,
+    CreateRegistrationGroupStatus409,
+    CreateRegistrationGroupStatus422,
+    CreateRegistrationGroupStatus429,
+    CreateRegistrationGroupStatus429Headers,
+} from './CreateRegistrationGroup'
+export type { CreateRegistrationInputDTO } from './CreateRegistrationInputDTO'
+export type {
     CreateSessionBody,
     CreateSessionOptions,
     CreateSessionResponse,
@@ -8,6 +24,8 @@ export type {
     CreateSessionStatus401,
     CreateSessionStatus422,
 } from './CreateSession'
+export type { ErrorResponse } from './ErrorResponse'
+export type { EventAvailability } from './EventAvailability'
 export type { EventResponse } from './EventResponse'
 export type { EventSpeakerView } from './EventSpeakerView'
 export type { EventVenueView } from './EventVenueView'
@@ -30,6 +48,10 @@ export type {
 } from './GetSession'
 export type { IdentityError } from './IdentityError'
 export type { LegacyEventNotFound } from './LegacyEventNotFound'
+export type { RegistrationCreateRequest } from './RegistrationCreateRequest'
+export type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
+export type { RegistrationResponse } from './RegistrationResponse'
+export type { RegistrationSeatView } from './RegistrationSeatView'
 export type {
     RequestEmailCodeBody,
     RequestEmailCodeOptions,
@@ -46,3 +68,5 @@ export type {
     RevokeSessionStatus204,
     RevokeSessionStatus401,
 } from './RevokeSession'
+export { EventAvailabilityReasonEnum } from './EventAvailability'
+export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

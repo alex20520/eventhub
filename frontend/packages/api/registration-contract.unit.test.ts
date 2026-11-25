@@ -1,0 +1,110 @@
+import { createRegistrationGroup } from '@repo/api'
+import { createClient } from '@repo/api/client'
+import { describe, expect, it } from 'vitest'
+
+import { eventViewSchema } from './codegen/schemas/eventViewSchema'
+import { registrationCreateRequestSchema } from './codegen/schemas/registrationCreateRequestSchema'
+
+const participant = { name: 'Participant', email: 'member@example.org' }
+const body = { eventId: 'event', participants: [participant] }
+
+describe('Контракт регистрации в SDK', () => {
+    it.each([
+        { status: 409, code: 'no_seats', details: { available: 1 } },
+        { status: 409, code: 'representative_limit_exceeded', details: { limit: 5, remaining: 1 } },
+        { status: 429, code: 'rate_limited', details: { retry_after: 10 } },
+        {
+            status: 409,
+            code: 'already_registered',
+            details: { emails: ['"team@office"@example.org'], futureField: true },
+        },
+        {
+            status: 409,
+            code: 'registration_not_open',
+            details: { registration_opens_at: '2030-01-01T10:00:00+03:00' },
+        },
+    ])('сохраняет данные ошибки $code и HTTP-заголовки', async ({ status, code, details }) => {
+        const error = { code, message: 'Rejected', requestId: 'request-one', details }
+        const client = createClient({
+            fetch: async (_url, init) => {
+                const headers = new Headers(init?.headers)
+                expect(headers.get('authorization')).toBe('Bearer token')
+                expect(headers.get('idempotency-key')).toBe('retry-key')
+                return Response.json(
+                    { error },
+                    { status, headers: status === 429 ? { 'Retry-After': '10' } : {} },
+                )
+            },
+        })
+        const result = await createRegistrationGroup({
+            client,
+            body,
+            headers: { Authorization: 'Bearer token', 'Idempotency-Key': 'retry-key' },
+        })
+
+        expect(result.error).toEqual({ error })
+        expect(result.response?.status).toBe(status)
+        if (status === 429) expect(result.response?.headers.get('retry-after')).toBe('10')
+    })
+
+    it('принимает дополнительные поля доступности события', () => {
+        const date = '2030-01-01T10:00:00Z'
+        const event = {
+            sourceId: 'event',
+            title: 'Event',
+            description: '',
+            startsAt: date,
+            timezone: 'UTC',
+            capacity: 1,
+            availability: {
+                availableSeats: 1,
+                canRegister: true,
+                reason: null,
+                calculatedAt: date,
+                newField: true,
+            },
+        }
+        expect(eventViewSchema.safeParse(event).success).toBe(true)
+    })
+
+    it('запрещает лишние поля заявки и участника', () => {
+        expect(registrationCreateRequestSchema.safeParse({ ...body, extra: true }).success).toBe(
+            false,
+        )
+        expect(
+            registrationCreateRequestSchema.safeParse({
+                ...body,
+                participants: [{ ...participant, extra: true }],
+            }).success,
+        ).toBe(false)
+    })
+
+    it('принимает адрес с внешними пробелами для нормализации сервером', () => {
+        expect(
+            registrationCreateRequestSchema.safeParse({
+                ...body,
+                participants: [{ ...participant, email: `  ${participant.email}  ` }],
+            }).success,
+        ).toBe(true)
+    })
+
+    it.each([
+        { ...body, eventId: 'event\0suffix' },
+        { ...body, participants: [{ ...participant, name: 'First\0Last' }] },
+    ])('отклоняет нулевой байт в идентификаторе события или имени', (request) => {
+        expect(registrationCreateRequestSchema.safeParse(request).success).toBe(false)
+    })
+
+    it.each([
+        ['  "team@office"@example.org  ', true],
+        ['team..office@example.org', false],
+        ['team@example', false],
+    ])('согласует проверку адреса %s с сервером', (email, accepted) => {
+        expect(
+            registrationCreateRequestSchema.safeParse({
+                ...body,
+                participants: [{ ...participant, email }],
+            }).success,
+        ).toBe(accepted)
+    })
+})

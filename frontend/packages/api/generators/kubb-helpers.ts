@@ -163,11 +163,16 @@ async function generateMockFacet(
 }
 
 async function normalizeSchemas(contract: ContractModel, outputDirectory: string) {
-    // Preserve Hey API's public unknown-key policy: object schemas strip additional fields.
+    // Preserve the legacy unknown-key policy except where the API rejects extra fields.
+    const strictRequestSchemas = new Set([
+        'createRegistrationInputDTOSchema.ts',
+        'registrationCreateRequestSchema.ts',
+        'registrationParticipantRequestSchema.ts',
+    ])
     const schemaDirectory = path.join(outputDirectory, 'schemas')
 
     for (const file of await readdir(schemaDirectory)) {
-        if (!file.endsWith('.ts')) {
+        if (!file.endsWith('.ts') || strictRequestSchemas.has(file)) {
             continue
         }
 

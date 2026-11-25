@@ -2,10 +2,22 @@
 
 import type { FactoryOptions } from '../factory-options'
 export {
+    fakeCreateRegistrationGroupBody,
+    fakeCreateRegistrationGroupHeaders,
+    fakeCreateRegistrationGroupStatus200,
+    fakeCreateRegistrationGroupStatus201,
+    fakeCreateRegistrationGroupStatus401,
+    fakeCreateRegistrationGroupStatus404,
+    fakeCreateRegistrationGroupStatus409,
+    fakeCreateRegistrationGroupStatus422,
+    fakeCreateRegistrationGroupStatus429,
+    fakeCreateRegistrationInputDto,
     fakeCreateSessionBody,
     fakeCreateSessionStatus201,
     fakeCreateSessionStatus401,
     fakeCreateSessionStatus422,
+    fakeErrorResponse,
+    fakeEventAvailability,
     fakeEventResponse,
     fakeEventSpeakerView,
     fakeEventVenueView,
@@ -17,6 +29,10 @@ export {
     fakeGetSessionStatus401,
     fakeIdentityError,
     fakeLegacyEventNotFound,
+    fakeRegistrationCreateRequest,
+    fakeRegistrationParticipantRequest,
+    fakeRegistrationResponse,
+    fakeRegistrationSeatView,
     fakeRequestEmailCodeBody,
     fakeRequestEmailCodeStatus202,
     fakeRequestEmailCodeStatus422,
@@ -53,3 +69,14 @@ export function fakeRevokeSessionRequest(_options: FactoryOptions = {}) {
     return {}
 }
 export { fakeRevokeSessionStatus401 as fakeRevokeSessionResponse401 } from './faker'
+import { fakeCreateRegistrationGroupBody } from './faker'
+export function fakeCreateRegistrationGroupRequest(options: FactoryOptions = {}) {
+    return { body: fakeCreateRegistrationGroupBody(options) }
+}
+export { fakeCreateRegistrationGroupStatus200 as fakeCreateRegistrationGroupResponse200 } from './faker'
+export { fakeCreateRegistrationGroupStatus201 as fakeCreateRegistrationGroupResponse201 } from './faker'
+export { fakeCreateRegistrationGroupStatus401 as fakeCreateRegistrationGroupResponse401 } from './faker'
+export { fakeCreateRegistrationGroupStatus404 as fakeCreateRegistrationGroupResponse404 } from './faker'
+export { fakeCreateRegistrationGroupStatus409 as fakeCreateRegistrationGroupResponse409 } from './faker'
+export { fakeCreateRegistrationGroupStatus422 as fakeCreateRegistrationGroupResponse422 } from './faker'
+export { fakeCreateRegistrationGroupStatus429 as fakeCreateRegistrationGroupResponse429 } from './faker'

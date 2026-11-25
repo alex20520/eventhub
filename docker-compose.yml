@@ -90,3 +90,6 @@ networks:
   default:
     # Имя фиксировано: ваш docker compose может подключиться к этой сети как к внешней.
     name: eventhub-doubles
+    ipam:
+      config:
+        - subnet: "${EVENTHUB_SUBNET:-172.30.87.0/24}"

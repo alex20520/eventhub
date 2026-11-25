@@ -5,6 +5,7 @@ import type { EventView } from '../types/EventView'
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
+import { fakeEventAvailability } from './createEventAvailability'
 import { fakeEventSpeakerView } from './createEventSpeakerView'
 import { fakeEventVenueView } from './createEventVenueView'
 
@@ -23,6 +24,10 @@ export function fakeEventView(options: FactoryOptions = {}, data?: Partial<Event
         ),
         venue: (options.faker ?? defaultFaker).helpers.arrayElement([
             fakeEventVenueView(options),
+            null,
+        ]),
+        availability: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventAvailability(options),
             null,
         ]),
     }

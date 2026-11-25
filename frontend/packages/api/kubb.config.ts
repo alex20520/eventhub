@@ -16,6 +16,14 @@ export default defineConfig({
             output: { barrel: { type: 'named' }, path: 'schemas' },
             printer: {
                 nodes: {
+                    email(node) {
+                        if (node.name !== 'RegistrationParticipantRequestEmail') {
+                            return this.base(node)
+                        }
+
+                        const length = node.max === undefined ? '' : `.max(${node.max})`
+                        return `z.string()${length}.refine((value) => z.email({ pattern: z.regexes.rfc5322Email }).safeParse(value.trim()).success)`
+                    },
                     object(node) {
                         // A default does not make a required OpenAPI property optional.
                         // Only change Zod printing; retain metadata for types and Faker.

@@ -148,3 +148,27 @@ export const revokeSessionMutation = (
     mutationFn: async (variables) =>
         (await revokeSession({ ...options, ...variables, throwOnError: true })).data,
 })
+import type {
+    CreateRegistrationGroupOptions,
+    CreateRegistrationGroupResponses,
+} from './types/CreateRegistrationGroup'
+
+import { createRegistrationGroup } from './clients/createRegistrationGroup'
+type CreateRegistrationGroupError = Exclude<
+    RequestResult<CreateRegistrationGroupResponses>['error'],
+    undefined
+>
+export const createRegistrationGroupMutationKey = (
+    options: Partial<Options<CreateRegistrationGroupOptions>> = {},
+) => createQueryKey('createRegistrationGroup', options, ['Registrations'])
+export const createRegistrationGroupMutation = (
+    options: Partial<Options<CreateRegistrationGroupOptions>> = {},
+): UseMutationOptions<
+    RequestResult<CreateRegistrationGroupResponses, true>['data'],
+    CreateRegistrationGroupError,
+    Options<CreateRegistrationGroupOptions>
+> => ({
+    mutationKey: createRegistrationGroupMutationKey(options),
+    mutationFn: async (variables) =>
+        (await createRegistrationGroup({ ...options, ...variables, throwOnError: true })).data,
+})

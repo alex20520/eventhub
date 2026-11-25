@@ -1,4 +1,20 @@
 export {
+    createRegistrationGroupBodySchema,
+    createRegistrationGroupErrorSchema,
+    createRegistrationGroupHeaderIdempotencyKeySchema,
+    createRegistrationGroupHeadersSchema,
+    createRegistrationGroupResponseSchema,
+    createRegistrationGroupStatus200Schema,
+    createRegistrationGroupStatus201Schema,
+    createRegistrationGroupStatus401Schema,
+    createRegistrationGroupStatus404Schema,
+    createRegistrationGroupStatus409Schema,
+    createRegistrationGroupStatus422Schema,
+    createRegistrationGroupStatus429HeadersSchema,
+    createRegistrationGroupStatus429Schema,
+} from './createRegistrationGroupSchema'
+export { createRegistrationInputDTOSchema } from './createRegistrationInputDTOSchema'
+export {
     createSessionBodySchema,
     createSessionErrorSchema,
     createSessionResponseSchema,
@@ -7,6 +23,8 @@ export {
     createSessionStatus401Schema,
     createSessionStatus422Schema,
 } from './createSessionSchema'
+export { errorResponseSchema } from './errorResponseSchema'
+export { eventAvailabilitySchema } from './eventAvailabilitySchema'
 export { eventResponseSchema } from './eventResponseSchema'
 export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
 export { eventVenueViewSchema } from './eventVenueViewSchema'
@@ -28,6 +46,10 @@ export {
 } from './getSessionSchema'
 export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
+export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
+export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'
+export { registrationResponseSchema } from './registrationResponseSchema'
+export { registrationSeatViewSchema } from './registrationSeatViewSchema'
 export {
     requestEmailCodeBodySchema,
     requestEmailCodeErrorSchema,

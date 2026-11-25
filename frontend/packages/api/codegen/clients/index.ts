@@ -1,3 +1,4 @@
+export { createRegistrationGroup } from './createRegistrationGroup'
 export { createSession } from './createSession'
 export { getEvent } from './getEvent'
 export { getSession } from './getSession'

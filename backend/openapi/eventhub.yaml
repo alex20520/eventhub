@@ -184,8 +184,119 @@ paths:
       security:
         -
           bearerAuth: []
+  /api/v1/registrations:
+    post:
+      tags:
+        - Registrations
+      summary: 'Создать именную заявку на одно или несколько мест события'
+      description: 'От одного до пяти участников и не более пяти активных мест автора на событие по всем заявкам. Принимается весь список или ни одного места. Платная запись закрывается ровно за 15 минут до начала. Бесплатная доступна до начала и подтверждается сразу. Сначала проверяются Bearer-сессия и частота (12 запросов автора и 40 источника в минуту), затем тело и ключ. Повтор возвращает неизменяемый результат создания, даже после истечения, отмены или оплаты, и не продлевает резерв.'
+      operationId: createRegistrationGroup
+      parameters:
+        -
+          name: Idempotency-Key
+          in: header
+          description: 'Ключ повтора в области автора и операции создания заявки. Ключ не расходуется: то же тело возвращает прежний результат, другое — конфликт.'
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationCreateRequest'
+      responses:
+        '201':
+          description: 'Заявка принята: места заняты, для платной заявки установлен общий срок резерва'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '200':
+          description: 'Исходное тело создания, включая порядок мест, статусы создания, цены и срок, независимо от текущего состояния заявки'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '401':
+          description: 'Требуется действующая Bearer-сессия'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Событие не найдено'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Отказ записи: `no_seats` с `details.available`, `already_registered`, `registration_not_open`, `registration_closed`, `capacity_conflict`, `representative_limit_exceeded` с целыми `details.limit` и `details.remaining`, либо `idempotency_key_conflict` для другого тела под тем же ключом'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Некорректная форма запроса или непредставимая целочисленная сумма группы: `invalid_registration_request`, в том числе список участников вне диапазона 1–5; повтор email — `duplicate_participant`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 'Исчерпан лимит частоты заявок для автора или источника: `rate_limited` с `details.retry_after` в секундах'
+          headers:
+            Retry-After:
+              description: 'Минимальная задержка повтора в секундах.'
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
 components:
   schemas:
+    RegistrationParticipantRequest:
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          pattern: '^[^\x00]*$'
+          example: 'Иван Петров'
+          maxLength: 200
+          minLength: 1
+        email:
+          description: 'Пробельные символы по краям удаляются перед проверкой email.'
+          type: string
+          format: email
+          maxLength: 254
+      type: object
+      additionalProperties: false
+    RegistrationCreateRequest:
+      required:
+        - eventId
+        - participants
+      properties:
+        eventId:
+          type: string
+          pattern: '^[^\x00]*$'
+          example: '42'
+          maxLength: 100
+          minLength: 1
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrationParticipantRequest'
+          maxItems: 5
+          minItems: 1
+      type: object
+      additionalProperties: false
     IdentityError:
       required:
         - error
@@ -207,6 +318,66 @@ components:
               type: string
           type: object
       type: object
+    ErrorResponse:
+      required:
+        - error
+      properties:
+        error:
+          required:
+            - code
+            - message
+            - details
+            - requestId
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              properties:
+                available:
+                  type: integer
+                  minimum: 0
+                limit:
+                  type: integer
+                  minimum: 1
+                remaining:
+                  type: integer
+                  minimum: 0
+                retry_after:
+                  type: integer
+                  minimum: 1
+                emails:
+                  type: array
+                  items: { type: string }
+                registration_opens_at:
+                  type: string
+                  format: date-time
+              type: object
+              additionalProperties: true
+            requestId:
+              type: string
+          type: object
+      type: object
+    CreateRegistrationInputDTO:
+      required:
+        - eventId
+        - participants
+      properties:
+        eventId:
+          type: string
+          pattern: '^[^\x00]*$'
+          example: '42'
+          maxLength: 100
+          minLength: 1
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrationParticipantRequest'
+          maxItems: 5
+          minItems: 1
+      type: object
+      additionalProperties: false
     EventSpeakerView:
       required:
         - sourceId
@@ -239,6 +410,33 @@ components:
             - string
             - 'null'
       type: object
+    EventAvailability:
+      required:
+        - availableSeats
+        - canRegister
+        - reason
+        - calculatedAt
+      properties:
+        availableSeats:
+          type: integer
+          minimum: 0
+        canRegister:
+          type: boolean
+        reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - registration_not_open
+            - registration_closed
+            - capacity_conflict
+            - no_seats
+            - null
+        calculatedAt:
+          type: string
+          format: date-time
+      type: object
+      additionalProperties: true
     EventView:
       required:
         - sourceId
@@ -285,6 +483,13 @@ components:
             -
               type: 'null'
           default: null
+        availability:
+          oneOf:
+            -
+              $ref: '#/components/schemas/EventAvailability'
+            -
+              type: 'null'
+          default: null
       type: object
     EventResponse:
       required:
@@ -305,6 +510,81 @@ components:
           type: string
           default: event_not_found
       type: object
+    RegistrationSeatView:
+      required:
+        - registrationId
+        - participantName
+        - status
+        - amountMinor
+      properties:
+        registrationId:
+          type: string
+        participantName:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending_payment
+            - confirmed
+        amountMinor:
+          description: 'Стоимость места в копейках на момент принятия: число до 9007199254740991 включительно, выше точная десятичная строка.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        currency:
+          description: 'Буквенный код валюты; null для бесплатного места.'
+          type:
+            - string
+            - 'null'
+          default: null
+      type: object
+    RegistrationResponse:
+      required:
+        - groupId
+        - eventId
+        - seats
+        - amountMinor
+        - holdExpiresAt
+      properties:
+        groupId:
+          type: string
+        eventId:
+          type: string
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrationSeatView'
+          maxItems: 5
+          minItems: 1
+        amountMinor:
+          description: 'Сумма заявки в копейках: число до 9007199254740991 включительно, выше точная десятичная строка.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        holdExpiresAt:
+          description: 'Общий срок платного резерва; null для бесплатной заявки.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        currency:
+          type:
+            - string
+            - 'null'
+          default: null
+      type: object
   securitySchemes:
     bearerAuth:
       type: http
@@ -316,3 +596,6 @@ tags:
   -
     name: Identity
     description: Identity
+  -
+    name: Registrations
+    description: Registrations
