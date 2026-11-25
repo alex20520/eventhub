@@ -96,6 +96,56 @@ final class EventWorkflowsTest extends KernelTestCase
         self::assertSame('Updated', $this->getEvent->get($this->sourceId)?->translations['ru']->title);
     }
 
+    public function testCapacityConflictFromImportPreservesSeatsAndRecoversFromSourceCorrection(): void
+    {
+        $schedule = ['startsAt' => (new \DateTimeImmutable('+1 day'))->format(\DateTimeInterface::ATOM), 'registrationOpensAt' => null];
+        $this->sync([$this->event(['capacity' => 2] + $schedule)])->sync();
+        $email = 'import-author-'.bin2hex(random_bytes(6)).'@example.org';
+        $author = $this->connection->fetchOne('INSERT INTO identity_user(id, normalized_email) VALUES(gen_random_uuid(), ?) RETURNING id', [$email]);
+        $create = self::getContainer()->get(\App\Registration\CreateRegistration::class);
+        $create->create($author, $email, $this->sourceId, [
+            new \App\Registration\SeatParticipant('One', 'one@example.org'),
+            new \App\Registration\SeatParticipant('Two', 'two@example.org'),
+        ], null);
+        $this->sync([$this->event(['sourceVersion' => 2, 'capacity' => 1] + $schedule)])->sync();
+        self::assertSame('sync_conflict', $this->connection->fetchOne('SELECT sync_status FROM event_content WHERE source_id = ?', [$this->sourceId]));
+        self::assertSame(0, $this->getEvent->get($this->sourceId)->availability->availableSeats);
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM registration WHERE event_id = ?', [$this->sourceId]));
+        $this->sync([$this->event(['sourceVersion' => 3, 'capacity' => 3] + $schedule)])->sync();
+        self::assertSame('synced', $this->connection->fetchOne('SELECT sync_status FROM event_content WHERE source_id = ?', [$this->sourceId]));
+        self::assertSame(1, $this->getEvent->get($this->sourceId)->availability->availableSeats);
+        self::assertCount(1, $create->create($author, $email, $this->sourceId, [new \App\Registration\SeatParticipant('Three', 'three@example.org')], null)->seats);
+    }
+
+    #[TestDox('Изменение названия после истечения резервов не снимает конфликт вместимости')]
+    public function testTitleUpdateDoesNotResolveCapacityConflictAfterHoldsExpire(): void
+    {
+        $schedule = ['startsAt' => (new \DateTimeImmutable('+1 day'))->format(\DateTimeInterface::ATOM), 'registrationOpensAt' => null];
+        $this->sync([$this->event(['capacity' => 2] + $schedule)])->sync();
+        $email = $this->sourceId.'@example.org';
+        $author = $this->connection->fetchOne('INSERT INTO identity_user(id, normalized_email) VALUES(gen_random_uuid(), ?) RETURNING id', [$email]);
+        $create = self::getContainer()->get(\App\Registration\CreateRegistration::class);
+        $create->create($author, $email, $this->sourceId, [
+            new \App\Registration\SeatParticipant('One', 'one@example.org'),
+            new \App\Registration\SeatParticipant('Two', 'two@example.org'),
+        ], null);
+        $this->sync([$this->event(['sourceVersion' => 2, 'capacity' => 1] + $schedule)])->sync();
+        self::assertSame('capacity_conflict', $this->getEvent->get($this->sourceId)->availability->reason);
+
+        $this->connection->executeStatement(
+            "UPDATE registration SET hold_created_at = now() - interval '16 minutes', hold_expires_at = now() - interval '1 minute' WHERE event_id = ?",
+            [$this->sourceId],
+        );
+        $this->sync([$this->event(['sourceVersion' => 3, 'capacity' => 1, 'translations.ru.title' => 'Новое название'] + $schedule)])->sync();
+        $event = $this->getEvent->get($this->sourceId);
+        self::assertSame('Новое название', $event->translations['ru']->title);
+        self::assertSame('capacity_conflict', $event->availability->reason);
+        self::assertSame(0, $event->availability->availableSeats);
+
+        $this->sync([$this->event(['sourceVersion' => 4, 'capacity' => 2] + $schedule)])->sync();
+        self::assertTrue($this->getEvent->get($this->sourceId)->availability->canRegister);
+    }
+
     #[TestDox('Сбой импорта откатывает только свой уровень: внешняя транзакция вызывающего сохраняется')]
     public function testImportFailureKeepsCallerTransactionActive(): void
     {

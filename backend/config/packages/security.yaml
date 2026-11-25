@@ -13,6 +13,9 @@ security:
         main:
             pattern: ^/api/v1
             stateless: true
+            entry_point: App\Identity\AuthenticationFailure
             access_token:
                 token_handler: App\Identity\SessionTokens
                 failure_handler: App\Identity\AuthenticationFailure
+    access_control:
+        - { path: '^/api/v1/registrations$', methods: [POST], roles: ROLE_PARTICIPANT }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Identity\{AuthenticationFailure, LoginCodes, Participant, SessionTokens};
+use App\Identity\{AuthenticationFailure, EmailAddress, LoginCodes, Participant, SessionTokens};
 use App\Identity\Documentation;
 use Symfony\Component\HttpFoundation\{Request, JsonResponse, Response};
 use Symfony\Component\Routing\Attribute\Route;
@@ -70,7 +70,7 @@ final class IdentityController
     private function email(mixed $body): ?string
     {
         $value = $body['email'] ?? null;
-        $email = is_string($value) ? strtolower(trim($value)) : '';
+        $email = is_string($value) ? EmailAddress::normalize($value) : '';
         return strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
     }
 }

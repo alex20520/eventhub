@@ -1,6 +1,6 @@
 doctrine:
     dbal:
-        # These four PostgreSQL tables are managed by the DBAL identity and delivery services.
+        # Identity and email delivery remain DBAL-owned.
         schema_filter: '~^(?!(identity_user|identity_session|email_verification_request|email_delivery)$)~'
         url: '%env(resolve:DATABASE_URL)%'
         types:
@@ -17,3 +17,8 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Identity/Entity'
                 prefix: 'App\Identity\Entity'
+            Registration:
+                type: attribute
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Registration/Entity'
+                prefix: 'App\Registration\Entity'

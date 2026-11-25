@@ -8,6 +8,7 @@ use App\Notification\DeliverEmail;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Email;
 
 final class DeliverEmailTest extends KernelTestCase
 {
@@ -54,5 +55,59 @@ final class DeliverEmailTest extends KernelTestCase
         } finally {
             $db->rollBack();
         }
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestDox('Отправляет подтверждение регистрации ровно одному сохранённому получателю')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('recipientEmailProvider')]
+    public function testRegistrationConfirmationUsesStoredRecipient(string $recipientEmail): void
+    {
+        self::bootKernel();
+        $db = self::getContainer()->get(Connection::class);
+
+        $db->beginTransaction();
+
+        try {
+            $db->executeStatement('DELETE FROM email_delivery');
+            $db->executeStatement(
+                "INSERT INTO email_delivery (id, deduplication_key, recipient_email, template, payload, attempts, max_attempts, available_at)
+                 VALUES (gen_random_uuid(), :dedup, :recipient, 'registration_confirmed', :payload, 0, 3, to_timestamp(0))",
+                [
+                    'dedup' => 'registration-confirmed:'.$recipientEmail,
+                    'recipient' => $recipientEmail,
+                    'payload' => json_encode([
+                        'registration_id' => 'b01d5472-e722-48f2-a9ea-958d713dd3e8',
+                        'participant_name' => 'Alice',
+                        'group_id' => 'f71c54c5-e9a4-4f34-b67f-e63b6de04312',
+                        'event_id' => '2bc0f58d-e28d-4308-a57a-21ed26a49f24',
+                        'event_title' => 'EventHub meetup',
+                        'starts_at' => '2030-05-04T12:30:00Z',
+                        'timezone' => 'Asia/Vladivostok',
+                    ], JSON_THROW_ON_ERROR),
+                ],
+            );
+
+            $capturedEmail = null;
+            $mailer = $this->createMock(MailerInterface::class);
+            $mailer->expects(self::once())->method('send')->willReturnCallback(
+                static function (Email $email) use (&$capturedEmail): void {
+                    $capturedEmail = $email;
+                },
+            );
+
+            $deliverEmail = new DeliverEmail($db, $mailer, codeAttempts: 2);
+
+            self::assertTrue($deliverEmail->deliverNext());
+            self::assertInstanceOf(Email::class, $capturedEmail);
+            self::assertCount(1, $capturedEmail->getTo());
+            self::assertSame($recipientEmail, $capturedEmail->getTo()[0]->getAddress());
+        } finally {
+            $db->rollBack();
+        }
+    }
+
+    public static function recipientEmailProvider(): iterable
+    {
+        yield 'обычный адрес' => ['user@example.org'];
+        yield 'адрес с quoted local-part' => ['"a<other@example.org>"@example.org'];
     }
 }

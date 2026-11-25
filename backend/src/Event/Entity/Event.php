@@ -6,6 +6,7 @@ namespace App\Event\Entity;
 
 use App\Event\EventContent;
 use App\Event\Repository\EventRepository;
+use App\Event\SyncStatus;
 use App\Event\Type\BigIntIntType;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -70,6 +71,15 @@ class Event
     #[ORM\Column(name: 'imported_at', type: Types::DATETIMETZ_IMMUTABLE, options: ['default' => 'CURRENT_TIMESTAMP'])]
     private \DateTimeImmutable $importedAt;
 
+    #[ORM\Column(name: 'sync_status', type: Types::STRING, length: 20, options: ['default' => SyncStatus::SYNCED])]
+    private string $syncStatus = SyncStatus::SYNCED;
+
+    #[ORM\Column(name: 'sync_conflict_detected_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $syncConflictDetectedAt = null;
+
+    #[ORM\Column(name: 'sync_conflict_details', type: Types::JSON, nullable: true)]
+    private ?array $syncConflictDetails = null;
+
     #[ORM\Column(name: 'last_error', type: Types::TEXT, nullable: true)]
     private ?string $lastError = null;
 
@@ -124,6 +134,31 @@ class Event
     {
         $this->lastError = $diagnostic;
         $this->lastInvalidVersion = $version;
+    }
+
+    public function recordCapacityConflict(array $details, \DateTimeImmutable $detectedAt): void
+    {
+        $this->syncStatus = SyncStatus::CAPACITY_CONFLICT;
+        // Preserve the first detection time across repeated conflicting imports.
+        $this->syncConflictDetectedAt ??= $detectedAt;
+        $this->syncConflictDetails = $details;
+    }
+
+    public function clearCapacityConflict(): void
+    {
+        $this->syncStatus = SyncStatus::SYNCED;
+        $this->syncConflictDetectedAt = null;
+        $this->syncConflictDetails = null;
+    }
+
+    public function getSyncStatus(): string
+    {
+        return $this->syncStatus;
+    }
+
+    public function getCapacity(): int
+    {
+        return $this->capacity;
     }
 
     /** Replace the RU/EN translation rows with the snapshot's locales. */

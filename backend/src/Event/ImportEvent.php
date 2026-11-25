@@ -9,7 +9,9 @@ use App\Event\Entity\EventSpeaker;
 use App\Event\Entity\Speaker;
 use App\Event\Entity\Venue;
 use App\Event\Integration\Bitrix\EventData;
+use App\Event\Occupancy;
 use App\Identity\Entity\OrganizerAssignment;
+use App\Registration\Repository\SeatLedger;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -26,9 +28,13 @@ final readonly class ImportEvent
     public const STALE = 'stale';
     public const INVALID = 'invalid';
 
+    private Occupancy $occupancy;
+
     public function __construct(
         private EntityManagerInterface $entityManager,
+        ?Occupancy $occupancy = null,
     ) {
+        $this->occupancy = $occupancy ?? new SeatLedger($entityManager->getConnection());
     }
 
     /**
@@ -102,6 +108,7 @@ final readonly class ImportEvent
             ),
         );
 
+        $previousCapacity = $event?->getCapacity();
         if (null === $event) {
             $event = new Event($content);
             $this->entityManager->persist($event);
@@ -120,8 +127,30 @@ final readonly class ImportEvent
 
         $event->replaceTranslations($content->translations);
         $this->applyOrganizerAssignment($event, $data['organizerId']);
+        $this->applyCapacityGuard($event, $previousCapacity);
 
         return self::APPLIED;
+    }
+
+    /** Requires the event row lock shared with registration writes. */
+    private function applyCapacityGuard(Event $event, ?int $previousCapacity): void
+    {
+        $capacity = $event->getCapacity();
+        $occupied = $this->occupancy->occupiedSeats($event->getSourceId());
+
+        if ($occupied > $capacity) {
+            $event->recordCapacityConflict([
+                'reason' => 'capacity_below_occupancy',
+                'capacity' => $capacity,
+                'occupied' => $occupied,
+            ], new \DateTimeImmutable());
+
+            return;
+        }
+
+        if ($previousCapacity !== $capacity) {
+            $event->clearCapacityConflict();
+        }
     }
 
     /** @param array<string, mixed> $item */

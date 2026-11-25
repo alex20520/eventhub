@@ -1,5 +1,8 @@
 nelmio_api_doc:
     operation_id_generation: no_prepend
+    models:
+        names:
+            - { alias: RegistrationCreateRequest, type: App\Registration\DTO\Input\CreateRegistrationInputDTO }
     documentation:
         openapi: 3.2.0
         components:
@@ -15,6 +18,27 @@ nelmio_api_doc:
                                 code: { type: string }
                                 message: { type: string }
                                 details: { type: object }
+                                requestId: { type: string }
+                ErrorResponse:
+                    type: object
+                    required: [error]
+                    properties:
+                        error:
+                            type: object
+                            required: [code, message, details, requestId]
+                            properties:
+                                code: { type: string }
+                                message: { type: string }
+                                details:
+                                    type: object
+                                    additionalProperties: true
+                                    properties:
+                                        available: { type: integer, minimum: 0 }
+                                        limit: { type: integer, minimum: 1 }
+                                        remaining: { type: integer, minimum: 0 }
+                                        retry_after: { type: integer, minimum: 1 }
+                                        emails: { type: array, items: { type: string } }
+                                        registration_opens_at: { type: string, format: date-time }
                                 requestId: { type: string }
             securitySchemes:
                 bearerAuth: { type: http, scheme: bearer }

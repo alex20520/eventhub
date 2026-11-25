@@ -32,6 +32,7 @@ final readonly class EventContent
         public array $translations,
         public ?VenueContent $venue,
         public array $speakers,
+        public ?\App\Registration\Availability $availability = null,
     ) {
     }
 
@@ -56,6 +57,7 @@ final readonly class EventContent
             translations: $this->translations,
             venue: $this->venue,
             speakers: $this->speakers,
+            availability: $this->availability,
         );
     }
 }

@@ -27,6 +27,8 @@ final readonly class EventOutputDTO
         public array $speakers = [],
         #[OA\Property(anyOf: [new OA\Schema(ref: new Model(type: EventVenueOutputDTO::class, name: 'EventVenueView')), new OA\Schema(type: 'null')])]
         public ?EventVenueOutputDTO $venue = null,
+        #[OA\Property(ref: new Model(type: EventAvailabilityOutputDTO::class, name: 'EventAvailability'))]
+        public ?EventAvailabilityOutputDTO $availability = null,
     ) {
     }
 
@@ -52,6 +54,7 @@ final readonly class EventOutputDTO
                 $related->speaker->bioEn,
             ), $event->speakers),
             venue: null === $event->venue ? null : new EventVenueOutputDTO($event->venue->name, $event->venue->address),
+            availability: null === $event->availability ? null : EventAvailabilityOutputDTO::fromAvailability($event->availability),
         );
     }
 }

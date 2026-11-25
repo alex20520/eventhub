@@ -8,8 +8,36 @@ framework:
     #esi: true
     #fragments: true
 
+    rate_limiter:
+        registrations_author:
+            policy: sliding_window
+            lock_factory: registration.rate_limiter.lock_factory
+            limit: 12
+            interval: '1 minute'
+        registrations_source:
+            policy: sliding_window
+            lock_factory: registration.rate_limiter.lock_factory
+            limit: 40
+            interval: '1 minute'
+
+    # Trust forwarding headers only from deployment-configured proxies that overwrite client headers.
+    trusted_proxies: '%env(default::SYMFONY_TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host']
+
 when@test:
     framework:
         test: true
         session:
             storage_factory_id: session.storage.factory.mock_file
+
+        # Keep state across real HTTP kernel resets, as in production.
+        # Tests reset their own unique author/source buckets.
+        cache:
+            pools:
+                cache.rate_limiter: { adapter: cache.adapter.filesystem }
+        rate_limiter:
+            registrations_author: { limit: 3 }
+            registrations_source: { limit: 10 }
+
+        # Only this test peer may supply a forwarded client address.
+        trusted_proxies: ['192.0.2.1']

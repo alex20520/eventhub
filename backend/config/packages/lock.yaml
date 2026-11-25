@@ -1,0 +1,9 @@
+services:
+    registration.rate_limiter.lock_store:
+        class: Symfony\Component\Lock\Store\DoctrineDbalPostgreSqlStore
+        arguments: ['@doctrine.dbal.default_connection']
+
+    registration.rate_limiter.lock_factory:
+        class: Symfony\Component\Lock\LockFactory
+        lazy: true
+        arguments: ['@registration.rate_limiter.lock_store']
