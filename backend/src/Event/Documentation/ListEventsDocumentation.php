@@ -22,6 +22,8 @@ final class ListEventsDocumentation extends OA\Get
             tags: ['Events'],
             security: [],
             parameters: [
+                new OA\QueryParameter(name: 'query', description: 'Буквальная подстрока в отображаемом названии или описании, без учёта регистра.', schema: new OA\Schema(type: 'string')),
+                new OA\QueryParameter(name: 'available_only', description: 'Оставить события со свободными местами независимо от статуса записи.', schema: new OA\Schema(type: 'boolean', default: false)),
                 new OA\QueryParameter(
                     name: 'page',
                     description: 'Номер страницы, заданный десятичными цифрами.',

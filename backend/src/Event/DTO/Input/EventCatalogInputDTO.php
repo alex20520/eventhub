@@ -49,6 +49,16 @@ final readonly class EventCatalogInputDTO
         #[OA\Property(type: 'string', enum: ['ru', 'en'])]
         #[Assert\Choice(choices: ['ru', 'en'])]
         public mixed $locale = 'ru',
+        #[OA\Property(type: 'string')]
+        #[Assert\Type('string')]
+        public mixed $query = '',
+        #[SerializedName('available_only')]
+        #[OA\Property(type: 'boolean', enum: [true, false], default: false)]
+        #[Assert\AtLeastOneOf([
+            new Assert\Type('bool'),
+            new Assert\Choice(choices: ['true', 'false']),
+        ])]
+        public mixed $availableOnly = false,
         #[SerializedName('page_size')]
         #[OA\Property(type: 'string', pattern: '^[0-9]+$', default: '20')]
         #[Assert\Sequentially([
@@ -77,5 +87,10 @@ final readonly class EventCatalogInputDTO
         if (is_string($this->dateFrom) && is_string($this->dateTo) && $this->dateFrom > $this->dateTo) {
             $context->buildViolation('The end date must not precede the start date.')->atPath('dateTo')->addViolation();
         }
+    }
+
+    public function availableOnly(): bool
+    {
+        return true === $this->availableOnly || 'true' === $this->availableOnly;
     }
 }

@@ -24,7 +24,7 @@ final class EventController extends AbstractController
     #[ListEventsDocumentation]
     public function list(ListEvents $events, #[MapQueryString(validationFailedStatusCode: 422)] EventCatalogInputDTO $query = new EventCatalogInputDTO()): JsonResponse
     {
-        $response = $this->json($events->list($query->page(), $query->city, $query->topic, $query->dateFrom, $query->dateTo, $query->locale, $query->pageSize()));
+        $response = $this->json($events->list($query->page(), $query->city, $query->topic, $query->dateFrom, $query->dateTo, $query->locale, trim($query->query), $query->availableOnly(), $query->pageSize()));
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;

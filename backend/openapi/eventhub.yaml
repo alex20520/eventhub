@@ -16,6 +16,21 @@ paths:
       operationId: listEvents
       parameters:
         -
+          name: query
+          in: query
+          description: 'Буквальная подстрока в отображаемом названии или описании, без учёта регистра.'
+          required: false
+          schema:
+            type: string
+        -
+          name: available_only
+          in: query
+          description: 'Оставить события со свободными местами независимо от статуса записи.'
+          required: false
+          schema:
+            type: boolean
+            default: false
+        -
           name: page
           in: query
           description: 'Номер страницы, заданный десятичными цифрами.'
@@ -493,6 +508,15 @@ components:
           enum:
             - ru
             - en
+        query:
+          type: string
+          default: ''
+        available_only:
+          type: boolean
+          default: false
+          enum:
+            - true
+            - false
         page_size:
           type: string
           pattern: '^[0-9]+$'
