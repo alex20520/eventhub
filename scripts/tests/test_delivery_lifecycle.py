@@ -384,6 +384,17 @@ print(path)
             with self.subTest(service=service):
                 self.assertEqual("on-failure:3", document["services"][service]["restart"])
 
+    @unittest.skipUnless(YAML_AVAILABLE, "A structured YAML parser is not available")
+    def test_compose_networks_allow_docker_to_allocate_addresses(self):
+        import yaml
+
+        base = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+        app = yaml.safe_load((REPO_ROOT / "docker-compose.app.yml").read_text(encoding="utf-8"))
+        self.assertNotIn("ipam", base["networks"]["default"])
+        self.assertNotIn("ipam", app["networks"]["default"])
+        self.assertNotIn("networks", app["services"]["proxy"])
+        self.assertEqual("proxy", app["services"]["api"]["environment"]["TRUSTED_PROXY_HOST"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -64,9 +64,6 @@ services:
     ports:
       - "${APP_PORT:-8080}:80"
     depends_on: [frontend, api, bitrix]
-    networks:
-      default:
-        ipv4_address: "${EVENTHUB_PROXY_IP:-172.30.87.10}"
 
   bitrix-db:
     image: mysql:8.4
@@ -169,7 +166,7 @@ services:
       BITRIX_API_URL: http://bitrix/local/api/events.php
       BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
       COMPOSER_HOME: /tmp/composer
-      SYMFONY_TRUSTED_PROXIES: "${EVENTHUB_PROXY_IP:-172.30.87.10}"
+      TRUSTED_PROXY_HOST: proxy
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:

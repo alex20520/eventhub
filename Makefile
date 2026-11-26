@@ -29,7 +29,7 @@ api-check:
 	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run lint:openapi
 	$(APP_COMPOSE) up -d postgres
 	$(APP_COMPOSE) run --rm --no-deps api php bin/console doctrine:schema:validate
-	$(APP_COMPOSE) run --rm --no-deps api php bin/phpunit
+	$(APP_COMPOSE) run --rm --no-deps -e APP_DEBUG=1 api php bin/phpunit
 	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run gen:check
 	$(APP_COMPOSE) run --rm --no-deps frontend npm --workspace @repo/api run test
 
