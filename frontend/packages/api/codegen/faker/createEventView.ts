@@ -17,6 +17,16 @@ export function fakeEventView(options: FactoryOptions = {}, data?: Partial<Event
         startsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         timezone: (options.faker ?? defaultFaker).string.alpha(),
         capacity: (options.faker ?? defaultFaker).number.int(),
+        programme: (options.faker ?? defaultFaker).string.alpha(),
+        amountMinor: (options.faker ?? defaultFaker).helpers.arrayElement([
+            (options.faker ?? defaultFaker).number.int({ min: 0, max: 9007199254740991 }),
+            (options.faker ?? defaultFaker).number
+                .bigInt({ min: 9007199254740992n, max: 9223372036854775807n })
+                .toString(),
+        ]),
+        currency: (options.faker ?? defaultFaker).helpers.fromRegExp(/^[A-Z]{3}$/),
+        registrationOpensAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        availability: fakeEventAvailability(options),
         titleEn: (options.faker ?? defaultFaker).string.alpha(),
         descriptionEn: (options.faker ?? defaultFaker).string.alpha(),
         speakers: (options.faker ?? defaultFaker).helpers.multiple(() =>
@@ -24,10 +34,6 @@ export function fakeEventView(options: FactoryOptions = {}, data?: Partial<Event
         ),
         venue: (options.faker ?? defaultFaker).helpers.arrayElement([
             fakeEventVenueView(options),
-            null,
-        ]),
-        availability: (options.faker ?? defaultFaker).helpers.arrayElement([
-            fakeEventAvailability(options),
             null,
         ]),
     }

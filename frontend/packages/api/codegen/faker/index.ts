@@ -20,15 +20,22 @@ export {
 } from './createCreateSession'
 export { fakeErrorResponse } from './createErrorResponse'
 export { fakeEventAvailability } from './createEventAvailability'
+export { fakeEventCatalogInputDto } from './createEventCatalogInputDTO'
+export { fakeEventCatalogItem } from './createEventCatalogItem'
+export { fakeEventCatalogPagination } from './createEventCatalogPagination'
+export { fakeEventCatalogResponse } from './createEventCatalogResponse'
+export { fakeEventDetailsInputDto } from './createEventDetailsInputDTO'
 export { fakeEventResponse } from './createEventResponse'
 export { fakeEventSpeakerView } from './createEventSpeakerView'
 export { fakeEventVenueView } from './createEventVenueView'
 export { fakeEventView } from './createEventView'
 export {
     fakeGetEventPath,
+    fakeGetEventQuery,
     fakeGetEventResponse,
     fakeGetEventStatus200,
     fakeGetEventStatus404,
+    fakeGetEventStatus422,
 } from './createGetEvent'
 export {
     fakeGetSessionResponse,
@@ -37,6 +44,12 @@ export {
 } from './createGetSession'
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
+export {
+    fakeListEventsQuery,
+    fakeListEventsResponse,
+    fakeListEventsStatus200,
+    fakeListEventsStatus422,
+} from './createListEvents'
 export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
 export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'
 export { fakeRegistrationResponse } from './createRegistrationResponse'

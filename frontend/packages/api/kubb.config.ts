@@ -50,6 +50,16 @@ export default defineConfig({
         }),
         pluginFaker({
             output: { barrel: { type: 'named' }, path: 'faker' },
+            printer: {
+                nodes: {
+                    string(node) {
+                        if (/^Event(?:CatalogItem|View)AmountMinor/.test(node.name ?? '')) {
+                            return 'faker.number.bigInt({ min: 9007199254740992n, max: 9223372036854775807n }).toString()'
+                        }
+                        return this.base(node)
+                    },
+                },
+            },
             resolver: {
                 name: (name) => `fake${pascalCase(name, { mergeAmbiguousCharacters: true })}`,
             },

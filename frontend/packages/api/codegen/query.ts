@@ -48,6 +48,30 @@ export function createQueryKey(
         },
     ] as const
 }
+import type { ListEventsOptions, ListEventsResponses } from './types/ListEvents'
+
+import { listEvents } from './clients/listEvents'
+type ListEventsError = Exclude<RequestResult<ListEventsResponses>['error'], undefined>
+export const listEventsQueryKey = (options: Options<ListEventsOptions> = {}) =>
+    createQueryKey('listEvents', options, ['Events'])
+export const listEventsOptions = (options: Options<ListEventsOptions> = {}) =>
+    queryOptions<
+        RequestResult<ListEventsResponses, true>['data'],
+        ListEventsError,
+        RequestResult<ListEventsResponses, true>['data'],
+        ReturnType<typeof listEventsQueryKey>
+    >({
+        queryKey: listEventsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listEvents({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
 import type { GetEventOptions, GetEventResponses } from './types/GetEvent'
 
 import { getEvent } from './clients/getEvent'

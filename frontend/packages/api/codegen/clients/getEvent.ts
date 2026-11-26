@@ -4,7 +4,11 @@ import type { Options, RequestResult } from '../../client'
 import type { GetEventOptions, GetEventResponses } from '../types/GetEvent'
 
 import { client } from '../../client'
-import { getEventResponseSchema, getEventStatus404Schema } from '../schemas/getEventSchema'
+import {
+    getEventResponseSchema,
+    getEventStatus404Schema,
+    getEventStatus422Schema,
+} from '../schemas/getEventSchema'
 
 /**
  * `GET /api/v1/events/{sourceId}`
@@ -22,7 +26,7 @@ export function getEvent<ThrowOnError extends boolean = false>(
         ...config,
         validator: {
             response: getEventResponseSchema,
-            error: { 404: getEventStatus404Schema },
+            error: { 404: getEventStatus404Schema, 422: getEventStatus422Schema },
             ...config.validator,
         },
         throwOnError: config.throwOnError ?? false,

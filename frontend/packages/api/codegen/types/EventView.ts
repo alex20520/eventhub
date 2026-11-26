@@ -16,6 +16,21 @@ export type EventView = {
     startsAt: string
     timezone: string
     capacity: number
+    programme: string | null
+    /** Цена: целое число до 9007199254740991 включительно, выше точная десятичная строка до 9223372036854775807. */
+    amountMinor: number | string
+    /**
+     * @type string
+     * @pattern ^[A-Z]{3}$
+     */
+    currency: string | null
+    /**
+     * Format: `date-time`
+     *
+     * @type string
+     */
+    registrationOpensAt: string | null
+    availability: EventAvailability
     titleEn?: string | null
     descriptionEn?: string | null
     /**
@@ -25,6 +40,4 @@ export type EventView = {
     speakers?: EventSpeakerView[]
     /** @default null */
     venue?: EventVenueView | (null | null)
-    /** @default null */
-    availability?: EventAvailability | (null | null)
 }

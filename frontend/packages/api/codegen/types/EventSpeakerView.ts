@@ -6,4 +6,5 @@ export type EventSpeakerView = {
     name: string
     bioRu?: string | null
     bioEn?: string | null
+    bio: string | null
 }

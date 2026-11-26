@@ -2,6 +2,7 @@
 
 import * as z from 'zod'
 
+import { errorResponseSchema } from './errorResponseSchema'
 import { eventResponseSchema } from './eventResponseSchema'
 import { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
 
@@ -9,14 +10,26 @@ export const getEventPathSourceIdSchema = z
     .string()
     .describe('Идентификатор события в источнике контента')
 
+export const getEventQueryLocaleSchema = z
+    .enum(['ru', 'en'])
+    .optional()
+    .default('ru')
+    .describe('Локаль отображаемого текста.')
+
 export const getEventStatus200Schema = eventResponseSchema
 
 export const getEventStatus404Schema = legacyEventNotFoundSchema
 
+export const getEventStatus422Schema = errorResponseSchema
+
 export const getEventResponseSchema = getEventStatus200Schema
 
-export const getEventErrorSchema = getEventStatus404Schema
+export const getEventErrorSchema = z.union([getEventStatus404Schema, getEventStatus422Schema])
 
 export const getEventPathSchema = z.object({
     sourceId: z.string().describe('Идентификатор события в источнике контента'),
+})
+
+export const getEventQuerySchema = z.object({
+    locale: z.enum(['ru', 'en']).optional().default('ru').describe('Локаль отображаемого текста.'),
 })

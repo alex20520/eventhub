@@ -6,6 +6,7 @@ import {
     fakeCreateSessionResponse201,
     fakeGetEventResponse200,
     fakeGetSessionResponse200,
+    fakeListEventsResponse200,
 } from './mocks'
 
 export const mockRoutes = [
@@ -44,6 +45,13 @@ export const mockRoutes = [
         operationId: 'revokeSession',
         tag: 'Identity',
         status: 204,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/events$/,
+        operationId: 'listEvents',
+        tag: 'Events',
+        create: fakeListEventsResponse200,
     },
     {
         method: 'GET',

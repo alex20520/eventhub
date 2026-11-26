@@ -9,9 +9,19 @@ const event = {
         sourceId: 'source/one',
         title: 'EventHub',
         description: 'Contract test',
+        programme: null,
+        amountMinor: 0,
+        currency: null,
+        registrationOpensAt: null,
         startsAt: '2026-11-20T12:00:00+03:00',
         timezone: 'Europe/Moscow',
         capacity: 20,
+        availability: {
+            availableSeats: 20,
+            canRegister: true,
+            reason: null,
+            calculatedAt: '2026-11-19T12:00:00+03:00',
+        },
         speakers: [],
     },
 }
@@ -53,8 +63,8 @@ describe('сгенерированный клиент EventHub', () => {
         },
         {
             label: 'сохраняет переданный непустой список speakers',
-            properties: { speakers: [{ sourceId: 'speaker-one', position: 0, name: 'Anna' }] },
-            expected: [{ sourceId: 'speaker-one', position: 0, name: 'Anna' }],
+            properties: { speakers: [{ sourceId: 'speaker-one', position: 0, name: 'Anna', bio: null }] },
+            expected: [{ sourceId: 'speaker-one', position: 0, name: 'Anna', bio: null }],
         },
     ])('$label', async ({ expected, properties }) => {
         const { speakers: _speakers, ...content } = event.event

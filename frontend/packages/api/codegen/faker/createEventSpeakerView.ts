@@ -15,6 +15,7 @@ export function fakeEventSpeakerView(
         name: (options.faker ?? defaultFaker).string.alpha(),
         bioRu: (options.faker ?? defaultFaker).string.alpha(),
         bioEn: (options.faker ?? defaultFaker).string.alpha(),
+        bio: (options.faker ?? defaultFaker).string.alpha(),
     }
     return {
         ...defaultFakeData,

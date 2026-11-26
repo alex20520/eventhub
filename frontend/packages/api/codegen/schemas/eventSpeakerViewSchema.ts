@@ -8,4 +8,5 @@ export const eventSpeakerViewSchema = z.object({
     name: z.string(),
     bioRu: z.string().nullish(),
     bioEn: z.string().nullish(),
+    bio: z.string().nullable(),
 })

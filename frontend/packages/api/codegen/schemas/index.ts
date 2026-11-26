@@ -25,6 +25,11 @@ export {
 } from './createSessionSchema'
 export { errorResponseSchema } from './errorResponseSchema'
 export { eventAvailabilitySchema } from './eventAvailabilitySchema'
+export { eventCatalogInputDTOSchema } from './eventCatalogInputDTOSchema'
+export { eventCatalogItemSchema } from './eventCatalogItemSchema'
+export { eventCatalogPaginationSchema } from './eventCatalogPaginationSchema'
+export { eventCatalogResponseSchema } from './eventCatalogResponseSchema'
+export { eventDetailsInputDTOSchema } from './eventDetailsInputDTOSchema'
 export { eventResponseSchema } from './eventResponseSchema'
 export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
 export { eventVenueViewSchema } from './eventVenueViewSchema'
@@ -33,9 +38,12 @@ export {
     getEventErrorSchema,
     getEventPathSchema,
     getEventPathSourceIdSchema,
+    getEventQueryLocaleSchema,
+    getEventQuerySchema,
     getEventResponseSchema,
     getEventStatus200Schema,
     getEventStatus404Schema,
+    getEventStatus422Schema,
 } from './getEventSchema'
 export {
     getSessionErrorSchema,
@@ -46,6 +54,22 @@ export {
 } from './getSessionSchema'
 export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
+export {
+    listEventsErrorSchema,
+    listEventsQueryAvailableOnlySchema,
+    listEventsQueryCitySchema,
+    listEventsQueryDateFromSchema,
+    listEventsQueryDateToSchema,
+    listEventsQueryLocaleSchema,
+    listEventsQueryPageSchema,
+    listEventsQueryPageSizeSchema,
+    listEventsQueryQuerySchema,
+    listEventsQuerySchema,
+    listEventsQueryTopicSchema,
+    listEventsResponseSchema,
+    listEventsStatus200Schema,
+    listEventsStatus422Schema,
+} from './listEventsSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'
 export { registrationResponseSchema } from './registrationResponseSchema'
