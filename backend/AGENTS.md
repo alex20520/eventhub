@@ -53,6 +53,13 @@ Three specifics worth spelling out, because they are easy to get wrong:
   installed yet, `composer require` them rather than falling back to manual
   parsing.
 - Use constructor property promotion, and `readonly` for DTOs and value objects.
+- Validate request DTOs with Symfony Validator (`symfony/validator`): use
+  `#[Assert\...]` constraints and `#[Assert\Callback]` for cross-field rules,
+  executed by `#[MapQueryString]` / `#[MapRequestPayload]`. Do not duplicate
+  validation in controllers or expose boolean `hasValid...` / `isValid...`
+  helper getters that PropertyInfo can turn into OpenAPI fields. Preserve the
+  API error envelope and status through the feature's exception listener, and
+  test strict input boundaries plus the exported query parameter list.
 - Use `symfony/lock` (`LockFactory`) for process-level mutual exclusion. Capacity
   uses the PostgreSQL row lock defined above.
 

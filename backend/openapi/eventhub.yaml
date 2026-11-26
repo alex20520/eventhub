@@ -7,6 +7,78 @@ servers:
   -
     url: /
 paths:
+  /api/v1/events:
+    get:
+      tags:
+        - Events
+      summary: 'Получить каталог опубликованных событий'
+      description: 'События отсортированы по времени начала и идентификатору источника.'
+      operationId: listEvents
+      parameters:
+        -
+          name: page
+          in: query
+          description: 'Номер страницы, заданный десятичными цифрами.'
+          required: false
+          schema:
+            type: integer
+            default: 1
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: city
+          in: query
+          description: 'Код города.'
+          required: false
+          schema:
+            type: string
+        -
+          name: page_size
+          in: query
+          description: 'Размер страницы. При отсутствии используется 20.'
+          required: false
+          schema:
+            type: integer
+            default: 20
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: topic
+          in: query
+          description: 'Код темы.'
+          required: false
+          schema:
+            type: string
+        -
+          name: date_from
+          in: query
+          description: 'Первый локальный день события включительно.'
+          required: false
+          schema:
+            type: string
+            format: date
+        -
+          name: date_to
+          in: query
+          description: 'Последний локальный день события включительно.'
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: 'Страница каталога'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventCatalogResponse'
+        '422':
+          description: 'Некорректные параметры каталога: `invalid_event_query`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security: []
   '/api/v1/events/{sourceId}':
     get:
       tags:
@@ -359,6 +431,39 @@ components:
               type: string
           type: object
       type: object
+    EventCatalogInputDTO:
+      properties:
+        page:
+          type: string
+          pattern: '^[0-9]+$'
+          default: '1'
+        city:
+          type:
+            - string
+            - 'null'
+          default: null
+        topic:
+          type:
+            - string
+            - 'null'
+          default: null
+        date_from:
+          type:
+            - string
+            - 'null'
+          format: date
+          default: null
+        date_to:
+          type:
+            - string
+            - 'null'
+          format: date
+          default: null
+        page_size:
+          type: string
+          pattern: '^[0-9]+$'
+          default: '20'
+      type: object
     CreateRegistrationInputDTO:
       required:
         - eventId
@@ -378,6 +483,105 @@ components:
           minItems: 1
       type: object
       additionalProperties: false
+    EventAvailability:
+      required:
+        - availableSeats
+        - canRegister
+        - reason
+        - calculatedAt
+      properties:
+        availableSeats:
+          type: integer
+          minimum: 0
+        canRegister:
+          type: boolean
+        reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - registration_not_open
+            - registration_closed
+            - capacity_conflict
+            - no_seats
+            - null
+        calculatedAt:
+          type: string
+          format: date-time
+      type: object
+      additionalProperties: true
+    EventCatalogItem:
+      required:
+        - sourceId
+        - title
+        - description
+        - startsAt
+        - timezone
+        - amountMinor
+        - currency
+        - availability
+      properties:
+        sourceId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        amountMinor:
+          description: 'Цена: целое число до 9007199254740991 включительно, выше точная десятичная строка до 9223372036854775807.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^(?:9007199254740992|9[1-9][0-9]{14}|90[1-9][0-9]{13}|900[8-9][0-9]{12}|9007[2-9][0-9]{11}|9007199[3-9][0-9]{8}|90071992[6-9][0-9]{7}|900719925[5-9][0-9]{6}|9007199254[8-9][0-9]{5}|90071992547[5-9][0-9]{4}|900719925474[1-9][0-9]{3}|900719925474099[3-9]|[1-9][0-9]{16,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])(?![\s\S])'
+              maxLength: 19
+              minLength: 16
+        currency:
+          type:
+            - string
+            - 'null'
+          pattern: '^[A-Z]{3}$'
+        availability:
+          $ref: '#/components/schemas/EventAvailability'
+      type: object
+    EventCatalogPagination:
+      required:
+        - page
+        - totalItems
+        - pageSize
+      properties:
+        page:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+        totalItems:
+          type: integer
+          minimum: 0
+        pageSize:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+      type: object
+    EventCatalogResponse:
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventCatalogItem'
+        pagination:
+          $ref: '#/components/schemas/EventCatalogPagination'
+      type: object
     EventSpeakerView:
       required:
         - sourceId
@@ -410,33 +614,6 @@ components:
             - string
             - 'null'
       type: object
-    EventAvailability:
-      required:
-        - availableSeats
-        - canRegister
-        - reason
-        - calculatedAt
-      properties:
-        availableSeats:
-          type: integer
-          minimum: 0
-        canRegister:
-          type: boolean
-        reason:
-          type:
-            - string
-            - 'null'
-          enum:
-            - registration_not_open
-            - registration_closed
-            - capacity_conflict
-            - no_seats
-            - null
-        calculatedAt:
-          type: string
-          format: date-time
-      type: object
-      additionalProperties: true
     EventView:
       required:
         - sourceId
