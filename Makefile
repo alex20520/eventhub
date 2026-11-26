@@ -6,7 +6,7 @@ APP_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.app.yml
 .PHONY: bootstrap app-up app-down app-logs app-ps app-smoke sync
 .PHONY: frontend-deps backend-deps backend-migrate backend-migrations
 .PHONY: bitrix-migrate bitrix-migrations bitrix-seed
-.PHONY: bitrix-test proxy-test
+.PHONY: bitrix-test proxy-test backend-test frontend-api-test
 
 ## Показать справку по командам (также выводится при запуске make без аргументов).
 help:
@@ -31,6 +31,15 @@ api-check:
 	$(APP_COMPOSE) run --rm --no-deps api php bin/console doctrine:schema:validate
 	$(APP_COMPOSE) run --rm --no-deps -e APP_DEBUG=1 api php bin/phpunit
 	$(APP_COMPOSE) run --rm --no-deps -v "$(CURDIR)/backend:/backend:ro" frontend npm --workspace @repo/api run gen:check
+	$(APP_COMPOSE) run --rm --no-deps frontend npm --workspace @repo/api run test
+
+## Запустить все backend-тесты PHPUnit; нужны зависимости и миграции после bootstrap.
+backend-test:
+	$(APP_COMPOSE) up -d --wait postgres
+	$(APP_COMPOSE) run --rm --no-deps -e APP_DEBUG=1 api php bin/phpunit
+
+## Запустить frontend-тесты API/SDK; нужны зависимости после bootstrap.
+frontend-api-test:
 	$(APP_COMPOSE) run --rm --no-deps frontend npm --workspace @repo/api run test
 
 ## Проверить смену IP сервисов без перезапуска прокси; нужны Docker и Python 3.
