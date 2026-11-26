@@ -7,8 +7,10 @@ namespace App\Tests\Registration;
 use App\Registration\Availability;
 use App\Registration\LockedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
+#[TestDox('Окно регистрации и приоритет причин недоступности')]
 final class BookingWindowTest extends TestCase
 {
     public static function boundaries(): iterable
@@ -84,6 +86,7 @@ final class BookingWindowTest extends TestCase
     }
 
     #[DataProvider('boundaries')]
+    #[TestDox('Доступность и причина отказа учитывают границы времени, публикацию, вместимость и порядок проверок')]
     public function testAvailabilityReasonAtFixedBoundaries(
         LockedEvent $event,
         int $occupied,

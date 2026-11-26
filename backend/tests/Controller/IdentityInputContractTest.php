@@ -11,6 +11,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Yaml\Yaml;
 
+#[TestDox('Контракт входных данных API аутентификации')]
 final class IdentityInputContractTest extends WebTestCase
 {
     #[TestDox('Обязательные поля с лишним полем roles отклоняются')]

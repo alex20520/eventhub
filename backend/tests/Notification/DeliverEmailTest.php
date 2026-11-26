@@ -6,10 +6,12 @@ namespace App\Tests\Notification;
 
 use App\Notification\DeliverEmail;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
+#[TestDox('Доставка писем из очереди')]
 final class DeliverEmailTest extends KernelTestCase
 {
     #[\PHPUnit\Framework\Attributes\TestDox('Пропускает доставку при исчерпании попыток кода')]

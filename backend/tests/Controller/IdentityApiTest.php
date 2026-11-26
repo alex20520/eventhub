@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
+#[TestDox('Вход по почтовому коду и проверка сессии')]
 final class IdentityApiTest extends WebTestCase
 {
     #[TestDox('Повтор запроса ограничен, исчерпание попыток блокирует даже правильный код')]

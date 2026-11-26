@@ -9,14 +9,17 @@ use App\Event\Integration\Bitrix\BitrixEventSource;
 use App\Event\SyncEvents;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
+#[TestDox('Сверка известных событий с источником Битрикса')]
 final class BitrixReconciliationTest extends KernelTestCase
 {
+    #[TestDox('Сверка уточняет пропущенные события по ID и сохраняет прежние данные при недоступности источника')]
     public function testReconciliationReadsExplicitStateForOmittedKnownEvents(): void
     {
         self::bootKernel();

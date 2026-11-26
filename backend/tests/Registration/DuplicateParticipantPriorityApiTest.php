@@ -88,6 +88,7 @@ final class DuplicateParticipantPriorityApiTest extends WebTestCase
         $this->assertWritesUnchanged($eventId, $baseline);
     }
 
+    #[TestDox('Заявка с уникальными email при нулевой вместимости возвращает no_seats без записей в БД')]
     public function testUniqueEmailsWithZeroCapacityReturnNoSeatsWithoutWrites(): void
     {
         $this->seedEvent($this->eventId, [
@@ -104,6 +105,7 @@ final class DuplicateParticipantPriorityApiTest extends WebTestCase
         $this->assertWritesUnchanged($this->eventId, $baseline);
     }
 
+    #[TestDox('Гостевая заявка с дубликатами email возвращает 401 без записей в БД')]
     public function testGuestDuplicateEmailsReturnUnauthorizedWithoutWrites(): void
     {
         $this->seedEvent($this->eventId, [
@@ -120,6 +122,7 @@ final class DuplicateParticipantPriorityApiTest extends WebTestCase
         $this->assertWritesUnchanged($this->eventId, $baseline);
     }
 
+    #[TestDox('Исчерпание лимита автора возвращает 429 даже для дубликатов email без записей в БД')]
     public function testExhaustedAuthorLimiterReturnsRateLimitedForDuplicatesWithoutWrites(): void
     {
         $this->seedEvent($this->eventId, [

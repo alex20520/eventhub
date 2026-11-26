@@ -46,6 +46,7 @@ final class RegistrationApiTest extends WebTestCase
         parent::tearDown();
     }
 
+    #[TestDox('Повтор ключа возвращает исходный результат без новых мест и писем; изменение запроса вызывает конфликт')]
     public function testCreationAndStableReplay(): void
     {
         $body = $this->body();
@@ -63,6 +64,7 @@ final class RegistrationApiTest extends WebTestCase
         $this->assertError(409, 'idempotency_key_conflict');
     }
 
+    #[TestDox('Гостевой запрос с невалидным JSON возвращает 401 до разбора тела')]
     public function testGuestMalformedBodyIsUnauthorized(): void
     {
         $this->client->setServerParameter('HTTP_AUTHORIZATION', '');
@@ -90,6 +92,7 @@ final class RegistrationApiTest extends WebTestCase
     }
 
     #[DataProvider('invalidBodies')]
+    #[TestDox('Невалидное тело возвращает 422 в общем формате без создания мест, групп и писем')]
     public function testInvalidPayloadHasCanonicalErrorAndNoWrites(string $body): void
     {
         $this->raw(str_replace('EVENT', $this->eventId, $body));
@@ -99,6 +102,7 @@ final class RegistrationApiTest extends WebTestCase
         self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM email_delivery WHERE payload::text LIKE ?', ['%'.$this->eventId.'%']));
     }
 
+    #[TestDox('Невалидный запрос расходует одну попытку, а исчерпание лимита возвращает 429 до разбора JSON')]
     public function testInvalidRequestsConsumeExactlyOnceAndThrottlePrecedesJson(): void
     {
         foreach (range(1, 3) as $_) {
@@ -111,6 +115,7 @@ final class RegistrationApiTest extends WebTestCase
         self::assertSame(0, $this->countSeats($this->eventId));
     }
 
+    #[TestDox('После сброса лимита повтор ключа возвращает исходный результат регистрации')]
     public function testThrottledReplayResumesWithOriginalResult(): void
     {
         $body = $this->body();
@@ -131,6 +136,7 @@ final class RegistrationApiTest extends WebTestCase
         self::assertSame($first, $this->data());
     }
 
+    #[TestDox('Превышение лимита представителя, нехватка мест и дубликаты email возвращают соответствующие ошибки')]
     public function testBusinessLimitsAndDuplicateEmail(): void
     {
         foreach (range(1, 4) as $i) {
@@ -149,6 +155,7 @@ final class RegistrationApiTest extends WebTestCase
         $this->assertError(422, 'duplicate_participant');
     }
 
+    #[TestDox('Поддельные заголовки не обходят лимит прямого клиента; другой IP имеет отдельный лимит')]
     public function testForgedHeadersCannotChangeDirectSourceAndOtherSourceWorks(): void
     {
         foreach (range(1, 10) as $i) {
@@ -165,6 +172,7 @@ final class RegistrationApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(201);
     }
 
+    #[TestDox('За доверенным прокси лимит разделяется по X-Forwarded-For, а заголовок Forwarded игнорируется')]
     public function testTrustedProxyKeepsSourcesIndependentAndIgnoresForwarded(): void
     {
         $this->client->setServerParameter('REMOTE_ADDR', '192.0.2.1');

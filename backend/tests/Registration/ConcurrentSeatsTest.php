@@ -121,6 +121,7 @@ final class ConcurrentSeatsTest extends KernelTestCase
         self::assertSame(RepresentativeLimit::MAX_SEATS, $this->countSeats($this->sourceId));
     }
 
+    #[TestDox('Одновременные повторы заявки создают одну регистрацию и один набор писем')]
     public function testConcurrentReplayCreatesOnlyOneGroupAndOneSetOfEmails(): void
     {
         $this->seedEvent($this->sourceId);
@@ -165,6 +166,7 @@ final class ConcurrentSeatsTest extends KernelTestCase
         }
     }
 
+    #[TestDox('Одинаковый ключ для разных событий приводит к конфликту и полному откату проигравшей заявки')]
     public function testConcurrentKeyAcrossEventsRollsBackLoser(): void
     {
         $otherEvent = $this->sourceId.'-other';
@@ -196,6 +198,7 @@ final class ConcurrentSeatsTest extends KernelTestCase
     }
 
     #[DataProvider('waitingBoundaries')]
+    #[TestDox('Время приёма заявки определяется после ожидания блокировки с учётом пересечённой временной границы')]
     public function testAcceptanceTimeIsAcquiredAfterActualLockWait(string $boundary): void
     {
         $paid = 'start' !== $boundary;

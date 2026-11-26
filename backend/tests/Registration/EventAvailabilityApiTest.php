@@ -8,11 +8,13 @@ use App\Registration\CreateRegistration;
 use App\Registration\SeatParticipant;
 use App\Tests\Contract\ApiAssertions;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 
+#[TestDox('Актуальная доступность регистрации в API события')]
 final class EventAvailabilityApiTest extends WebTestCase
 {
     use RegistrationFixtures;
@@ -41,6 +43,7 @@ final class EventAvailabilityApiTest extends WebTestCase
         parent::tearDown();
     }
 
+    #[TestDox('API возвращает актуальную доступность и прежние поля события, скрывая снятые с публикации события')]
     public function testLiveAvailabilityAndLegacyFields(): void
     {
         $this->db->executeStatement("UPDATE event_content SET registration_opens_at = clock_timestamp() + interval '1 day' WHERE source_id = ?", [$this->sourceId]);
@@ -73,6 +76,7 @@ final class EventAvailabilityApiTest extends WebTestCase
         $this->assertJsonResponse($this->client->getResponse(), 404, 'LegacyEventNotFound');
     }
 
+    #[TestDox('Платная регистрация закрывается за 15 минут до начала, а бесплатная сразу подтверждается')]
     public function testPaidCutoffAndFreeImmediateConfirmation(): void
     {
         $this->db->executeStatement("UPDATE event_content SET price_amount_minor = 100, price_currency = 'RUB', starts_at = date_trunc('second', clock_timestamp()) + interval '15 minutes' WHERE source_id = ?", [$this->sourceId]);
@@ -93,6 +97,7 @@ final class EventAvailabilityApiTest extends WebTestCase
         self::assertNull($result->holdExpiresAt);
     }
 
+    #[TestDox('При параллельном импорте вместимость и число свободных мест согласованы в каждом HTTP-ответе')]
     public function testOneHttpResponseKeepsCapacityAndOccupancyConsistentDuringImports(): void
     {
         $this->seedSeat($this->sourceId, 'one@example.org', $this->authorId);

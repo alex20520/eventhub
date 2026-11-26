@@ -96,6 +96,7 @@ final class EventWorkflowsTest extends KernelTestCase
         self::assertSame('Updated', $this->getEvent->get($this->sourceId)?->translations['ru']->title);
     }
 
+    #[TestDox('Уменьшение вместимости сохраняет занятые места; исправление источника снимает конфликт')]
     public function testCapacityConflictFromImportPreservesSeatsAndRecoversFromSourceCorrection(): void
     {
         $schedule = ['startsAt' => (new \DateTimeImmutable('+1 day'))->format(\DateTimeInterface::ATOM), 'registrationOpensAt' => null];
@@ -250,6 +251,7 @@ final class EventWorkflowsTest extends KernelTestCase
         self::assertNull($entity?->getLastInvalidVersion());
     }
 
+    #[TestDox('Версии новых общих спикеров и площадок обновляются внутри одного пакета импорта')]
     public function testNewSharedObjectsAdvanceWithinOneBatch(): void
     {
         $first = $this->event(['sourceId' => $this->sourceId.'a', 'speakers.0.sourceId' => $this->sourceId, 'venue.sourceId' => $this->sourceId]);

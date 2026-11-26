@@ -7,8 +7,10 @@ namespace App\Tests\Registration;
 use App\Registration\Availability;
 use App\Registration\LockedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
+#[TestDox('Границы закрытия регистрации и число свободных мест')]
 final class AvailabilityTest extends TestCase
 {
     public static function boundaries(): iterable
@@ -24,6 +26,7 @@ final class AvailabilityTest extends TestCase
     }
 
     #[DataProvider('boundaries')]
+    #[TestDox('Платная регистрация закрывается за 15 минут до начала, бесплатная в момент начала; свободные места остаются видимыми')]
     public function testCutoffIsStrictAndDoesNotHideFreeSeats(?int $price, string $time, bool $canRegister): void
     {
         $event = new LockedEvent(

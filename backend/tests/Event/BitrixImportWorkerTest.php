@@ -10,14 +10,17 @@ use App\Event\Integration\Bitrix\ImportJobQueue;
 use App\Event\SyncEvents;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
+#[TestDox('Повторные попытки и аренда заданий импорта Битрикса')]
 final class BitrixImportWorkerTest extends KernelTestCase
 {
+    #[TestDox('После сбоя источника другой воркер повторяет импорт и завершает задание')]
     public function testFailedDeliveryIsRetriedByAnotherWorker(): void
     {
         self::bootKernel();
@@ -67,6 +70,7 @@ final class BitrixImportWorkerTest extends KernelTestCase
         }
     }
 
+    #[TestDox('Истёкшая аренда передаётся другому воркеру, а прежний не может завершить или изменить задание')]
     public function testExpiredLeaseIsReclaimedAndThePreviousWorkerCannotAcknowledgeIt(): void
     {
         self::bootKernel();

@@ -8,10 +8,12 @@ use App\Notification\DeliverEmail;
 use App\Registration\CreateRegistration;
 use App\Registration\SeatParticipant;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
+#[TestDox('Письма о регистрации и восстановление доставки после сбоев')]
 final class RegistrationEmailTest extends KernelTestCase
 {
     use RegistrationFixtures;
@@ -37,6 +39,7 @@ final class RegistrationEmailTest extends KernelTestCase
         parent::tearDown();
     }
 
+    #[TestDox('Письма сохраняют часовой пояс события, а повтор регистрации не создаёт повторных доставок')]
     public function testTemplatesKeepEventTimezoneAndReplayDoesNotEnqueueAgain(): void
     {
         $create = self::getContainer()->get(CreateRegistration::class);
@@ -67,6 +70,7 @@ final class RegistrationEmailTest extends KernelTestCase
         self::assertSame(2, $this->countSeats($this->eventId, 'confirmed'));
     }
 
+    #[TestDox('Аренда задания, сбой SMTP и исчерпание повторов доставки не отменяют подтверждённые места')]
     public function testSmtpFailureRestartLeaseAndRetryLimitDoNotCancelSeats(): void
     {
         self::getContainer()->get(CreateRegistration::class)->create(

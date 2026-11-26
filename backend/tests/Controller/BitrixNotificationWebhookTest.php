@@ -6,10 +6,13 @@ namespace App\Tests\Controller;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
+#[TestDox('Приём уведомлений Битрикса об изменении контента')]
 final class BitrixNotificationWebhookTest extends WebTestCase
 {
+    #[TestDox('Уведомление с верным секретом возвращает 202 и сохраняет задание импорта')]
     public function testAcceptsAndPersistsAnAuthenticatedNotification(): void
     {
         $client = self::createClient();
@@ -34,6 +37,7 @@ final class BitrixNotificationWebhookTest extends WebTestCase
     }
 
     #[DataProvider('invalidSecrets')]
+    #[TestDox('Отсутствующий или неверный секрет возвращает 401 без создания задания')]
     public function testRejectsUnauthenticatedNotifications(array $headers): void
     {
         $client = self::createClient();
@@ -59,6 +63,7 @@ final class BitrixNotificationWebhookTest extends WebTestCase
         yield 'incorrect' => [['HTTP_X_INTEGRATION_SECRET' => 'incorrect-secret']];
     }
 
+    #[TestDox('Повтор уведомления не открывает завершённое задание; смена sourceId возвращает 409')]
     public function testRepeatingAnAcceptedIdDoesNotReopenACompletedJob(): void
     {
         $client = self::createClient();
