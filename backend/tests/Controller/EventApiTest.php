@@ -14,7 +14,7 @@ final class EventApiTest extends WebTestCase
 {
     use ApiAssertions;
 
-    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/404 и обязательные поля')]
+    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/404/422 и обязательные поля')]
     public function testDocumentationDescribesOnlyImplementedEventOperation(): void
     {
         $client = self::createClient();
@@ -25,9 +25,10 @@ final class EventApiTest extends WebTestCase
         self::assertSame('3.2.0', $document['openapi']);
         self::assertArrayHasKey('/api/v1/events/{sourceId}', $document['paths']);
         self::assertSame('getEvent', $document['paths']['/api/v1/events/{sourceId}']['get']['operationId']);
-        self::assertSame(['200', '404'], array_map('strval', array_keys($document['paths']['/api/v1/events/{sourceId}']['get']['responses'])));
+        self::assertSame(['200', '404', '422'], array_map('strval', array_keys($document['paths']['/api/v1/events/{sourceId}']['get']['responses'])));
         self::assertSame('#/components/schemas/EventResponse', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][200]['content']['application/json']['schema']['$ref']);
         self::assertSame('#/components/schemas/LegacyEventNotFound', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][404]['content']['application/json']['schema']['$ref']);
+        self::assertSame('#/components/schemas/ErrorResponse', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][422]['content']['application/json']['schema']['$ref']);
         self::assertEqualsCanonicalizing(['schemaVersion', 'event'], $document['components']['schemas']['EventResponse']['required']);
         self::assertSame(['error'], $document['components']['schemas']['LegacyEventNotFound']['required']);
     }
@@ -74,6 +75,7 @@ final class EventApiTest extends WebTestCase
         self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
     }
 
+    #[TestDox('Снятое с публикации событие возвращает гостю 404 с error=event_not_found')]
     public function testUnpublishedEventIsHiddenFromGuest(): void
     {
         $client = self::createClient();
@@ -108,5 +110,8 @@ final class EventApiTest extends WebTestCase
         self::assertGreaterThanOrEqual(0, $data['event']['capacity']);
         self::assertArrayHasKey('startsAt', $data['event']);
         self::assertArrayHasKey('timezone', $data['event']);
+        foreach (['description', 'titleEn', 'descriptionEn', 'speakers', 'venue', 'availability'] as $field) {
+            self::assertArrayHasKey($field, $data['event']);
+        }
     }
 }

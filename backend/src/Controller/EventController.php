@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Event\Documentation\GetEventDocumentation;
 use App\Event\Documentation\ListEventsDocumentation;
 use App\Event\DTO\Input\EventCatalogInputDTO;
+use App\Event\DTO\Input\EventDetailsInputDTO;
 use App\Event\DTO\Output\EventNotFoundOutputDTO;
 use App\Event\DTO\Output\EventOutputDTO;
 use App\Event\DTO\Output\EventResponseOutputDTO;
@@ -23,7 +24,7 @@ final class EventController extends AbstractController
     #[ListEventsDocumentation]
     public function list(ListEvents $events, #[MapQueryString(validationFailedStatusCode: 422)] EventCatalogInputDTO $query = new EventCatalogInputDTO()): JsonResponse
     {
-        $response = $this->json($events->list($query->page(), $query->city, $query->topic, $query->dateFrom, $query->dateTo, $query->pageSize()));
+        $response = $this->json($events->list($query->page(), $query->city, $query->topic, $query->dateFrom, $query->dateTo, $query->locale, $query->pageSize()));
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;
@@ -31,13 +32,13 @@ final class EventController extends AbstractController
 
     #[Route('/api/v1/events/{sourceId}', name: 'getEvent', methods: ['GET'])]
     #[GetEventDocumentation]
-    public function show(string $sourceId, GetEvent $getEvent): JsonResponse
+    public function show(string $sourceId, GetEvent $getEvent, #[MapQueryString(validationFailedStatusCode: 422)] EventDetailsInputDTO $query = new EventDetailsInputDTO()): JsonResponse
     {
         $event = $getEvent->get($sourceId);
         if (null === $event || !$event->published) {
             return $this->json(new EventNotFoundOutputDTO(), 404);
         }
 
-        return $this->json(new EventResponseOutputDTO(EventOutputDTO::fromEvent($event)));
+        return $this->json(new EventResponseOutputDTO(EventOutputDTO::fromEvent($event, $query->locale)));
     }
 }

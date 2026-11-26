@@ -20,11 +20,14 @@ final class GetEventDocumentation extends OA\Get
             summary: 'Получить событие по стабильному идентификатору источника',
             tags: ['Events'],
             security: [],
-            parameters: [new OA\PathParameter(
-                name: 'sourceId',
-                description: 'Идентификатор события в источнике контента',
-                schema: new OA\Schema(type: 'string'),
-            )],
+            parameters: [
+                new OA\PathParameter(
+                    name: 'sourceId',
+                    description: 'Идентификатор события в источнике контента',
+                    schema: new OA\Schema(type: 'string'),
+                ),
+                new OA\QueryParameter(name: 'locale', description: 'Локаль отображаемого текста.', schema: new OA\Schema(type: 'string', enum: ['ru', 'en'], default: 'ru')),
+            ],
             responses: [
                 new OA\Response(
                     response: 200,
@@ -33,8 +36,13 @@ final class GetEventDocumentation extends OA\Get
                 ),
                 new OA\Response(
                     response: 404,
-                    description: 'Событие не найдено; сохранён legacy-формат ошибки',
+                    description: 'Событие не найдено',
                     content: new OA\JsonContent(ref: new Model(type: EventNotFoundOutputDTO::class, name: 'LegacyEventNotFound')),
+                ),
+                new OA\Response(
+                    response: 422,
+                    description: 'Некорректная локаль: `invalid_event_query`',
+                    content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse'),
                 ),
             ],
         );

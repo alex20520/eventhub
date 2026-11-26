@@ -36,6 +36,7 @@ final class ListEventsDocumentation extends OA\Get
                 new OA\QueryParameter(name: 'topic', description: 'Код темы.', schema: new OA\Schema(type: 'string')),
                 new OA\QueryParameter(name: 'date_from', description: 'Первый локальный день события включительно.', schema: new OA\Schema(type: 'string', format: 'date')),
                 new OA\QueryParameter(name: 'date_to', description: 'Последний локальный день события включительно.', schema: new OA\Schema(type: 'string', format: 'date')),
+                new OA\QueryParameter(name: 'locale', description: 'Локаль отображаемого текста.', schema: new OA\Schema(type: 'string', enum: ['ru', 'en'], default: 'ru')),
             ],
             responses: [
                 new OA\Response(

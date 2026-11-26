@@ -15,7 +15,7 @@ final readonly class EventCatalogRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function page(int $limit, int $offset, ?string $city, ?string $topic, ?string $dateFrom, ?string $dateTo): array
+    public function page(int $limit, int $offset, ?string $city, ?string $topic, ?string $dateFrom, ?string $dateTo, string $locale): array
     {
         $occupied = str_replace('?', 'instant.at', SeatLedger::OCCUPIED);
         $predicates = ['published'];
@@ -34,8 +34,12 @@ final readonly class EventCatalogRepository
                 $parameters[] = $date;
             }
         }
-        $title = 'e.title';
-        $description = 'e.description';
+        $title = "CASE WHEN ru.event_id IS NULL THEN e.title ELSE COALESCE(ru.title, '') END";
+        $description = "CASE WHEN ru.event_id IS NULL THEN e.description ELSE COALESCE(ru.description, '') END";
+        if ('en' === $locale) {
+            $title = "COALESCE(en.title, $title)";
+            $description = "COALESCE(en.description, $description)";
+        }
         $where = implode(' AND ', $predicates);
 
         return $this->connection->fetchAllAssociative(
@@ -44,6 +48,8 @@ final readonly class EventCatalogRepository
                 SELECT source_id, $title AS title, $description AS description, starts_at, timezone, price_amount_minor, price_currency,
                     published, capacity, registration_opens_at, sync_status
                 FROM event_content e
+                LEFT JOIN event_translation ru ON ru.event_id = e.source_id AND ru.locale = 'ru'
+                LEFT JOIN event_translation en ON en.event_id = e.source_id AND en.locale = 'en'
                 WHERE $where
              )
              SELECT items.*, totals.total_items, instant.at AS calculated_at,

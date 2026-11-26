@@ -18,9 +18,9 @@ final readonly class ListEvents
     {
     }
 
-    public function list(int $page, ?string $city, ?string $topic, ?string $dateFrom, ?string $dateTo, int $pageSize): EventCatalogResponseOutputDTO
+    public function list(int $page, ?string $city, ?string $topic, ?string $dateFrom, ?string $dateTo, string $locale, int $pageSize): EventCatalogResponseOutputDTO
     {
-        $rows = $this->events->page($pageSize, ($page - 1) * $pageSize, $city, $topic, $dateFrom, $dateTo);
+        $rows = $this->events->page($pageSize, ($page - 1) * $pageSize, $city, $topic, $dateFrom, $dateTo, $locale);
         $items = [];
         foreach ($rows as $row) {
             if (null !== $row['source_id']) {

@@ -65,6 +65,17 @@ paths:
           schema:
             type: string
             format: date
+        -
+          name: locale
+          in: query
+          description: 'Локаль отображаемого текста.'
+          required: false
+          schema:
+            type: string
+            default: ru
+            enum:
+              - ru
+              - en
       responses:
         '200':
           description: 'Страница каталога'
@@ -93,6 +104,17 @@ paths:
           required: true
           schema:
             type: string
+        -
+          name: locale
+          in: query
+          description: 'Локаль отображаемого текста.'
+          required: false
+          schema:
+            type: string
+            default: ru
+            enum:
+              - ru
+              - en
       responses:
         '200':
           description: 'Опубликованное событие'
@@ -101,11 +123,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/EventResponse'
         '404':
-          description: 'Событие не найдено; сохранён legacy-формат ошибки'
+          description: 'Событие не найдено'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LegacyEventNotFound'
+        '422':
+          description: 'Некорректная локаль: `invalid_event_query`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       security: []
   /api/v1/auth/email-codes:
     post:
@@ -459,10 +487,25 @@ components:
             - 'null'
           format: date
           default: null
+        locale:
+          type: string
+          default: ru
+          enum:
+            - ru
+            - en
         page_size:
           type: string
           pattern: '^[0-9]+$'
           default: '20'
+      type: object
+    EventDetailsInputDTO:
+      properties:
+        locale:
+          type: string
+          default: ru
+          enum:
+            - ru
+            - en
       type: object
     CreateRegistrationInputDTO:
       required:
@@ -587,6 +630,7 @@ components:
         - sourceId
         - position
         - name
+        - bio
       properties:
         sourceId:
           type: string
@@ -599,6 +643,10 @@ components:
             - string
             - 'null'
         bioEn:
+          type:
+            - string
+            - 'null'
+        bio:
           type:
             - string
             - 'null'
@@ -622,6 +670,11 @@ components:
         - startsAt
         - timezone
         - capacity
+        - programme
+        - amountMinor
+        - currency
+        - registrationOpensAt
+        - availability
       properties:
         sourceId:
           type: string
@@ -636,6 +689,34 @@ components:
           type: string
         capacity:
           type: integer
+        programme:
+          type:
+            - string
+            - 'null'
+        amountMinor:
+          description: 'Цена: целое число до 9007199254740991 включительно, выше точная десятичная строка до 9223372036854775807.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^(?:9007199254740992|9[1-9][0-9]{14}|90[1-9][0-9]{13}|900[8-9][0-9]{12}|9007[2-9][0-9]{11}|9007199[3-9][0-9]{8}|90071992[6-9][0-9]{7}|900719925[5-9][0-9]{6}|9007199254[8-9][0-9]{5}|90071992547[5-9][0-9]{4}|900719925474[1-9][0-9]{3}|900719925474099[3-9]|[1-9][0-9]{16,17}|9223372036854775807|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6])(?![\s\S])'
+              maxLength: 19
+              minLength: 16
+        currency:
+          type:
+            - string
+            - 'null'
+          pattern: '^[A-Z]{3}$'
+        registrationOpensAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        availability:
+          $ref: '#/components/schemas/EventAvailability'
         titleEn:
           type:
             - string
@@ -657,13 +738,6 @@ components:
               $ref: '#/components/schemas/EventVenueView'
             -
               type: 'null'
-            -
-              type: 'null'
-          default: null
-        availability:
-          oneOf:
-            -
-              $ref: '#/components/schemas/EventAvailability'
             -
               type: 'null'
           default: null

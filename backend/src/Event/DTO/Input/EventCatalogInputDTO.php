@@ -46,6 +46,9 @@ final readonly class EventCatalogInputDTO
             new Assert\Date(),
         ])]
         public mixed $dateTo = null,
+        #[OA\Property(type: 'string', enum: ['ru', 'en'])]
+        #[Assert\Choice(choices: ['ru', 'en'])]
+        public mixed $locale = 'ru',
         #[SerializedName('page_size')]
         #[OA\Property(type: 'string', pattern: '^[0-9]+$', default: '20')]
         #[Assert\Sequentially([
