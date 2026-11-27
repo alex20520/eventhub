@@ -24,6 +24,7 @@
         "test:component": "vitest run --project component",
         "test:coverage": "vitest run --coverage",
         "test:e2e": "playwright test",
+        "test:e2e:catalog": "playwright test --project catalog",
         "test:unit": "vitest run --project unit",
         "test:watch": "vitest",
         "tsc": "tsc --project tsconfig.json --noEmit --pretty",

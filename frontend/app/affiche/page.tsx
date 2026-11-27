@@ -1,30 +1,52 @@
 import type { Metadata } from 'next'
 
 import { listEvents } from '@repo/api'
-import { Button, buttonVariants } from '@repo/core/button'
+import { buttonVariants } from '@repo/core/button'
 import { Card } from '@repo/core/card'
-import { Input } from '@repo/core/input'
-import { SearchIcon } from 'lucide-react'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { SiteFooter } from '#/components/eventhub/site-footer'
 import { SiteHeader } from '#/components/eventhub/site-header'
+import { clientEnvironment } from '#/env/client'
 import { serverEnvironment } from '#/env/server'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { CatalogHero } from '@/affiche/_components/catalog-hero'
+import { catalogHref, catalogValues } from '@/affiche/_components/catalog-query'
+import { CatalogToolbar } from '@/affiche/_components/catalog-toolbar'
 import { EventCard } from '@/affiche/_components/event-card'
 
 export const instant = false
 
-export async function generateMetadata(): Promise<Metadata> {
-    const labels = getMessages(await getLocale())
+export async function generateMetadata({ searchParams }: AffichePageProps): Promise<Metadata> {
+    const locale = await getLocale()
+    const labels = getMessages(locale)
+    const search = await searchParams
+    const base = clientEnvironment.NEXT_PUBLIC_FRONT_URL
+    const url = new URL(
+        catalogHref(localizedPath('/affiche', locale), search, catalogValues(search), false),
+        base,
+    ).href
+    const title = `${labels.shell.affiche} · EventHub`
+    const description = labels.metadata.afficheDescription
+    const image = new URL('/api/catalog-preview', base).href
     return {
-        description: labels.metadata.afficheDescription,
+        alternates: { canonical: url },
+        description,
+        openGraph: {
+            title,
+            description,
+            url,
+            siteName: 'EventHub',
+            locale: locale === 'ru' ? 'ru_RU' : 'en_US',
+            type: 'website',
+            images: [{ url: image, width: 1200, height: 630, alt: 'EventHub' }],
+        },
         robots: { index: false },
-        title: `${labels.shell.affiche} · EventHub`,
+        title,
+        twitter: { card: 'summary_large_image', title, description, images: [image] },
     }
 }
 
@@ -45,47 +67,33 @@ async function LocalizedAffichePage({ searchParams }: AffichePageProps) {
     const labels = getMessages(locale)
     const search = await searchParams
     const result = await listEvents({
-        query: { locale, query: typeof search.query === 'string' ? search.query : undefined },
+        query: {
+            locale,
+            query: typeof search.query === 'string' ? search.query : undefined,
+            city: typeof search.city === 'string' ? search.city : undefined,
+            topic: typeof search.topic === 'string' ? search.topic : undefined,
+            date_from: typeof search.date_from === 'string' ? search.date_from : undefined,
+            date_to: typeof search.date_to === 'string' ? search.date_to : undefined,
+            available_only: search.available_only === 'true' ? true : undefined,
+            page: typeof search.page === 'string' ? Number(search.page) : undefined,
+            page_size: typeof search.page_size === 'string' ? Number(search.page_size) : undefined,
+        },
         baseUrl: serverEnvironment.BACK_INTERNAL_URL,
         cache: 'no-store',
         signal: AbortSignal.timeout(10_000),
     })
     return (
-        <>
+        <div className="flex min-h-dvh w-full flex-col">
             <SiteHeader locale={locale} />
-            <main>
+            <main className="flex-1">
                 <CatalogHero event={result.data?.items[0]} locale={locale} />
                 <div className="eventhub-container pb-20">
-                    <form
-                        action={localizedPath('/affiche', locale)}
-                        method="get"
-                        role="search"
-                        className={`
-                            relative z-2 mb-8 flex items-center gap-2.5 rounded-md border
-                            border-border bg-card p-3
-                            md:rounded-lg md:p-4.5 md:shadow-sm
-                        `}
-                    >
-                        <label className="relative flex-1" htmlFor="catalog-search">
-                            <span className="sr-only">{labels.catalog.search}</span>
-                            <SearchIcon aria-hidden="true" className={`
-                                pointer-events-none absolute top-4 left-4 z-1 size-4.5
-                                text-muted-foreground
-                            `} />
-                            <Input
-                                className="pl-11"
-                                id="catalog-search"
-                                name="query"
-                                type="search"
-                                placeholder={labels.catalog.searchPlaceholder}
-                                defaultValue={typeof search.query === 'string' ? search.query : ''}
-                            />
-                        </label>
-                        <Button type="submit">{labels.catalog.search}</Button>
-                    </form>
-                    <p className="mb-5 text-right text-sm text-muted-foreground">
-                        {labels.catalog.found}: {result.data?.pagination.totalItems ?? 0}
-                    </p>
+                    <CatalogToolbar
+                        filters={result.data?.filters ?? { cities: [], topics: [] }}
+                        locale={locale}
+                        search={search}
+                        totalItems={result.data?.pagination.totalItems ?? 0}
+                    />
                     {result.data ? (
                         result.data.items.length > 0 ? (
                             <ul className={`
@@ -141,6 +149,6 @@ async function LocalizedAffichePage({ searchParams }: AffichePageProps) {
                 </div>
             </main>
             <SiteFooter locale={locale} />
-        </>
+        </div>
     )
 }

@@ -80,6 +80,10 @@ test('экран загрузки мероприятия использует я
     await page.goto('/en/affiche?query=slow')
     await page.getByRole('link', { name: 'English event', exact: true }).click()
     await expect(page.getByRole('status')).toHaveText('Loading event…', { useInnerText: true })
+    await expect(page.getByRole('status').locator(':scope > div').first()).toHaveCSS(
+        'background-color',
+        'rgb(32, 33, 29)',
+    )
     await expect(page.getByRole('heading', { name: 'English event', exact: true })).toBeVisible()
 })
 
@@ -158,76 +162,815 @@ test('афиша использует адаптивную сетку карто
     }
 })
 
-test('программа мероприятия соответствует типографике и адаптивным строкам прототипа v3', async ({
+// Playwright registers parameterized tests with a loop; it has no test.each API.
+// oxlint-disable-next-line vitest/prefer-each
+for (const theme of ['light', 'dark']) {
+    test(`программа мероприятия соответствует прототипу v3: ${theme}`, async ({
+        page,
+    }, testInfo) => {
+        test.setTimeout(90_000)
+        await page.goto('/en/events/catalog-programme')
+        await page.evaluate(async () => {
+            document.documentElement.dataset.theme = 'light'
+            await document.fonts.ready
+        })
+        const row = page.locator('[aria-labelledby="event-programme"] li').first()
+        await expect(row).toBeVisible()
+
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value
+        }, theme)
+
+        for (const width of [320, 390, 768, 1440, 1920]) {
+            await page.setViewportSize({ width, height: 900 })
+            const styles = await row.evaluate((element) => {
+                const time = getComputedStyle(element.querySelector('time')!)
+                const title = getComputedStyle(element.querySelector('strong')!)
+                const description = getComputedStyle(element.querySelector('p')!)
+                const layout = getComputedStyle(element)
+                return {
+                    time: {
+                        family: time.fontFamily,
+                        size: time.fontSize,
+                        weight: time.fontWeight,
+                        color: time.color,
+                        lineHeight: time.lineHeight,
+                    },
+                    title: {
+                        family: title.fontFamily,
+                        size: title.fontSize,
+                        weight: title.fontWeight,
+                        color: title.color,
+                        lineHeight: title.lineHeight,
+                    },
+                    description: {
+                        family: description.fontFamily,
+                        size: description.fontSize,
+                        weight: description.fontWeight,
+                        color: description.color,
+                        lineHeight: description.lineHeight,
+                    },
+                    firstColumn: layout.gridTemplateColumns.split(' ')[0],
+                    gap: layout.columnGap,
+                    padding: layout.paddingTop,
+                    overflows: document.documentElement.scrollWidth > window.innerWidth,
+                }
+            })
+            expect(styles.time).toStrictEqual({
+                family: '"IBM Plex Mono", "Courier New", monospace',
+                size: '14px',
+                weight: '700',
+                color: theme === 'light' ? 'rgb(184, 60, 24)' : 'rgb(255, 152, 119)',
+                lineHeight: '22.4px',
+            })
+            expect(styles.title).toStrictEqual({
+                family: 'Manrope, "Trebuchet MS", sans-serif',
+                size: '16px',
+                weight: '700',
+                color: theme === 'light' ? 'rgb(32, 33, 29)' : 'rgb(242, 238, 228)',
+                lineHeight: '25.6px',
+            })
+            expect(styles.description).toStrictEqual({
+                family: 'Manrope, "Trebuchet MS", sans-serif',
+                size: '14px',
+                weight: '400',
+                color: theme === 'light' ? 'rgb(85, 87, 79)' : 'rgb(194, 192, 182)',
+                lineHeight: '22.4px',
+            })
+            expect(styles.firstColumn).toBe(width < 768 ? '64px' : '88px')
+            expect(styles.gap).toBe(width < 768 ? '12px' : '20px')
+            expect(styles.padding).toBe('18px')
+            expect(styles.overflows).toBe(false)
+            await page.locator('[aria-labelledby="event-programme"]').screenshot({
+                path: testInfo.outputPath(`programme-${theme}-${width}.png`),
+            })
+        }
+
+        const response = await page.request.get('/en/events/catalog-programme')
+        const html = await response.text()
+        expect(html).toContain('How product development is changing')
+    })
+}
+
+const widths = [320, 390, 768, 1440, 1920]
+
+// oxlint-disable-next-line vitest/prefer-each
+for (const [locale, theme] of [
+    ['ru', 'light'],
+    ['ru', 'dark'],
+    ['en', 'light'],
+    ['en', 'dark'],
+] as const) {
+    test(`поиск и фильтры афиши: два ряда и мобильное раскрытие ${locale} ${theme}`, async ({
+        page,
+    }, testInfo) => {
+        test.setTimeout(60_000)
+        await page.goto(`/${locale}/affiche?city=moscow&topic=frontend&page_size=3`)
+        const form = page.getByRole('search')
+        const toggle = form.getByRole('button', {
+            name: locale === 'ru' ? 'Фильтры' : 'Filters',
+            exact: true,
+        })
+        const fields = page.locator('#catalog-filter-fields')
+
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value
+        }, theme)
+
+        for (const width of widths) {
+            await page.setViewportSize({ width, height: 1000 })
+
+            if (width < 768) {
+                await expect(toggle).toBeVisible()
+                await expect(fields).toBeHidden()
+                await toggle.click()
+                await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+            } else {
+                await expect(toggle).toBeHidden()
+            }
+
+            await expect(fields).toBeVisible()
+            const geometry = await form.evaluate((element) => {
+                const row = element.querySelector('[data-catalog-search-row]')!
+                const filters = element.querySelector('#catalog-filter-fields')!
+                const input = element.querySelector('#catalog-search')!
+                const button = row.querySelector('[type="submit"]')!
+                const sharing = document.querySelector('[data-catalog-results-toolbar]')!
+                return {
+                    shareBelowFilters:
+                        !element.contains(sharing) &&
+                        sharing.getBoundingClientRect().top >=
+                            element.getBoundingClientRect().bottom,
+                    separateRows:
+                        filters.getBoundingClientRect().top >=
+                        row.getBoundingClientRect().bottom + 14,
+                    alignedSearch:
+                        Math.abs(
+                            input.getBoundingClientRect().top - button.getBoundingClientRect().top,
+                        ) < 1,
+                    columns: getComputedStyle(filters).gridTemplateColumns.split(' ').length,
+                    border: getComputedStyle(filters).borderTopWidth,
+                    overflow: document.documentElement.scrollWidth > window.innerWidth,
+                }
+            })
+            const desktopColumns = width <= 1120 ? 2 : 4
+            expect(geometry).toMatchObject({
+                separateRows: true,
+                shareBelowFilters: true,
+                alignedSearch: true,
+                columns: width < 768 ? 1 : desktopColumns,
+                border: '1px',
+                overflow: false,
+            })
+            await form.screenshot({
+                path: testInfo.outputPath(`toolbar-${locale}-${theme}-${width}.png`),
+            })
+
+            if (width < 768) {
+                await toggle.click()
+                await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+                await expect(fields).toBeHidden()
+            }
+        }
+    })
+}
+
+test('поиск и фильтры афиши: отправка и очистка полей', async ({ page }) => {
+    page.setDefaultTimeout(10_000)
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.goto('/en/affiche?city=moscow&topic=frontend&page_size=3')
+    const toggle = page.getByRole('button', { name: 'Filters', exact: true })
+    await toggle.click()
+    await page.getByRole('searchbox').fill('event')
+    await page.getByLabel('From date', { exact: true }).fill('2026-12-01')
+    await page.getByLabel('To date', { exact: true }).fill('2026-12-31')
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page).toHaveURL(/available_only=true/)
+    const params = new URL(page.url()).searchParams
+
+    for (const [key, value] of Object.entries({
+        query: 'event',
+        city: 'moscow',
+        topic: 'frontend',
+        page_size: '3',
+        date_from: '2026-12-01',
+        date_to: '2026-12-31',
+        available_only: 'true',
+    })) {
+        expect(params.getAll(key)).toStrictEqual([value])
+    }
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await page.getByLabel('From date', { exact: true }).fill('')
+    await page.getByLabel('To date', { exact: true }).fill('')
+    await page.getByRole('checkbox').uncheck()
+    await page.locator('#catalog-city').selectOption('')
+    await page.locator('#catalog-topic').selectOption('')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page).not.toHaveURL(/date_from|date_to|available_only|city=|topic=/)
+})
+
+test('фильтры применяются без перезагрузки, сохраняют URL, черновик поиска и историю', async ({
     page,
 }) => {
-    await page.goto('/en/events/catalog-programme')
-    await page.evaluate(async () => {
-        document.documentElement.dataset.theme = 'light'
-        await document.fonts.ready
+    await page.goto('/en/affiche?page=3&page_size=5&tag=one&tag=two')
+    await expect(page.locator('#catalog-city')).toBeEnabled()
+    await page.evaluate(() => {
+        document.documentElement.dataset.navigationProbe = 'same-document'
     })
-    const row = page.locator('[aria-labelledby="event-programme"] li').first()
-    await expect(row).toBeVisible()
+    await page.getByRole('searchbox').fill('empty')
+    await page.locator('#catalog-city').selectOption('moscow')
+    await expect(page).toHaveURL(/city=moscow/)
+    expect(new URL(page.url()).searchParams.has('query')).toBe(false)
+    expect(new URL(page.url()).searchParams.has('page')).toBe(false)
+    expect(new URL(page.url()).searchParams.get('page_size')).toBe('5')
+    expect(new URL(page.url()).searchParams.getAll('tag')).toEqual(['one', 'two'])
+    await expect(page.getByRole('searchbox')).toHaveValue('empty')
+    await page.locator('#catalog-topic').selectOption('frontend')
+    await page.getByRole('checkbox').check()
+    await expect(page).toHaveURL(/available_only=true/)
+    expect(new URL(page.url()).searchParams.get('topic')).toBe('frontend')
+    await page.getByRole('checkbox').uncheck()
+    await expect(page).not.toHaveURL(/available_only/)
+    await page.goBack()
+    await expect(page.getByRole('checkbox')).toBeChecked()
+    await page.goForward()
+    await expect(page.getByRole('checkbox')).not.toBeChecked()
+    await page.getByRole('searchbox').press('Enter')
+    await expect(page).toHaveURL(/query=empty/)
+    await expect(page.getByRole('status')).toHaveText('No events found')
+    await expect(page.locator('html')).toHaveAttribute('data-navigation-probe', 'same-document')
 
-    for (const width of [320, 390, 768, 1440, 1920]) {
-        await page.setViewportSize({ width, height: 900 })
-        const styles = await row.evaluate((element) => {
-            const time = getComputedStyle(element.querySelector('time')!)
-            const title = getComputedStyle(element.querySelector('strong')!)
-            const description = getComputedStyle(element.querySelector('p')!)
-            const layout = getComputedStyle(element)
-            return {
-                time: {
-                    family: time.fontFamily,
-                    size: time.fontSize,
-                    weight: time.fontWeight,
-                    color: time.color,
-                    lineHeight: time.lineHeight,
+    const sharedUrl = page.url()
+    await page.goto(sharedUrl)
+    await expect(page.locator('#catalog-city')).toHaveValue('moscow')
+    await expect(page.locator('#catalog-topic')).toHaveValue('frontend')
+    await expect(page.getByRole('searchbox')).toHaveValue('empty')
+    await expect(page.getByRole('status')).toHaveText('No events found')
+})
+
+test('даты применяются после ввода, неверный диапазон не отправляется', async ({ page }) => {
+    await page.goto('/en/affiche?date_from=2026-12-01&date_to=2026-12-31')
+    const from = page.getByLabel('From date', { exact: true })
+    const to = page.getByLabel('To date', { exact: true })
+    await expect(from).toBeEnabled()
+    await from.fill('2027-01-01')
+    await from.blur()
+    await expect(page.locator('#catalog-date-error')).toHaveText(
+        'The end date must not be earlier than the start date.',
+    )
+    await expect(page).toHaveURL(/date_from=2026-12-01/)
+    await expect(page.getByRole('button', { name: 'Share selection', exact: true })).toBeDisabled()
+    await to.fill('2027-01-31')
+    await expect(page).toHaveURL(/date_from=2027-01-01&date_to=2027-01-31/)
+    await expect(page.locator('#catalog-date-error')).toHaveCount(0)
+    await from.fill('')
+    await to.fill('')
+    await to.blur()
+    await expect(page).not.toHaveURL(/date_from|date_to/)
+})
+
+test('редактирование фильтров во время загрузки не теряет следующий выбор даты', async ({
+    page,
+}) => {
+    await page.goto('/en/affiche?tag=slow-filter')
+    const city = page.locator('#catalog-city')
+    const from = page.getByLabel('From date', { exact: true })
+    await expect(city).toBeEnabled()
+    await city.selectOption('moscow')
+    await expect(page.getByRole('search')).toHaveAttribute('aria-busy', 'true')
+    await expect(from).toBeEnabled()
+    await from.fill('2026-12-15')
+    await expect(page).toHaveURL(/city=moscow/)
+    await expect(page).toHaveURL(/date_from=2026-12-15/)
+    await expect(from).toHaveValue('2026-12-15')
+    await expect(city).toHaveValue('moscow')
+})
+
+test('быстрая отмена выбора не оставляет устаревший фильтр в URL', async ({ page }) => {
+    await page.goto('/en/affiche?tag=slow-filter')
+    const city = page.locator('#catalog-city')
+    await expect(city).toBeEnabled()
+    await city.selectOption('moscow')
+    await expect(page.getByRole('search')).toHaveAttribute('aria-busy', 'true')
+    await city.selectOption('')
+    await expect(page.getByRole('search')).toHaveAttribute('aria-busy', 'false')
+    await expect(page).not.toHaveURL(/city=/)
+    await expect(city).toHaveValue('')
+    await expect(page.getByRole('button', { name: 'Share selection', exact: true })).toBeEnabled()
+})
+
+test.describe('копирование подборки', () => {
+    // Real clipboard contents are shared between browser contexts.
+    test.describe.configure({ mode: 'serial' })
+
+    test('копирует точный URL в настоящий буфер, показывает сообщение сверху и скрывает через 2 секунды', async ({
+        context,
+        page,
+    }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+        const url =
+            '/ru/affiche?query=event&city=moscow&topic=frontend&date_from=2026-12-01&date_to=2026-12-31&available_only=true&page_size=5'
+        await page.goto(url)
+        const button = page.getByRole('button', { name: 'Поделиться подборкой', exact: true })
+        await expect(button).toBeEnabled()
+        await page.clock.install()
+        await button.click()
+        const tooltip = page.getByRole('tooltip')
+        await expect(tooltip).toHaveText('Ссылка на подборку скопирована')
+        expect(await page.evaluate(async () => navigator.clipboard.readText())).toBe(page.url())
+        const anchor = await button.boundingBox()
+        const message = await tooltip.boundingBox()
+        expect(message!.y + message!.height).toBeLessThanOrEqual(anchor!.y)
+        await page.clock.fastForward(1500)
+        await expect(tooltip).toBeVisible()
+        await page.clock.fastForward(600)
+        await expect(tooltip).toBeHidden()
+        // Hover and focus must not reopen an expired confirmation.
+        await button.hover()
+        await expect(tooltip).toBeHidden()
+    })
+
+    test('копирует ссылку, даже если браузер поддерживает системное меню поделиться', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'share', {
+                configurable: true,
+                value: async () => {
+                    document.documentElement.dataset.nativeShareCalled = 'true'
                 },
-                title: {
-                    family: title.fontFamily,
-                    size: title.fontSize,
-                    weight: title.fontWeight,
-                    color: title.color,
-                    lineHeight: title.lineHeight,
+            })
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    writeText: async (text: string) => {
+                        document.documentElement.dataset.copiedSelection = text
+                    },
                 },
-                description: {
-                    family: description.fontFamily,
-                    size: description.fontSize,
-                    weight: description.fontWeight,
-                    color: description.color,
-                    lineHeight: description.lineHeight,
+            })
+        })
+        await page.goto('/en/affiche?city=moscow')
+        const button = page.getByRole('button', { name: 'Share selection', exact: true })
+        await button.click()
+        await expect(page.locator('html')).toHaveAttribute('data-copied-selection', page.url())
+        await expect(page.locator('html')).not.toHaveAttribute('data-native-share-called')
+        await expect(page.getByRole('tooltip')).toHaveText('Selection link copied')
+    })
+
+    for (const mode of ['missing', 'denied'] as const) {
+        test(`резервное копирование пишет настоящий буфер при недоступном Clipboard API: ${mode}`, async ({
+            context,
+            page,
+        }) => {
+            await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+            await page.addInitScript((state) => {
+                Object.defineProperty(navigator, 'clipboard', {
+                    configurable: true,
+                    value:
+                        state === 'missing'
+                            ? undefined
+                            : {
+                                  writeText: async () => {
+                                      throw new DOMException('Denied', 'NotAllowedError')
+                                  },
+                              },
+                })
+            }, mode)
+            await page.setViewportSize({ width: 320, height: 900 })
+            await page.goto('/en/affiche?city=moscow&topic=frontend&page_size=5')
+            const button = page.getByRole('button', { name: 'Share selection', exact: true })
+            await button.click()
+            const tooltip = page.getByRole('tooltip')
+            await expect(tooltip).toHaveText('Selection link copied')
+            const copied = await page.evaluate(async () => {
+                Reflect.deleteProperty(navigator, 'clipboard')
+                return navigator.clipboard.readText()
+            })
+            expect(copied).toBe(page.url())
+            await expect(button).toBeFocused()
+            await expect(page.locator('textarea')).toHaveCount(0)
+            const anchor = await button.boundingBox()
+            const message = await tooltip.boundingBox()
+            expect(message!.y + message!.height).toBeLessThanOrEqual(anchor!.y)
+            expect(message!.x).toBeGreaterThanOrEqual(0)
+            expect(message!.x + message!.width).toBeLessThanOrEqual(320)
+        })
+    }
+
+    test('повторное копирование перезапускает двухсекундный таймер', async ({ context, page }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+        await page.goto('/en/affiche')
+        const button = page.getByRole('button', { name: 'Share selection', exact: true })
+        await expect(button).toBeEnabled()
+        await page.clock.install()
+        await button.click()
+        const tooltip = page.getByRole('tooltip')
+        await expect(tooltip).toBeVisible()
+        await page.clock.fastForward(1500)
+        await button.click()
+        await expect(tooltip).toBeVisible()
+        await page.clock.fastForward(1500)
+        await expect(tooltip).toBeVisible()
+        await page.clock.fastForward(600)
+        await expect(tooltip).toBeHidden()
+    })
+
+    test('ошибка обоих способов копирования показывается сверху и исчезает через 2 секунды', async ({
+        page,
+    }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                configurable: true,
+                value: {
+                    writeText: async () => {
+                        throw new DOMException('Denied', 'NotAllowedError')
+                    },
                 },
-                firstColumn: layout.gridTemplateColumns.split(' ')[0],
-                gap: layout.columnGap,
-                padding: layout.paddingTop,
-                overflows: document.documentElement.scrollWidth > window.innerWidth,
+            })
+            Object.defineProperty(document, 'execCommand', {
+                configurable: true,
+                value: () => false,
+            })
+        })
+        await page.goto('/en/affiche')
+        const button = page.getByRole('button', { name: 'Share selection', exact: true })
+        await expect(button).toBeEnabled()
+        await page.clock.install()
+        await button.click()
+        const tooltip = page.getByRole('tooltip')
+        await expect(tooltip).toHaveText('Could not copy the link. Copy it from the address bar.')
+        const anchor = await button.boundingBox()
+        const message = await tooltip.boundingBox()
+        expect(message!.y + message!.height).toBeLessThanOrEqual(anchor!.y)
+        await expect(button).toBeEnabled()
+        await expect(page.locator('textarea')).toHaveCount(0)
+        await page.clock.fastForward(2100)
+        await expect(tooltip).toBeHidden()
+    })
+})
+
+test('превью подборки содержит абсолютные OG-ссылки и PNG без авторизации', async ({ page }) => {
+    const path = '/en/affiche?city=moscow&topic=frontend&page_size=5'
+    await page.goto(path)
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+        'content',
+        'Events · EventHub',
+    )
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute(
+        'content',
+        'Browse events on EventHub.',
+    )
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
+    const ogUrl = await page.locator('meta[property="og:url"]').getAttribute('content')
+    expect(ogUrl).toBe(canonical)
+    expect(new URL(ogUrl!).pathname).toBe('/en/affiche')
+    expect(new URL(ogUrl!).searchParams.get('city')).toBe('moscow')
+    expect(new URL(ogUrl!).searchParams.get('topic')).toBe('frontend')
+    const image = await page.locator('meta[property="og:image"]').getAttribute('content')
+    expect(image).toMatch(/^https?:\/\//)
+    const response = await page.request.get(new URL(image!).pathname)
+    expect(response.ok()).toBe(true)
+    expect(response.headers()['content-type']).toContain('image/png')
+    const bytes = await response.body()
+    expect([...bytes.subarray(0, 8)]).toStrictEqual([137, 80, 78, 71, 13, 10, 26, 10])
+})
+
+test('классификация мероприятий: подписи API, коды фильтров и сохранение URL', async ({ page }) => {
+    await page.goto('/en/affiche?city=moscow&topic=frontend&page_size=3')
+    await expect(page.locator('#catalog-city')).toHaveValue('moscow')
+    await expect(page.locator('#catalog-topic')).toHaveValue('frontend')
+    await expect(page.locator('[data-event-id] [data-event-classification]')).toHaveText(
+        'Moscow · Frontend',
+    )
+
+    for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value
+        }, theme)
+        const metadata = await page
+            .locator('[data-event-id] [data-event-classification]')
+            .evaluate((element) => {
+                const style = getComputedStyle(element)
+                return {
+                    size: style.fontSize,
+                    color: style.color,
+                    gap: style.columnGap,
+                    display: style.display,
+                }
+            })
+        expect(metadata).toStrictEqual({
+            size: '12px',
+            color: theme === 'light' ? 'rgb(85, 87, 79)' : 'rgb(194, 192, 182)',
+            gap: '7px',
+            display: 'flex',
+        })
+    }
+
+    await page.getByRole('button', { name: 'RU, Русский' }).click()
+    await expect(page.locator('#catalog-city:visible')).toHaveValue('moscow')
+    await expect(page.locator('#catalog-city:visible option:checked')).toHaveText('Москва')
+    await expect(page).toHaveURL(/city=moscow&topic=frontend&page_size=3/)
+    await page.goto('/en/affiche?city=unknown-code&query=empty')
+    await expect(page.locator('#catalog-city')).toHaveValue('unknown-code')
+    await expect(page.locator('#catalog-city option:checked')).toHaveText('unknown-code')
+    await page.locator('#catalog-city').selectOption('moscow')
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page).toHaveURL(/city=moscow/)
+    expect(new URL(page.url()).searchParams.get('city')).toBe('moscow')
+    expect(new URL(page.url()).searchParams.get('query')).toBe('empty')
+    await page.goto('/en/events/catalog-one')
+    await expect(page.locator('header [data-event-classification]')).toHaveText('FrontendMoscow')
+
+    for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value
+        }, theme)
+
+        for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 })
+            const badge = await page
+                .locator('header [data-event-classification] > span')
+                .first()
+                .evaluate((element) => {
+                    const style = getComputedStyle(element)
+                    const context = new OffscreenCanvas(1, 1).getContext('2d')
+
+                    if (!context) {
+                        throw new Error('Canvas 2D context unavailable')
+                    }
+
+                    context.fillStyle = style.backgroundColor
+                    context.fillRect(0, 0, 1, 1)
+
+                    return {
+                        size: style.fontSize,
+                        weight: style.fontWeight,
+                        lineHeight: style.lineHeight,
+                        minHeight: style.minHeight,
+                        padding: style.padding,
+                        background: [...context.getImageData(0, 0, 1, 1).data],
+                        color: style.color,
+                    }
+                })
+            expect(badge).toStrictEqual({
+                size: '11px',
+                weight: '800',
+                lineHeight: '14.85px',
+                minHeight: '26px',
+                padding: '4px 9px',
+                background: [32, 33, 29, 255],
+                color: 'rgb(255, 253, 248)',
+            })
+            expect(
+                await page.evaluate(
+                    () => document.documentElement.scrollWidth <= window.innerWidth,
+                ),
+            ).toBe(true)
+        }
+    }
+})
+
+// oxlint-disable-next-line vitest/prefer-each
+for (const [id, locale] of ['catalog-one', 'catalog-long', 'catalog-empty-texts'].flatMap((id) =>
+    ['ru', 'en'].map((language) => [id, language] as const),
+)) {
+    const hasLead = id !== 'catalog-empty-texts' && (id !== 'catalog-one' || locale !== 'en')
+    test(`тексты мероприятия: порядок, стили, метаданные ${id} ${locale}`, async ({
+        page,
+    }, testInfo) => {
+        test.setTimeout(120_000)
+
+        await page.goto(`/${locale}/events/${id}`)
+        await expect(page.locator('#event-about')).toHaveCount(id === 'catalog-empty-texts' ? 0 : 1)
+
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((value) => {
+                document.documentElement.dataset.theme = value
+            }, theme)
+
+            for (const width of widths) {
+                await page.setViewportSize({ width, height: 900 })
+                const geometry = await page.locator('article > header').evaluate((hero) => {
+                    const title = hero.querySelector('h1')!
+                    const lead = hero.querySelector('[data-event-lead]')
+                    const meta = hero.querySelector('[data-event-metadata]')!
+                    const padding = Number.parseFloat(getComputedStyle(hero).paddingBottom)
+                    return {
+                        bottom:
+                            hero.getBoundingClientRect().bottom -
+                            padding -
+                            meta.getBoundingClientRect().bottom,
+                        overlap:
+                            (lead ?? title).getBoundingClientRect().bottom >
+                            meta.getBoundingClientRect().top,
+                        lead: lead
+                            ? {
+                                  font: getComputedStyle(lead).fontFamily,
+                                  size: getComputedStyle(lead).fontSize,
+                                  weight: getComputedStyle(lead).fontWeight,
+                                  color: getComputedStyle(lead).color,
+                                  maxWidth: getComputedStyle(lead).maxWidth,
+                                  marginBottom: getComputedStyle(lead).marginBottom,
+                              }
+                            : null,
+                        overflow: document.documentElement.scrollWidth > window.innerWidth,
+                    }
+                })
+                expect(Math.abs(geometry.bottom)).toBeLessThanOrEqual(1)
+                expect(geometry.overlap).toBe(false)
+                expect(geometry.overflow).toBe(false)
+
+                if (!hasLead) {
+                    expect(geometry.lead).toBeNull()
+                } else {
+                    expect(geometry.lead).toMatchObject({
+                        size: width < 768 ? '16px' : '18px',
+                        weight: '400',
+                        color: 'rgb(32, 33, 29)',
+                        maxWidth: '700px',
+                        marginBottom: '28px',
+                    })
+                    expect(geometry.lead?.font).toContain('Manrope')
+                }
+
+                await page.locator('article > header').screenshot({
+                    path: testInfo.outputPath(`hero-${id}-${locale}-${theme}-${width}.png`),
+                })
             }
-        })
-        expect(styles.time).toStrictEqual({
-            family: '"IBM Plex Mono", "Courier New", monospace',
-            size: '14px',
-            weight: '700',
-            color: 'rgb(184, 60, 24)',
-            lineHeight: '22.4px',
-        })
-        expect(styles.title).toStrictEqual({
-            family: 'Manrope, "Trebuchet MS", sans-serif',
-            size: '16px',
-            weight: '700',
-            color: 'rgb(32, 33, 29)',
-            lineHeight: '25.6px',
-        })
-        expect(styles.description).toStrictEqual({
-            family: 'Manrope, "Trebuchet MS", sans-serif',
-            size: '14px',
-            weight: '400',
-            color: 'rgb(85, 87, 79)',
-            lineHeight: '22.4px',
-        })
-        expect(styles.firstColumn).toBe(width < 768 ? '64px' : '88px')
-        expect(styles.gap).toBe(width < 768 ? '12px' : '20px')
-        expect(styles.padding).toBe('18px')
-        expect(styles.overflows).toBe(false)
+        }
+    })
+}
+
+test('время мероприятия: диапазон, длительность и неизвестное окончание', async ({ page }) => {
+    await page.goto('/ru/events/catalog-one')
+    await expect(page.locator('[data-event-interval]')).toHaveText('02:30–05:30')
+    await expect(page.locator('[data-event-duration]')).toHaveText('3 ч')
+    await page.goto('/en/events/catalog-one')
+    await expect(page.locator('[data-event-duration]')).toHaveText('3 h')
+
+    for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 })
+        expect(
+            await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        ).toBe(true)
+    }
+
+    await page.goto('/en/events/catalog-empty-texts')
+    await expect(page.locator('[data-event-interval]')).toHaveText('02:30')
+    await expect(page.locator('[data-event-duration]')).toHaveCount(0)
+})
+
+test('обложка мероприятия: один SVG и реальные цвета при переходе, смене локали и темы', async ({
+    page,
+}) => {
+    test.setTimeout(90_000)
+    await page.goto('/en/affiche')
+    const artwork = await page
+        .locator('[data-event-id="catalog-one"] [data-event-artwork]')
+        .evaluate((element) => element.outerHTML)
+
+    for (const query of ['?query=reordered', '?city=moscow']) {
+        await page.goto(`/en/affiche${query}`)
+        expect(
+            await page
+                .locator('[data-event-id="catalog-one"] [data-event-artwork]')
+                .evaluate((element) => element.outerHTML),
+        ).toBe(artwork)
+    }
+
+    await page.getByRole('link', { name: 'English event', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('English event')
+    await expect(page.locator('article:visible > header [data-event-artwork]')).toHaveCount(1)
+    expect(
+        await page
+            .locator('article:visible > header [data-event-artwork]')
+            .evaluate((element) => element.outerHTML),
+    ).toBe(artwork)
+
+    for (const locale of ['ru', 'en']) {
+        await page.goto(`/${locale}/events/catalog-one`)
+
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((value) => {
+                document.documentElement.dataset.theme = value
+            }, theme)
+
+            for (const width of widths) {
+                await page.setViewportSize({ width, height: 900 })
+                const hero = page.locator('article:visible > header')
+                const fill = await hero.locator('[data-event-artwork] rect').getAttribute('fill')
+                const screenshot = await hero.screenshot()
+                const palette = await page.evaluate(
+                    async ({ bytes, color }) => {
+                        const image = await createImageBitmap(
+                            new Blob([new Uint8Array(bytes)], { type: 'image/png' }),
+                        )
+                        const canvas = new OffscreenCanvas(image.width, image.height)
+                        const context = canvas.getContext('2d')!
+                        context.drawImage(image, 0, 0)
+                        const pixels = context.getImageData(0, 0, image.width, image.height).data
+                        const rgb = [1, 3, 5].map((start) =>
+                            Number.parseInt(color!.slice(start, start + 2), 16),
+                        )
+                        let background = 0
+                        let ink = 0
+
+                        for (let i = 0; i < pixels.length; i += 4) {
+                            if (
+                                pixels[i] === rgb[0] &&
+                                pixels[i + 1] === rgb[1] &&
+                                pixels[i + 2] === rgb[2]
+                            ) {
+                                background++
+                            }
+
+                            if (pixels[i] === 32 && pixels[i + 1] === 33 && pixels[i + 2] === 29) {
+                                ink++
+                            }
+                        }
+
+                        return {
+                            background: background / (pixels.length / 4),
+                            ink: ink / (pixels.length / 4),
+                        }
+                    },
+                    { bytes: [...screenshot], color: fill },
+                )
+                // Compare rendered pixels, not just SVG source: a dark scrim must fail this check.
+                expect(palette.background).toBeGreaterThan(0.5)
+                expect(palette.ink).toBeGreaterThan(0.005)
+                expect(
+                    await page
+                        .locator('article:visible > header [data-event-artwork]')
+                        .evaluate((element) => element.outerHTML),
+                ).toBe(artwork)
+                expect(
+                    await page.evaluate(
+                        () => document.documentElement.scrollWidth <= window.innerWidth,
+                    ),
+                ).toBe(true)
+            }
+        }
+    }
+})
+
+test('шкала мест: вычисленные цвета и сохранность действий в обеих темах', async ({ page }) => {
+    test.setTimeout(90_000)
+
+    for (const [id, light, dark] of [
+        ['catalog-one', 'rgb(36, 107, 69)', 'rgb(133, 215, 164)'],
+        ['catalog-low-seats', 'rgb(135, 91, 8)', 'rgb(242, 198, 109)'],
+        ['catalog-closed', 'rgb(178, 56, 44)', 'rgb(255, 157, 142)'],
+    ] as const) {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await page.goto(`/en/events/${id}`)
+
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((value) => {
+                document.documentElement.dataset.theme = value
+            }, theme)
+            const colors = await page
+                .locator('aside [aria-hidden="true"]:has(> span[style])')
+                .evaluate((meter) => ({
+                    background: getComputedStyle(meter).backgroundColor,
+                    fill: getComputedStyle(meter.querySelector('span')!).backgroundColor,
+                }))
+            expect(colors.background).toBe(
+                theme === 'light' ? 'rgb(234, 231, 223)' : 'rgb(43, 45, 38)',
+            )
+            expect(colors.fill).toBe(theme === 'light' ? light : dark)
+        }
+    }
+})
+
+test('локализация связанных объектов: готовые тексты и длинный контент без переполнения', async ({
+    page,
+}) => {
+    test.setTimeout(90_000)
+
+    for (const locale of ['ru', 'en']) {
+        const response = await page.goto(`/${locale}/events/catalog-one`)
+        const html = await response!.text()
+        expect(html).toContain('Биография без перевода')
+        expect(html).toContain('Conference hall')
+        expect(html).not.toContain('bioRu')
+        await page.goto(`/${locale}/events/catalog-long`)
+
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((value) => {
+                document.documentElement.dataset.theme = value
+            }, theme)
+
+            for (const width of widths) {
+                await page.setViewportSize({ width, height: 900 })
+                expect(
+                    await page.evaluate(
+                        () => document.documentElement.scrollWidth <= window.innerWidth,
+                    ),
+                ).toBe(true)
+            }
+        }
     }
 })
