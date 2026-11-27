@@ -17,6 +17,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const PendingPayment: Story = {
+    name: 'Ожидание оплаты',
     args: {
         details: { holdUntil: '18:47 МСК' },
         payment: 'processing',
@@ -31,6 +32,7 @@ export const PendingPayment: Story = {
 }
 
 export const PaymentProcessing: Story = {
+    name: 'Подтверждение оплаты',
     args: {
         details: { holdUntil: '18:47 МСК' },
         payment: 'processing',
@@ -43,6 +45,7 @@ export const PaymentProcessing: Story = {
 }
 
 export const ConfirmedPaid: Story = {
+    name: 'Оплаченное место подтверждено',
     args: {
         payment: 'paid',
         registration: 'confirmed',
@@ -54,6 +57,7 @@ export const ConfirmedPaid: Story = {
 }
 
 export const FreeConfirmed: Story = {
+    name: 'Бесплатная запись подтверждена',
     args: {
         registration: 'free',
     },
@@ -64,6 +68,7 @@ export const FreeConfirmed: Story = {
 }
 
 export const Expired: Story = {
+    name: 'Срок брони истёк',
     args: {
         payment: 'refundPending',
         registration: 'expired',
@@ -75,6 +80,7 @@ export const Expired: Story = {
 }
 
 export const CancelledWithRefund: Story = {
+    name: 'Запись отменена с возвратом',
     args: {
         details: { cancelledAt: '10.12.2026', moneyResult: 'полный возврат' },
         payment: 'refundPending',
@@ -87,6 +93,7 @@ export const CancelledWithRefund: Story = {
 }
 
 export const Refunded: Story = {
+    name: 'Оплата возвращена',
     args: {
         details: { cancelledAt: '10.12.2026', moneyResult: 'полный возврат' },
         payment: 'refunded',
@@ -98,6 +105,7 @@ export const Refunded: Story = {
 }
 
 export const NoRefund: Story = {
+    name: 'Отмена без возврата',
     args: {
         details: { cancelledAt: '14.12.2026', moneyResult: 'без возврата' },
         payment: 'noRefund',

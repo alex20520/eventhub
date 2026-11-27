@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
     devIndicators: {
         position: 'bottom-left',
     },
+    distDir: process.env.NEXT_DIST_DIR ?? '.next',
     experimental: {
         optimizePackageImports: ['react-use', 'lodash-es', 'lucide-react'],
         serverSourceMaps: true,

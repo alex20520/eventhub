@@ -21,6 +21,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Open: Story = {
+    name: 'Запись открыта',
     play: async ({ canvas }) => {
         await expect(canvas.getByText('7 свободно')).toBeVisible()
         await expect(canvas.getByText('из 800')).toBeVisible()
@@ -30,6 +31,7 @@ export const Open: Story = {
 }
 
 export const Free: Story = {
+    name: 'Бесплатное мероприятие',
     args: { availability: 'free', priceLabel: 'Бесплатно' },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Бесплатно')).toBeVisible()
@@ -38,13 +40,16 @@ export const Free: Story = {
 }
 
 export const LowAvailability: Story = {
-    args: { available: 3 },
+    name: 'Последнее место',
+    args: { availability: 'free', available: 1, capacity: 60, priceLabel: 'Бесплатно' },
     play: async ({ canvas }) => {
-        await expect(canvas.getByText('3 свободно')).toBeVisible()
+        await expect(canvas.getByText('1 свободно')).toBeVisible()
+        await expect(canvas.getByText('из 60')).toBeVisible()
     },
 }
 
 export const SoldOut: Story = {
+    name: 'Мест нет',
     args: { availability: 'soldOut', available: 0 },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Мест нет')).toBeVisible()
@@ -54,6 +59,7 @@ export const SoldOut: Story = {
 }
 
 export const ClosedOverflow: Story = {
+    name: 'Запись закрыта при конфликте вместимости',
     args: { availability: 'closed', available: 0 },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Запись завершена')).toBeVisible()
@@ -63,6 +69,7 @@ export const ClosedOverflow: Story = {
 }
 
 export const English: Story = {
+    name: 'Английский интерфейс',
     args: { locale: 'en', priceLabel: '4,900 ₽' },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('7 left')).toBeVisible()
@@ -71,8 +78,9 @@ export const English: Story = {
 }
 
 export const MobileBar: StoryObj<typeof MobileBookingBar> = {
+    name: 'Мобильная панель записи',
     parameters: { layout: 'fullscreen' },
-    render: args => (
+    render: (args) => (
         <div className="min-h-dvh pb-[calc(82px+env(safe-area-inset-bottom))]">
             <div className="eventhub-container grid min-h-dvh content-start gap-4 py-6">
                 <h1 className="font-display text-2xl">Frontend Meetup</h1>

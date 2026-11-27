@@ -40,7 +40,7 @@ describe('сгенерированный клиент EventHub', () => {
         expect(result.response).toBe(mockResponse)
     })
 
-    it('использует один /api/v1, возвращает typed success и native Response', async () => {
+    it('использует один префикс /api/v1 и возвращает типизированные данные с исходным Response', async () => {
         const response = Response.json(event)
         const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
         const client = createClient({ baseUrl: 'https://api.example.test/', fetch })
@@ -63,7 +63,9 @@ describe('сгенерированный клиент EventHub', () => {
         },
         {
             label: 'сохраняет переданный непустой список speakers',
-            properties: { speakers: [{ sourceId: 'speaker-one', position: 0, name: 'Anna', bio: null }] },
+            properties: {
+                speakers: [{ sourceId: 'speaker-one', position: 0, name: 'Anna', bio: null }],
+            },
             expected: [{ sourceId: 'speaker-one', position: 0, name: 'Anna', bio: null }],
         },
     ])('$label', async ({ expected, properties }) => {
@@ -77,7 +79,7 @@ describe('сгенерированный клиент EventHub', () => {
         expect(result.data).toStrictEqual({ ...event, event: { ...content, speakers: expected } })
     })
 
-    it('сохраняет legacy JSON 404 и opt-in throw', async () => {
+    it('сохраняет прежний JSON-ответ 404 и бросает исключение по флагу', async () => {
         const error = { error: 'event_not_found' }
         const response = Response.json(error, { status: 404 })
         const client = createClient({ fetch: async () => response })
@@ -98,7 +100,7 @@ describe('сгенерированный клиент EventHub', () => {
         { status: 200, body: { event: event.event }, missing: 'schemaVersion' },
         { status: 404, body: {}, missing: 'error' },
     ])(
-        'отклоняет HTTP $status без обязательного поля $missing вместо подстановки default',
+        'отклоняет HTTP $status без обязательного поля $missing вместо подстановки значения по умолчанию',
         async ({ body, missing, status }) => {
             const client = createClient({
                 fetch: async () => Response.json(body, { status }),
@@ -116,8 +118,8 @@ describe('сгенерированный клиент EventHub', () => {
     )
 })
 
-describe('contract transport examples', () => {
-    it('возвращает CSV текстом, не вызывает JSON parser и сохраняет headers/Response', async () => {
+describe('примеры транспортных ответов по контракту', () => {
+    it('возвращает CSV текстом без разбора JSON и сохраняет заголовки и исходный Response', async () => {
         const csv =
             'name;email;status;created_at\r\nИван;ivan@example.com;held;20.11.2026 12:00\r\n'
         const response = new Response(csv, {
