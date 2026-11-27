@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 
-import { useEffect } from 'react'
-
 import type { Theme } from '../src/components/eventhub/theme'
+
+import { useEffect } from 'react'
 
 export function ThemeDecorator({ children, theme }: { children: ReactElement; theme: Theme }) {
     useEffect(() => {

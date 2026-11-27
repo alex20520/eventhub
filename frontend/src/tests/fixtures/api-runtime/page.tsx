@@ -19,7 +19,9 @@ async function ServerEvent() {
             <h1>API runtime smoke</h1>
             <output aria-label="Server SDK">{event.event.title}</output>
             <output aria-label="Mock response">{response.headers.get('x-mock-mode')}</output>
-            <output aria-label="Cache tag">{events.eventTag({ sourceId: event.event.sourceId })}</output>
+            <output aria-label="Cache tag">
+                {events.eventTag({ sourceId: event.event.sourceId })}
+            </output>
             <BrowserEvent />
         </main>
     )

@@ -1,7 +1,6 @@
-import Link from 'next/link'
-
 import { buttonVariants } from '@repo/core/button'
 import { Card, CardContent } from '@repo/core/card'
+import Link from 'next/link'
 
 interface StubPageProps {
     backHref: string

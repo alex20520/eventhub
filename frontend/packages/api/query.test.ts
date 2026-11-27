@@ -1,6 +1,10 @@
 import type { PetStatus } from './petstore-codegen'
 
 import { createClient } from '@repo/api/client'
+import { CancelledError, dehydrate, MutationObserver, QueryClient } from '@tanstack/react-query'
+import * as allure from 'allure-js-commons'
+import { describe, expect, it, vi } from 'vitest'
+
 import { fakePet, fakePetPage, fakeProblem } from './petstore-codegen/mocks'
 import {
     createPetMutation,
@@ -9,9 +13,6 @@ import {
     findPetsByStatusQueryKey,
     getPetByIdOptions,
 } from './petstore-codegen/query'
-import { CancelledError, dehydrate, MutationObserver, QueryClient } from '@tanstack/react-query'
-import * as allure from 'allure-js-commons'
-import { describe, expect, it, vi } from 'vitest'
 
 describe('публичные Query factories', () => {
     it('разделяет локали в кеше и нормализует все формы HeadersInit', async () => {

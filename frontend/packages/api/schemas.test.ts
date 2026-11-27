@@ -1,4 +1,7 @@
 import { en, Faker } from '@faker-js/faker'
+import * as allure from 'allure-js-commons'
+import { describe, expect, it } from 'vitest'
+
 import * as mocks from './petstore-codegen/mocks'
 import {
     zCreatePet,
@@ -8,8 +11,6 @@ import {
     zProblem,
     zUpdatePet,
 } from './petstore-codegen/schema-facade'
-import * as allure from 'allure-js-commons'
-import { describe, expect, it } from 'vitest'
 
 function seededFaker(seed: number) {
     const faker = new Faker({ locale: [en] })

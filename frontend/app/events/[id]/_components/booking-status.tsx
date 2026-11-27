@@ -1,14 +1,10 @@
+import type { Locale, Messages } from '#/i18n/messages'
+
 import { Badge } from '@repo/core/badge'
 
-import type { Locale, Messages } from '#/i18n/messages'
 import { getMessages } from '#/i18n/messages'
 
-export type RegistrationState =
-    | 'cancelled'
-    | 'confirmed'
-    | 'expired'
-    | 'free'
-    | 'pendingPayment'
+export type RegistrationState = 'cancelled' | 'confirmed' | 'expired' | 'free' | 'pendingPayment'
 
 export type PaymentState =
     | 'awaiting'
@@ -35,10 +31,7 @@ const paymentTones: Record<PaymentState, 'destructive' | 'info' | 'success' | 'w
     refunded: 'success',
 }
 
-function registrationLabel(
-    state: RegistrationState,
-    states: Messages['status']['states'],
-): string {
+function registrationLabel(state: RegistrationState, states: Messages['status']['states']): string {
     switch (state) {
         case 'cancelled': {
             return states.bookingCancelled
@@ -113,8 +106,8 @@ export function BookingStatus({
                 return details?.cancelledAt === undefined || details.moneyResult === undefined
                     ? undefined
                     : t.details.cancelledText
-                            .replace('{date}', details.cancelledAt)
-                            .replace('{moneyResult}', details.moneyResult)
+                          .replace('{date}', details.cancelledAt)
+                          .replace('{moneyResult}', details.moneyResult)
             }
             case 'free': {
                 return t.details.freeText
@@ -146,13 +139,10 @@ export function BookingStatus({
     })()
 
     return (
-        <section
-            aria-label={t.place}
-            className={`
-                w-[360px] max-w-full rounded-(--eventhub-radius-lg) border border-input bg-card
-                p-[26px] text-sm shadow-sm
-            `}
-        >
+        <section aria-label={t.place} className={`
+            w-[360px] max-w-full rounded-(--eventhub-radius-lg) border border-input bg-card p-[26px]
+            text-sm shadow-sm
+        `}>
             <h2 className="mb-4 font-display text-2xl">{t.place}</h2>
             <dl aria-live="polite" className="grid gap-4">
                 <div className="grid gap-1.5">

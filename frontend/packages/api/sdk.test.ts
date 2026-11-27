@@ -1,9 +1,10 @@
-import { createPet, deletePet, findPetsByStatus, getPetById, updatePet } from './petstore-codegen'
 import { createClient } from '@repo/api/client'
-import { fakePet, fakePetPage, fakeProblem } from './petstore-codegen/mocks'
 import * as allure from 'allure-js-commons'
 import { describe, expect, it, vi } from 'vitest'
 import { ZodError } from 'zod'
+
+import { createPet, deletePet, findPetsByStatus, getPetById, updatePet } from './petstore-codegen'
+import { fakePet, fakePetPage, fakeProblem } from './petstore-codegen/mocks'
 
 function responseClient(response: Response) {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)

@@ -12,9 +12,9 @@
 
 Сейчас продуктовый контракт содержит только реально реализованную операцию:
 
-| Метод | Путь | `operationId` | Ответы |
-| ----- | ---- | ------------- | ------ |
-| `GET` | `/api/v1/events/{sourceId}` | `getEvent` | `200 EventResponse`, legacy `404 LegacyEventNotFound` |
+| Метод | Путь                        | `operationId` | Ответы                                                |
+| ----- | --------------------------- | ------------- | ----------------------------------------------------- |
+| `GET` | `/api/v1/events/{sourceId}` | `getEvent`    | `200 EventResponse`, legacy `404 LegacyEventNotFound` |
 
 Базовый URL клиента — origin backend без `/api/v1`: префикс уже входит в path операции.
 
@@ -92,14 +92,14 @@ defaults необязательных полей работают по-преж�
 
 ## Файлы
 
-| Путь | Коммитить | Менять вручную | Назначение |
-| ---- | --------- | -------------- | ---------- |
-| `../../backend/openapi/eventhub.yaml` | Да | Через backend export | Единственный продуктовый контракт |
-| `redocly.yaml`, `kubb.config.ts`, `generators/` | Да | Да | Продуктовый pipeline |
-| `openapi/`, `redocly.petstore.yaml`, `kubb.petstore.config.ts` | Да | Да | Изолированная fixture |
-| `codegen/` | Да | Нет | Generated EventHub SDK |
-| `petstore-codegen/` | Да | Нет | Generated fixture для тестов |
-| `bundled.yaml`, `var/` | Нет | Нет | Временные bundle продуктового контракта и Petstore |
+| Путь                                                           | Коммитить | Менять вручную       | Назначение                                         |
+| -------------------------------------------------------------- | --------- | -------------------- | -------------------------------------------------- |
+| `../../backend/openapi/eventhub.yaml`                          | Да        | Через backend export | Единственный продуктовый контракт                  |
+| `redocly.yaml`, `kubb.config.ts`, `generators/`                | Да        | Да                   | Продуктовый pipeline                               |
+| `openapi/`, `redocly.petstore.yaml`, `kubb.petstore.config.ts` | Да        | Да                   | Изолированная fixture                              |
+| `codegen/`                                                     | Да        | Нет                  | Generated EventHub SDK                             |
+| `petstore-codegen/`                                            | Да        | Нет                  | Generated fixture для тестов                       |
+| `bundled.yaml`, `var/`                                         | Нет       | Нет                  | Временные bundle продуктового контракта и Petstore |
 
 Kubb использует `output.clean: true`: генерация удалит ручные и устаревшие файлы. Меняйте источник, конфиг или постгенератор и повторяйте команду.
 
@@ -107,6 +107,7 @@ Kubb использует `output.clean: true`: генерация удалит 
 
 ```ts
 import type { EventResponse } from '@repo/api'
+
 import { getEvent } from '@repo/api'
 import { events } from '@repo/api/cache-tags' // только server
 import { client, createClient } from '@repo/api/client'

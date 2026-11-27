@@ -67,7 +67,6 @@ const testProcessEnvironment: Partial<NodeJS.ProcessEnv> = {
 }
 
 export default defineConfig({
-    root: fileURLToPath(new URL('.', import.meta.url)),
     plugins: [
         react(),
         svgr({
@@ -196,4 +195,5 @@ export default defineConfig({
         ],
         tsconfigPaths: true,
     },
+    root: import.meta.dirname,
 })

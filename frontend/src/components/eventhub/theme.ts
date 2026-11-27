@@ -7,8 +7,8 @@ export function isTheme(value: string | null | undefined): value is Theme {
 }
 
 /**
- * Runs before hydration to apply the saved theme (or the OS preference)
- * without a flash of the wrong theme. Kept inline to avoid an extra request.
+ * Runs before hydration to apply the saved theme (or the OS preference) without a flash of the
+ * wrong theme. Kept inline to avoid an extra request.
  */
 export const themeInitScript = `
 (function () {

@@ -14,7 +14,11 @@ function DialogDemo() {
                 <DialogTitle>Редактирование профиля</DialogTitle>
                 <DialogDescription>Измените отображаемое имя.</DialogDescription>
                 <label htmlFor="profile-name">Имя</label>
-                <Input aria-describedby="profile-name-error" aria-invalid="true" id="profile-name" />
+                <Input
+                    aria-describedby="profile-name-error"
+                    aria-invalid="true"
+                    id="profile-name"
+                />
                 <p id="profile-name-error">Введите имя.</p>
             </DialogContent>
         </Dialog>

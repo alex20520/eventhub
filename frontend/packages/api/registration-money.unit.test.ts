@@ -1,6 +1,7 @@
 import { createRegistrationGroup } from '@repo/api'
 import { createClient } from '@repo/api/client'
 import { describe, expect, it } from 'vitest'
+
 import { registrationResponseSchema } from './codegen/schemas/registrationResponseSchema'
 
 const body = {
@@ -28,7 +29,10 @@ function registrationResponse(amountMinor: number | string, seatAmountMinor: num
 }
 
 const invalidAmounts = [
-    { label: 'небезопасное число выше Number.MAX_SAFE_INTEGER', value: Number.MAX_SAFE_INTEGER + 1 },
+    {
+        label: 'небезопасное число выше Number.MAX_SAFE_INTEGER',
+        value: Number.MAX_SAFE_INTEGER + 1,
+    },
     { label: 'отрицательную строку', value: '-1' },
     { label: 'дробную строку', value: '1.5' },
     { label: 'нечисловую строку', value: 'abc' },
@@ -60,14 +64,14 @@ describe('денежные суммы заявки на регистрацию',
             label: 'сохраняет числовую сумму места и строковую общую сумму при повторе 200',
             status: 200,
             amountMinor: '9007199254740992',
-            seatAmountMinor: 4503599627370496,
+            seatAmountMinor: 4_503_599_627_370_496,
         },
     ])('$label', async ({ amountMinor, seatAmountMinor, status }) => {
         const expectedSeatAmount = seatAmountMinor ?? amountMinor
         const response = registrationResponse(amountMinor, expectedSeatAmount)
         const client = createClient({
             fetch: async () =>
-                new Response(JSON.stringify(response), {
+                Response.json(response, {
                     status,
                     headers: { 'Content-Type': 'application/json' },
                 }),

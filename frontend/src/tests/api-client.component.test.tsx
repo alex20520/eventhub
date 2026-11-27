@@ -47,7 +47,9 @@ it('переключает cookie mock mode между запросами одн
     )
     const event = fakeEventResponse()
     event.event.title = 'Network Event'
-    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => Response.json(event))
+    const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockImplementation(async () => Response.json(event))
     vi.stubGlobal('fetch', fetch)
     const client = createClient()
     const first = await getEvent({ client, path: { sourceId: 'one' }, throwOnError: true })

@@ -1,4 +1,5 @@
 import type { Preview } from '@storybook/nextjs-vite'
+
 import { ThemeDecorator } from './theme-decorator'
 
 import '../src/styles/globals.css'

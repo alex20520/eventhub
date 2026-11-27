@@ -14,7 +14,11 @@ it('сохраняет ширину и название во время загр
     await button.click()
     expect(onClick).toHaveBeenCalledTimes(1)
 
-    await screen.rerender(<Button loading onClick={onClick}>Записаться</Button>)
+    await screen.rerender(
+        <Button loading onClick={onClick}>
+            Записаться
+        </Button>,
+    )
     await expect.element(button).toBeDisabled()
     await expect.element(button).toHaveAttribute('aria-busy', 'true')
     expect(button.element().getBoundingClientRect().width).toBe(width)

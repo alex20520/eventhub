@@ -25,15 +25,10 @@ export function Button({
             disabled={disabled || loading}
             aria-busy={loading || props['aria-busy']}
         >
-            {loading && (
-                <LoaderCircleIcon
-                    aria-hidden="true"
-                    className={`
+            {loading && <LoaderCircleIcon aria-hidden="true" className={`
                         absolute right-0.5 bottom-0.5 size-2.5
                         motion-safe:animate-spin
-                    `}
-                />
-            )}
+                    `} />}
             {children}
         </ButtonPrimitive>
     )
