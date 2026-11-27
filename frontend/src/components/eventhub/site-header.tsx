@@ -8,6 +8,7 @@ import { LocaleToggle } from '#/components/eventhub/locale-toggle'
 import { headerIconButtonVariants } from '#/components/eventhub/site-header-variants'
 import { ThemeToggle } from '#/components/eventhub/theme-toggle'
 import { getMessages } from '#/i18n/messages'
+import { localizedPath } from '#/i18n/paths'
 
 export function SiteHeader({ locale }: { locale: Locale }) {
     const labels = getMessages(locale).shell
@@ -28,7 +29,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                 <Link className={`
                     inline-flex shrink-0 items-center gap-2 font-extrabold
                     min-[381px]:gap-2.75
-                `} href="/">
+                `} href={localizedPath('/', locale)}>
                     <span aria-hidden="true" className={`
                         relative grid size-8.5 place-items-center rounded-[10px_10px_10px_3px]
                         bg-primary text-[19px] tracking-[-0.08em] text-primary-foreground
@@ -51,11 +52,18 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                     min-[901px]:flex
                 `}>
                     {links.map(({ href, label }) => (
-                        <Link key={href} className={`
-                            rounded-full px-[13px] py-2.5 text-sm font-semibold
-                            text-muted-foreground
-                            hover:bg-muted hover:text-foreground
-                        `} href={href}>
+                        <Link
+                            key={href}
+                            aria-current={href === '/affiche' ? 'location' : undefined}
+                            className={`
+                                rounded-full px-[13px] py-2.5 text-sm font-semibold
+                                text-muted-foreground
+                                hover:bg-muted hover:text-foreground
+                                aria-[current=location]:bg-secondary
+                                aria-[current=location]:text-secondary-foreground
+                            `}
+                            href={localizedPath(href, locale)}
+                        >
                             {label}
                         </Link>
                     ))}
@@ -69,7 +77,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                     <Link
                         aria-label={labels.openCabinet}
                         className={headerIconButtonVariants({ variant: 'cabinet' })}
-                        href="/cabinet"
+                        href={localizedPath('/cabinet', locale)}
                     >
                         <UserRoundIcon aria-hidden="true" className="size-5" strokeWidth={1.8} />
                     </Link>
@@ -94,7 +102,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                                 <Link key={href} className={`
                                     rounded-sm px-3 py-2 text-sm font-semibold
                                     hover:bg-muted
-                                `} href={href}>
+                                `} href={localizedPath(href, locale)}>
                                     {label}
                                 </Link>
                             ))}

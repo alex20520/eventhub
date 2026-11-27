@@ -27,6 +27,18 @@ Next.js проверяет переменные при загрузке конф
 
 ## Возможности
 
+### Язык интерфейса
+
+URL с сегментом `/ru` или `/en` определяет язык страницы и `html lang` независимо от cookie.
+Прежние `/`, `/affiche` и `/events/{sourceId}` выбирают язык по `eventhub_locale`
+(также читается прежняя cookie `eventhub:locale`), затем по `Accept-Language`, по умолчанию RU.
+Переключатель сохраняет предпочтение в HttpOnly cookie и переносит текущий путь и параметры
+подборки на локализованный URL. Общие подписи добавляются в обе ветки
+`src/i18n/messages.ts`; серверный компонент получает их через `getMessages(await getLocale())`,
+клиентский получает локаль или нужную часть словаря в props. Загрузка использует `:lang()`
+документа. Перевод контента и русский fallback по отдельным полям разрешает Symfony по
+параметру SDK `locale`; явно пустой перевод сохраняется.
+
 - Next.js 16 App Router, React 19, TypeScript 7 и Tailwind CSS 4.
 - Cache Components включены; React Compiler работает только в production-сборках.
 - npm workspaces для `@repo/core` и `@repo/api`.

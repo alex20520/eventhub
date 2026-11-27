@@ -1,9 +1,19 @@
+import type { Locale } from '#/i18n/messages'
+
 import { cookies, headers } from 'next/headers'
 
-import { defaultLocale, isLocale, localeCookieName } from './messages'
-import type { Locale } from './messages'
+import { defaultLocale, isLocale, localeCookieName } from '#/i18n/messages'
 
 export async function getLocale(): Promise<Locale> {
+    const requestHeaders = await headers()
+    // x-url is overwritten by our proxy; a localized link wins over preferences.
+    const requestUrl = requestHeaders.get('x-url')
+    const segment = requestUrl !== null ? new URL(requestUrl).pathname.split('/')[1] : undefined
+
+    if (isLocale(segment)) {
+        return segment
+    }
+
     const store = await cookies()
     const value = store.get(localeCookieName)?.value ?? store.get('eventhub:locale')?.value
 
@@ -11,7 +21,6 @@ export async function getLocale(): Promise<Locale> {
         return value
     }
 
-    const requestHeaders = await headers()
     const requested = requestHeaders.get('accept-language') ?? ''
     const preferred = requested
         .split(',')

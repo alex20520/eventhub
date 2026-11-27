@@ -1,10 +1,12 @@
 'use server'
 
 import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
 
-import { isLocale, localeCookieName } from './messages'
+import { isLocale, localeCookieName } from '#/i18n/messages'
+import { localizedPath } from '#/i18n/paths'
 
-export async function setLocale(locale: string) {
+export async function setLocale(locale: string, returnTo: string) {
     if (!isLocale(locale)) {
         return
     }
@@ -16,4 +18,5 @@ export async function setLocale(locale: string) {
         path: '/',
         sameSite: 'lax',
     })
+    redirect(localizedPath(returnTo, locale))
 }
