@@ -14,6 +14,10 @@ final readonly class VenueContent
         public string $cityCode,
         public ?string $address,
         public ?string $timezone,
+        public ?string $nameEn = null,
+        public ?string $addressEn = null,
+        public bool $nameEnProvided = true,
+        public bool $addressEnProvided = true,
     ) {
     }
 }

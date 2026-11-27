@@ -37,10 +37,13 @@ final class EventSpeakerBioApiTest extends WebTestCase
             $actual = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event']['speakers'];
             self::assertCount(count($speakers), $actual);
             foreach ($speakers as $position => [$id, $name, $ru, $en]) {
-                foreach (['sourceId' => $id, 'position' => $position, 'name' => $name, 'bioRu' => $ru, 'bioEn' => $en, 'bio' => $bios[$position]] as $field => $expected) {
+                foreach (['sourceId' => $id, 'position' => $position, 'name' => $name, 'bio' => $bios[$position]] as $field => $expected) {
                     self::assertArrayHasKey($field, $actual[$position]);
                     self::assertSame($expected, $actual[$position][$field]);
                 }
+                self::assertArrayNotHasKey('bioRu', $actual[$position]);
+                self::assertArrayNotHasKey('bioEn', $actual[$position]);
+                self::assertSame(['bio_ru' => $ru, 'bio_en' => $en], $db->fetchAssociative('SELECT bio_ru, bio_en FROM speaker WHERE source_id = ?', [$id]));
             }
         } finally {
             $db->rollBack();

@@ -32,11 +32,23 @@ final readonly class BitrixEventSource
             'timeout' => 10,
             'max_duration' => 15,
             'max_redirects' => 0,
-        ])->toArray();
-        if (self::SCHEMA_VERSION !== ($response['schemaVersion'] ?? null) || !isset($response['items']) || !is_array($response['items']) || !array_is_list($response['items'])) {
+        ]);
+        $document = $response->toArray();
+        if (self::SCHEMA_VERSION !== ($document['schemaVersion'] ?? null) || !isset($document['items']) || !is_array($document['items']) || !array_is_list($document['items'])) {
             throw new \UnexpectedValueException('Unsupported event response');
         }
+        // Keep {} distinct from [] inside the new structured field.
+        $typed = json_decode($response->getContent(), false, 512, JSON_THROW_ON_ERROR);
+        if (!$typed instanceof \stdClass || !is_array($typed->items ?? null)) {
+            throw new \UnexpectedValueException('Unsupported event response');
+        }
+        foreach ($document['items'] as $index => &$item) {
+            if (is_array($item) && array_key_exists('programmeItems', $item)) {
+                $item['programmeItems'] = $typed->items[$index]->programmeItems;
+            }
+        }
+        unset($item);
 
-        return $response['items'];
+        return $document['items'];
     }
 }

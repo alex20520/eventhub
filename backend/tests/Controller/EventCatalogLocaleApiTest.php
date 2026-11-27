@@ -12,7 +12,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 #[TestDox('Локаль каталога и деталей применяется к каждому полю отдельно')]
 final class EventCatalogLocaleApiTest extends WebTestCase
 {
-    #[TestDox('Локаль применяется к каждому полю с подстановкой русского текста без изменения titleEn и descriptionEn')]
+    #[TestDox('Локаль применяется независимо по полям без публикации исходных переводов')]
     public function testLocalizedFieldsAndLegacyTranslations(): void
     {
         $client = self::createClient();
@@ -25,7 +25,7 @@ final class EventCatalogLocaleApiTest extends WebTestCase
                 $db->executeStatement("INSERT INTO event_content (source_id, title, description, starts_at, timezone, capacity, published)
                     VALUES (?, 'Legacy title', 'Legacy description', '2030-01-01T12:00:00Z', 'UTC', 1, true)", [$id]);
             }
-            $db->executeStatement("INSERT INTO event_translation (event_id, locale, title, description) VALUES
+            $db->executeStatement("INSERT INTO event_translation (event_id, locale, title, summary) VALUES
                 ('locale-partial', 'ru', 'Русское название', 'Русское описание'),
                 ('locale-partial', 'en', 'English title', NULL),
                 ('locale-empty', 'ru', 'Русское название', 'Русское описание'),
@@ -57,12 +57,8 @@ final class EventCatalogLocaleApiTest extends WebTestCase
                     self::assertResponseStatusCodeSame(200);
                     $details = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
                     self::assertSame($text, [$details['title'], $details['description']]);
-                    $translations = match ($id) {
-                        'locale-partial' => ['English title', null],
-                        'locale-empty' => ['', ''],
-                        default => [null, null],
-                    };
-                    self::assertSame($translations, [$details['titleEn'], $details['descriptionEn']]);
+                    self::assertArrayNotHasKey('titleEn', $details);
+                    self::assertArrayNotHasKey('descriptionEn', $details);
                 }
             }
         } finally {

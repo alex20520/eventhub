@@ -15,6 +15,7 @@ final readonly class EventTranslationContent
         public ?string $title,
         public ?string $description,
         public ?string $programme,
+        public ?string $summary = null,
     ) {
     }
 }

@@ -68,6 +68,11 @@ final readonly class ImportEvent
             return self::STALE;
         }
 
+        $endsAt = array_key_exists('endsAt', $data) ? $data['endsAt'] : $event?->getEndsAt();
+        if ($endsAt !== null && $endsAt <= $data['startsAt']) {
+            return $this->recordInvalidSnapshot($item, 'Invalid event content: endsAt: must be after startsAt after merging the stored interval');
+        }
+
         $content = new EventContent(
             sourceId: $data['sourceId'],
             sourceVersion: $data['sourceVersion'],
@@ -83,7 +88,7 @@ final readonly class ImportEvent
             registrationOpensAt: $data['registrationOpensAt'],
             organizerId: $data['organizerId'],
             coverImageUrl: $data['coverImageUrl'],
-            translations: $this->buildTranslations($data['translations']),
+            translations: $this->buildTranslations($data['translations'], $event?->toContent()->translations ?? []),
             venue: null === $data['venue'] ? null : new VenueContent(
                 sourceId: $data['venue']['sourceId'],
                 sourceVersion: $data['venue']['sourceVersion'],
@@ -91,6 +96,10 @@ final readonly class ImportEvent
                 cityCode: $data['venue']['cityCode'],
                 address: $data['venue']['address'],
                 timezone: $data['venue']['timezone'],
+                nameEn: $data['venue']['nameEn'] ?? null,
+                addressEn: $data['venue']['addressEn'] ?? null,
+                nameEnProvided: array_key_exists('nameEn', $data['venue']),
+                addressEnProvided: array_key_exists('addressEn', $data['venue']),
             ),
             speakers: array_map(
                 static fn (array $related): RelatedSpeaker => new RelatedSpeaker(
@@ -102,10 +111,14 @@ final readonly class ImportEvent
                         bioRu: $related['bioRu'],
                         bioEn: $related['bioEn'],
                         photoUrl: $related['photoUrl'],
+                        nameEn: $related['nameEn'] ?? null,
+                        nameEnProvided: array_key_exists('nameEn', $related),
                     ),
                 ),
                 $data['speakers'],
             ),
+            programmeItems: array_key_exists('programmeItems', $data) ? $data['programmeItems'] : $event?->getProgrammeItems(),
+            endsAt: $endsAt,
         );
 
         $previousCapacity = $event?->getCapacity();
@@ -273,20 +286,20 @@ final readonly class ImportEvent
             return $existing;
         }
 
-        $affected = $this->entityManager->getConnection()->executeStatement(
-            'UPDATE venue SET source_version = ?, name = ?, city_code = ?, address = ?, timezone = ?'
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE venue SET source_version = ?, name = ?, city_code = ?, address = ?, timezone = ?,'
+            .' name_en = CASE WHEN CAST(? AS boolean) THEN ? ELSE name_en END,'
+            .' address_en = CASE WHEN CAST(? AS boolean) THEN ? ELSE address_en END'
             .' WHERE source_id = ? AND source_version < ?',
             [
                 $content->sourceVersion, $content->name, $content->cityCode,
-                $content->address, $content->timezone, $content->sourceId,
+                $content->address, $content->timezone,
+                $content->nameEnProvided ? 'true' : 'false', $content->nameEn,
+                $content->addressEnProvided ? 'true' : 'false', $content->addressEn, $content->sourceId,
                 $content->sourceVersion,
             ],
         );
-        if (0 === $affected) {
-            $this->entityManager->refresh($existing);
-        } else {
-            $existing->updateContent($content);
-        }
+        $this->entityManager->refresh($existing);
 
         return $existing;
     }
@@ -316,35 +329,39 @@ final readonly class ImportEvent
             return $existing;
         }
 
-        $affected = $this->entityManager->getConnection()->executeStatement(
-            'UPDATE speaker SET source_version = ?, name = ?, bio_ru = ?, bio_en = ?, photo_url = ?'
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE speaker SET source_version = ?, name = ?, bio_ru = ?, bio_en = ?, photo_url = ?,'
+            .' name_en = CASE WHEN CAST(? AS boolean) THEN ? ELSE name_en END'
             .' WHERE source_id = ? AND source_version < ?',
             [
                 $content->sourceVersion, $content->name, $content->bioRu,
-                $content->bioEn, $content->photoUrl, $content->sourceId,
+                $content->bioEn, $content->photoUrl,
+                $content->nameEnProvided ? 'true' : 'false', $content->nameEn, $content->sourceId,
                 $content->sourceVersion,
             ],
         );
-        if (0 === $affected) {
-            $this->entityManager->refresh($existing);
-        } else {
-            $existing->updateContent($content);
-        }
+        $this->entityManager->refresh($existing);
 
         return $existing;
     }
 
     /** @param array<string, array{title: ?string, description: ?string, programme: ?string}> $translations */
-    private function buildTranslations(array $translations): array
+    private function buildTranslations(array $translations, array $previous): array
     {
         $result = [];
         foreach ($translations as $locale => $texts) {
             $result[$locale] = new EventTranslationContent(
                 locale: $locale,
                 title: $texts['title'],
-                description: $texts['description'],
+                description: array_key_exists('body', $texts) ? $texts['body'] : $texts['description'],
                 programme: $texts['programme'],
+                summary: array_key_exists('body', $texts) ? $texts['description'] : ($previous[$locale]->summary ?? null),
             );
+        }
+        foreach ($previous as $locale => $texts) {
+            if (!isset($result[$locale]) && $texts->summary !== null) {
+                $result[$locale] = new EventTranslationContent($locale, null, null, null, $texts->summary);
+            }
         }
 
         return $result;

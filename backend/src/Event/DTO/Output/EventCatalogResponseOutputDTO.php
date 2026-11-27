@@ -7,7 +7,7 @@ namespace App\Event\DTO\Output;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 
-#[OA\Schema(required: ['items', 'pagination'])]
+#[OA\Schema(required: ['items', 'pagination', 'filters'])]
 final readonly class EventCatalogResponseOutputDTO
 {
     /** @param list<EventCatalogItemOutputDTO> $items */
@@ -16,6 +16,8 @@ final readonly class EventCatalogResponseOutputDTO
         public array $items,
         #[OA\Property(ref: new Model(type: EventCatalogPaginationOutputDTO::class, name: 'EventCatalogPagination'))]
         public EventCatalogPaginationOutputDTO $pagination,
+        #[OA\Property(ref: new Model(type: EventCatalogFiltersOutputDTO::class, name: 'EventCatalogFilters'))]
+        public EventCatalogFiltersOutputDTO $filters,
     ) {
     }
 }

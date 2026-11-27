@@ -36,10 +36,10 @@ final readonly class EventCatalogRepository
             }
         }
         $title = "CASE WHEN ru.event_id IS NULL THEN e.title ELSE COALESCE(ru.title, '') END";
-        $description = "CASE WHEN ru.event_id IS NULL THEN e.description ELSE COALESCE(ru.description, '') END";
+        $description = "CASE WHEN ru.event_id IS NULL THEN COALESCE(e.summary, '') ELSE COALESCE(ru.summary, '') END";
         if ('en' === $locale) {
             $title = "COALESCE(en.title, $title)";
-            $description = "COALESCE(en.description, $description)";
+            $description = "COALESCE(en.summary, $description)";
         }
         if ('' !== $query) {
             $predicates[] = "(strpos(lower($title), lower(?)) > 0 OR strpos(lower($description), lower(?)) > 0)";
@@ -64,7 +64,7 @@ final readonly class EventCatalogRepository
         return $this->connection->fetchAllAssociative(
             "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS at),
              matches AS (
-                SELECT source_id, $title AS title, $description AS description, starts_at, timezone, price_amount_minor, price_currency,
+                SELECT source_id, $title AS title, $description AS description, city_code, topic_code, starts_at, ends_at, timezone, price_amount_minor, price_currency,
                     published, capacity, registration_opens_at, sync_status $seatColumn
                 FROM event_content e
                 LEFT JOIN event_translation ru ON ru.event_id = e.source_id AND ru.locale = 'ru'
@@ -83,5 +83,11 @@ final readonly class EventCatalogRepository
             [...$parameters, $limit, $offset],
             [...array_fill(0, count($parameters), ParameterType::STRING), ParameterType::INTEGER, ParameterType::INTEGER],
         );
+    }
+
+    /** Codes across the whole published projection, independent of the current page or filters. */
+    public function classificationCodes(): array
+    {
+        return $this->connection->fetchAllAssociative('SELECT DISTINCT city_code, topic_code FROM event_content WHERE published');
     }
 }

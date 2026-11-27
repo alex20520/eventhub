@@ -27,6 +27,9 @@ class EventTranslation
     private ?string $description = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $summary = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $programme = null;
 
     public function __construct(Event $event, string $locale)
@@ -35,11 +38,12 @@ class EventTranslation
         $this->locale = $locale;
     }
 
-    public function setTexts(?string $title, ?string $description, ?string $programme): void
+    public function setTexts(?string $title, ?string $description, ?string $programme, ?string $summary = null): void
     {
         $this->title = $title;
         $this->description = $description;
         $this->programme = $programme;
+        $this->summary = $summary;
     }
 
     public function getLocale(): string
@@ -60,5 +64,10 @@ class EventTranslation
     public function getProgramme(): ?string
     {
         return $this->programme;
+    }
+
+    public function getSummary(): ?string
+    {
+        return $this->summary;
     }
 }

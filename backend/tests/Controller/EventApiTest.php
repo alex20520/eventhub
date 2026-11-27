@@ -110,8 +110,11 @@ final class EventApiTest extends WebTestCase
         self::assertGreaterThanOrEqual(0, $data['event']['capacity']);
         self::assertArrayHasKey('startsAt', $data['event']);
         self::assertArrayHasKey('timezone', $data['event']);
-        foreach (['description', 'titleEn', 'descriptionEn', 'speakers', 'venue', 'availability'] as $field) {
+        foreach (['description', 'body', 'city', 'topic', 'endsAt', 'programmeItems', 'speakers', 'venue', 'availability'] as $field) {
             self::assertArrayHasKey($field, $data['event']);
+        }
+        foreach (['titleEn', 'descriptionEn', 'programme'] as $field) {
+            self::assertArrayNotHasKey($field, $data['event']);
         }
     }
 }

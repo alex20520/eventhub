@@ -33,7 +33,21 @@ final class EventStartsAtApiTest extends WebTestCase
                 $event = $body['event'] ?? $body['items'][0];
                 self::assertSame($expected, $event['startsAt']);
                 self::assertSame($timezone, $event['timezone']);
+                self::assertArrayHasKey('endsAt', $event);
+                self::assertNull($event['endsAt']);
                 self::assertSame((new \DateTimeImmutable($stored))->getTimestamp(), (new \DateTimeImmutable($event['startsAt']))->getTimestamp());
+            }
+            $end = (new \DateTimeImmutable($stored))->modify('+2 hours')->format(\DateTimeInterface::RFC3339);
+            $db->executeStatement("UPDATE event_content SET ends_at = ? WHERE source_id = 'event-start-time'", [$end]);
+            foreach (['ru', 'en'] as $locale) {
+                foreach (['/api/v1/events/event-start-time?', '/api/v1/events?city=event-start-time&'] as $path) {
+                    $client->request('GET', $path.'locale='.$locale);
+                    self::assertResponseStatusCodeSame(200);
+                    $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+                    $event = $body['event'] ?? $body['items'][0];
+                    self::assertSame((new \DateTimeImmutable($end))->setTimezone(new \DateTimeZone($timezone))->format(\DateTimeInterface::RFC3339), $event['endsAt']);
+                    self::assertArrayNotHasKey('duration', $event);
+                }
             }
         } finally {
             $db->rollBack();
@@ -45,5 +59,6 @@ final class EventStartsAtApiTest extends WebTestCase
         yield 'fractional offset and next day' => ['2030-01-01T23:30:15Z', 'Asia/Kolkata', '2030-01-02T05:00:15+05:30'];
         yield 'winter offset' => ['2030-01-20T12:00:00+03:00', 'Europe/Berlin', '2030-01-20T10:00:00+01:00'];
         yield 'summer offset' => ['2030-07-20T12:00:00+03:00', 'Europe/Berlin', '2030-07-20T11:00:00+02:00'];
+        yield 'DST changes between start and end' => ['2030-03-31T00:30:00Z', 'Europe/Berlin', '2030-03-31T01:30:00+01:00'];
     }
 }

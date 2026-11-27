@@ -577,6 +577,16 @@ components:
           format: date-time
       type: object
       additionalProperties: true
+    EventClassification:
+      required:
+        - code
+        - name
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+      type: object
     EventCatalogItem:
       required:
         - sourceId
@@ -587,6 +597,9 @@ components:
         - amountMinor
         - currency
         - availability
+        - city
+        - topic
+        - endsAt
       properties:
         sourceId:
           type: string
@@ -618,6 +631,23 @@ components:
           pattern: '^[A-Z]{3}$'
         availability:
           $ref: '#/components/schemas/EventAvailability'
+        city:
+          anyOf:
+            -
+              $ref: '#/components/schemas/EventClassification'
+            -
+              type: 'null'
+        topic:
+          anyOf:
+            -
+              $ref: '#/components/schemas/EventClassification'
+            -
+              type: 'null'
+        endsAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
       type: object
     EventCatalogPagination:
       required:
@@ -637,10 +667,25 @@ components:
           maximum: 2147483647
           minimum: 1
       type: object
+    EventCatalogFilters:
+      required:
+        - cities
+        - topics
+      properties:
+        cities:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventClassification'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventClassification'
+      type: object
     EventCatalogResponse:
       required:
         - items
         - pagination
+        - filters
       properties:
         items:
           type: array
@@ -648,6 +693,32 @@ components:
             $ref: '#/components/schemas/EventCatalogItem'
         pagination:
           $ref: '#/components/schemas/EventCatalogPagination'
+        filters:
+          $ref: '#/components/schemas/EventCatalogFilters'
+      type: object
+    ProgrammeItem:
+      required:
+        - id
+        - startsAt
+        - title
+        - description
+      properties:
+        id:
+          type: string
+          maxLength: 100
+          minLength: 1
+        startsAt:
+          description: 'Programme instant in the event timezone; retains the source offset if the local year is outside 0001..9999 or the historical offset contains seconds.'
+          type: string
+          format: date-time
+        title:
+          type: string
+          maxLength: 255
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
       type: object
     EventSpeakerView:
       required:
@@ -662,14 +733,6 @@ components:
           type: integer
         name:
           type: string
-        bioRu:
-          type:
-            - string
-            - 'null'
-        bioEn:
-          type:
-            - string
-            - 'null'
         bio:
           type:
             - string
@@ -678,6 +741,7 @@ components:
     EventVenueView:
       required:
         - name
+        - address
       properties:
         name:
           type: string
@@ -691,10 +755,14 @@ components:
         - sourceId
         - title
         - description
+        - body
+        - city
+        - topic
         - startsAt
+        - endsAt
         - timezone
         - capacity
-        - programme
+        - programmeItems
         - amountMinor
         - currency
         - registrationOpensAt
@@ -706,17 +774,41 @@ components:
           type: string
         description:
           type: string
+        body:
+          type: string
+        city:
+          anyOf:
+            -
+              $ref: '#/components/schemas/EventClassification'
+            -
+              type: 'null'
+        topic:
+          anyOf:
+            -
+              $ref: '#/components/schemas/EventClassification'
+            -
+              type: 'null'
         startsAt:
           type: string
+          format: date-time
+        endsAt:
+          type:
+            - string
+            - 'null'
           format: date-time
         timezone:
           type: string
         capacity:
           type: integer
-        programme:
-          type:
-            - string
-            - 'null'
+        programmeItems:
+          anyOf:
+            -
+              type: array
+              items:
+                $ref: '#/components/schemas/ProgrammeItem'
+              maxItems: 100
+            -
+              type: 'null'
         amountMinor:
           description: 'Цена: целое число до 9007199254740991 включительно, выше точная десятичная строка до 9223372036854775807.'
           oneOf:
@@ -741,16 +833,6 @@ components:
           format: date-time
         availability:
           $ref: '#/components/schemas/EventAvailability'
-        titleEn:
-          type:
-            - string
-            - 'null'
-          default: null
-        descriptionEn:
-          type:
-            - string
-            - 'null'
-          default: null
         speakers:
           type: array
           items:

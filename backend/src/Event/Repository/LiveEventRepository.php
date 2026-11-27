@@ -42,9 +42,9 @@ final readonly class LiveEventRepository
         }
         $translations = [];
         foreach (json_decode($row['translations'], true, 512, JSON_THROW_ON_ERROR) as $translation) {
-            $translations[$translation['locale']] = new EventTranslationContent($translation['locale'], $translation['title'], $translation['description'], $translation['programme']);
+            $translations[$translation['locale']] = new EventTranslationContent($translation['locale'], $translation['title'], $translation['description'], $translation['programme'], $translation['summary']);
         }
-        $translations['ru'] ??= new EventTranslationContent('ru', $row['title'], $row['description'], null);
+        $translations['ru'] ??= new EventTranslationContent('ru', $row['title'], $row['description'], null, $row['summary']);
         $venue = null === $row['venue'] ? null : json_decode($row['venue'], true, 512, JSON_THROW_ON_ERROR);
         $event = LockedEvent::fromRow($row, new \DateTimeImmutable($row['calculated_at']));
 
@@ -64,11 +64,13 @@ final readonly class LiveEventRepository
             organizerId: $row['organizer_source_id'],
             coverImageUrl: $row['cover_image_url'],
             translations: $translations,
-            venue: null === $venue ? null : new VenueContent($venue['source_id'], (int) $venue['source_version'], $venue['name'], $venue['city_code'], $venue['address'], $venue['timezone']),
+            venue: null === $venue ? null : new VenueContent($venue['source_id'], (int) $venue['source_version'], $venue['name'], $venue['city_code'], $venue['address'], $venue['timezone'], $venue['name_en'], $venue['address_en']),
             speakers: array_map(static fn (array $speaker): RelatedSpeaker => new RelatedSpeaker((int) $speaker['position'], new SpeakerContent(
-                $speaker['source_id'], (int) $speaker['source_version'], $speaker['name'], $speaker['bio_ru'], $speaker['bio_en'], $speaker['photo_url'],
+                $speaker['source_id'], (int) $speaker['source_version'], $speaker['name'], $speaker['bio_ru'], $speaker['bio_en'], $speaker['photo_url'], $speaker['name_en'],
             )), json_decode($row['speakers'], true, 512, JSON_THROW_ON_ERROR)),
             availability: Availability::calculate($event, (int) $row['occupied']),
+            programmeItems: null === $row['programme_items'] ? null : json_decode($row['programme_items'], true, 512, JSON_THROW_ON_ERROR),
+            endsAt: null === $row['ends_at'] ? null : new \DateTimeImmutable($row['ends_at']),
         );
     }
 }

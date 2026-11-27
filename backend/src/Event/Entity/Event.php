@@ -28,6 +28,9 @@ class Event
     #[ORM\Column(type: Types::TEXT)]
     private string $description;
 
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $summary = null;
+
     #[ORM\Column(name: 'source_version', type: BigIntIntType::NAME, options: ['default' => 0])]
     private int $sourceVersion = 0;
 
@@ -36,6 +39,9 @@ class Event
 
     #[ORM\Column(name: 'starts_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $startsAt;
+
+    #[ORM\Column(name: 'ends_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $endsAt = null;
 
     #[ORM\Column(name: 'registration_opens_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $registrationOpensAt = null;
@@ -63,6 +69,9 @@ class Event
 
     #[ORM\Column(name: 'cover_image_url', type: Types::STRING, length: 2048, nullable: true)]
     private ?string $coverImageUrl = null;
+
+    #[ORM\Column(name: 'programme_items', type: Types::JSONB, nullable: true)]
+    private ?array $programmeItems = null;
 
     #[ORM\ManyToOne(targetEntity: Venue::class)]
     #[ORM\JoinColumn(name: 'venue_id', referencedColumnName: 'source_id', onDelete: 'RESTRICT')]
@@ -112,9 +121,11 @@ class Event
         $ru = $content->translations['ru'] ?? null;
         $this->title = (string) ($ru?->title ?? '');
         $this->description = (string) ($ru?->description ?? '');
+        $this->summary = $ru?->summary;
         $this->sourceVersion = $content->sourceVersion;
         $this->published = $content->published;
         $this->startsAt = $content->startsAt;
+        $this->endsAt = $content->endsAt;
         $this->registrationOpensAt = $content->registrationOpensAt;
         $this->timezone = $content->timezone;
         $this->capacity = $content->capacity;
@@ -124,6 +135,7 @@ class Event
         $this->priceAmountMinor = $content->priceAmountMinor;
         $this->priceCurrency = $content->priceCurrency;
         $this->coverImageUrl = $content->coverImageUrl;
+        $this->programmeItems = $content->programmeItems;
         // The venue association is managed by the import use case, which resolves shared entities.
         $this->lastError = null;
         $this->lastInvalidVersion = null;
@@ -181,7 +193,7 @@ class Event
                 $existing = new EventTranslation($this, $locale);
                 $this->translations->add($existing);
             }
-            $existing->setTexts($translation->title, $translation->description, $translation->programme);
+            $existing->setTexts($translation->title, $translation->description, $translation->programme, $translation->summary);
         }
     }
 
@@ -194,11 +206,12 @@ class Event
                 title: $translation->getTitle(),
                 description: $translation->getDescription(),
                 programme: $translation->getProgramme(),
+                summary: $translation->getSummary(),
             );
         }
         if (!isset($translations['ru'])) {
             // Rows imported before the relational projection was introduced.
-            $translations['ru'] = new \App\Event\EventTranslationContent('ru', $this->title, $this->description, null);
+            $translations['ru'] = new \App\Event\EventTranslationContent('ru', $this->title, $this->description, null, $this->summary);
         }
 
         $speakers = [];
@@ -225,6 +238,8 @@ class Event
             translations: $translations,
             venue: $this->venue?->toContent(),
             speakers: $speakers,
+            programmeItems: $this->programmeItems,
+            endsAt: $this->endsAt,
         );
     }
 
@@ -236,6 +251,16 @@ class Event
     public function getSourceVersion(): int
     {
         return $this->sourceVersion;
+    }
+
+    public function getProgrammeItems(): ?array
+    {
+        return $this->programmeItems;
+    }
+
+    public function getEndsAt(): ?\DateTimeImmutable
+    {
+        return $this->endsAt;
     }
 
     public function isPublished(): bool

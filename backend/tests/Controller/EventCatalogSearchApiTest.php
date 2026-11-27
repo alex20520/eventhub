@@ -43,6 +43,8 @@ final class EventCatalogSearchApiTest extends WebTestCase
                 ['   ', 'en', ['catalog-search-front', 'catalog-search-back']],
                 ['Frontend  Forum', 'en', []],
                 ['Дизайн', 'ru', []],
+                ['body-only-needle', 'ru', []],
+                ['body-only-needle', 'en', []],
             ] as [$query, $locale, $ids]) {
                 self::assertResults($client, $query, $locale, $ids);
             }
@@ -76,8 +78,8 @@ final class EventCatalogSearchApiTest extends WebTestCase
             'priceAmountMinor' => null, 'priceCurrency' => null, 'registrationOpensAt' => null,
             'organizerId' => null, 'coverImageUrl' => null, 'venue' => null, 'speakers' => [],
             'translations' => [
-                'ru' => ['title' => $title, 'description' => $description, 'programme' => null],
-                'en' => ['title' => $titleEn, 'description' => $descriptionEn, 'programme' => null],
+                'ru' => ['title' => $title, 'description' => $description, 'body' => 'body-only-needle', 'programme' => null],
+                'en' => ['title' => $titleEn, 'description' => $descriptionEn, 'body' => 'body-only-needle', 'programme' => null],
             ],
         ];
     }

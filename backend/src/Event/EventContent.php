@@ -33,6 +33,8 @@ final readonly class EventContent
         public ?VenueContent $venue,
         public array $speakers,
         public ?\App\Registration\Availability $availability = null,
+        public ?array $programmeItems = null,
+        public ?\DateTimeImmutable $endsAt = null,
     ) {
     }
 
@@ -58,6 +60,8 @@ final readonly class EventContent
             venue: $this->venue,
             speakers: $this->speakers,
             availability: $this->availability,
+            programmeItems: $this->programmeItems,
+            endsAt: $this->endsAt,
         );
     }
 }

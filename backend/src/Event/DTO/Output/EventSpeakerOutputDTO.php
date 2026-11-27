@@ -13,8 +13,6 @@ final readonly class EventSpeakerOutputDTO
         public string $sourceId,
         public int $position,
         public string $name,
-        public ?string $bioRu,
-        public ?string $bioEn,
         public ?string $bio,
     ) {}
 }

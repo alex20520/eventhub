@@ -14,6 +14,8 @@ final readonly class SpeakerContent
         public ?string $bioRu,
         public ?string $bioEn,
         public ?string $photoUrl,
+        public ?string $nameEn = null,
+        public bool $nameEnProvided = true,
     ) {
     }
 }

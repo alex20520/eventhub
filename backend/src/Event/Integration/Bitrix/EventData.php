@@ -41,6 +41,12 @@ final class EventData
 
         $startsAt = self::dateTimeWithOffset($item['startsAt'] ?? null);
         $check('startsAt', $startsAt !== null, 'must be an RFC3339 date-time with an explicit offset');
+        $optional = [];
+        if (array_key_exists('endsAt', $item)) {
+            $optional['endsAt'] = self::dateTimeWithOffset($item['endsAt']);
+            $check('endsAt', $item['endsAt'] === null || $optional['endsAt'] !== null, 'must be RFC3339 with offset and whole seconds or null');
+            $check('endsAt', $optional['endsAt'] === null || $startsAt === null || $optional['endsAt'] > $startsAt, 'must be after startsAt');
+        }
 
         $timezone = self::string($item['timezone'] ?? null, 1, 100);
         $check('timezone', $timezone !== null && in_array($timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true), 'must be a known IANA timezone');
@@ -79,6 +85,14 @@ final class EventData
         $venue = self::validateVenue($item['venue'] ?? null, $errors);
         $speakers = self::validateSpeakers($item['speakers'] ?? null, $errors);
         $translations = self::validateTranslations($item['translations'] ?? null, $errors);
+        $programme = [];
+        if (array_key_exists('programmeItems', $item)) {
+            try {
+                $programme['programmeItems'] = ProgrammeItems::validate($item['programmeItems']);
+            } catch (\UnexpectedValueException $exception) {
+                $errors[] = $exception->getMessage();
+            }
+        }
 
         if ($errors !== []) {
             throw new \UnexpectedValueException('Invalid event content: '.implode('; ', array_slice($errors, 0, 10)));
@@ -102,6 +116,8 @@ final class EventData
             'venue' => $venue,
             'speakers' => $speakers,
             'translations' => $translations,
+            ...$programme,
+            ...$optional,
         ];
     }
 
@@ -118,9 +134,15 @@ final class EventData
         }
         $sourceId = self::string($venue['sourceId'] ?? null, 1, 100);
         $version = self::integer($venue['sourceVersion'] ?? null);
-        $name = self::string($venue['name'] ?? null, 1, 255);
+        $name = self::checkedText($venue['name'] ?? null, 255, 'venue.name', $errors, false);
         $cityCode = self::string($venue['cityCode'] ?? '', 0, 100) ?? '';
-        $address = self::string($venue['address'] ?? null, 1, 1000);
+        $address = self::checkedText($venue['address'] ?? null, 1000, 'venue.address', $errors);
+        $extra = [];
+        foreach (['nameEn' => 255, 'addressEn' => 1000] as $field => $limit) {
+            if (array_key_exists($field, $venue)) {
+                $extra[$field] = self::checkedText($venue[$field], $limit, 'venue.'.$field, $errors);
+            }
+        }
         $timezone = self::string($venue['timezone'] ?? null, 1, 100);
 
         if ($sourceId === null) {
@@ -136,7 +158,7 @@ final class EventData
             $errors[] = 'venue.timezone: must be a known IANA timezone or null';
         }
 
-        return ['sourceId' => $sourceId, 'sourceVersion' => $version, 'name' => $name, 'cityCode' => $cityCode, 'address' => $address, 'timezone' => $timezone];
+        return ['sourceId' => $sourceId, 'sourceVersion' => $version, 'name' => $name, 'cityCode' => $cityCode, 'address' => $address, 'timezone' => $timezone, ...$extra];
     }
 
     /** @param list<array<string, mixed>> $errors */
@@ -165,9 +187,13 @@ final class EventData
             $sourceId = self::string($speaker['sourceId'] ?? null, 1, 100);
             $version = self::integer($speaker['sourceVersion'] ?? null);
             $position = self::integer($speaker['position'] ?? null);
-            $name = self::string($speaker['name'] ?? null, 1, 255);
-            $bioRu = self::string($speaker['bioRu'] ?? null, 0, self::TEXT_MAX);
-            $bioEn = self::string($speaker['bioEn'] ?? null, 0, self::TEXT_MAX);
+            $name = self::checkedText($speaker['name'] ?? null, 255, $prefix.'.name', $errors, false);
+            $bioRu = self::checkedText($speaker['bioRu'] ?? null, self::TEXT_MAX, $prefix.'.bioRu', $errors);
+            $bioEn = self::checkedText($speaker['bioEn'] ?? null, self::TEXT_MAX, $prefix.'.bioEn', $errors);
+            $extra = [];
+            if (array_key_exists('nameEn', $speaker)) {
+                $extra['nameEn'] = self::checkedText($speaker['nameEn'], 255, $prefix.'.nameEn', $errors);
+            }
             $photoUrl = self::string($speaker['photoUrl'] ?? null, 1, 2048);
 
             if ($sourceId === null) {
@@ -195,6 +221,7 @@ final class EventData
                 'bioRu' => $bioRu,
                 'bioEn' => $bioEn,
                 'photoUrl' => $photoUrl,
+                ...$extra,
             ];
         }
 
@@ -225,15 +252,18 @@ final class EventData
 
                 continue;
             }
-            $title = self::string($local['title'] ?? null, 0, self::TEXT_MAX);
-            $description = self::string($local['description'] ?? null, 0, self::TEXT_MAX);
+            $prefix = 'translations.'.$locale;
+            $title = self::checkedText($local['title'] ?? null, 255, $prefix.'.title', $errors);
+            $newFormat = array_key_exists('body', $local);
+            $description = self::checkedText($local['description'] ?? null, $newFormat ? 500 : self::TEXT_MAX, $prefix.'.description', $errors);
+            $extra = $newFormat ? ['body' => self::checkedText($local['body'], self::TEXT_MAX, $prefix.'.body', $errors)] : [];
             $programme = self::string($local['programme'] ?? null, 0, self::TEXT_MAX);
 
             if ('ru' === $locale && (null === $title || '' === trim($title))) {
                 $errors[] = 'translations.ru.title: must be a non-empty string';
             }
 
-            $result[$locale] = ['title' => $title, 'description' => $description, 'programme' => $programme];
+            $result[$locale] = ['title' => $title, 'description' => $description, 'programme' => $programme, ...$extra];
         }
 
         return $result;
@@ -245,6 +275,21 @@ final class EventData
             return null;
         }
         if (!is_string($value) || mb_strlen($value) < $minLength || mb_strlen($value) > $maxLength) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    private static function checkedText(mixed $value, int $limit, string $field, array &$errors, bool $nullable = true): ?string
+    {
+        if ($value === null && $nullable) {
+            return null;
+        }
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') > $limit
+            || (!$nullable && preg_match('/^\s*$/u', $value))) {
+            $errors[] = $field.': must be '.($nullable ? 'null or ' : 'non-blank ').'text up to '.$limit.' Unicode characters';
+
             return null;
         }
 
@@ -268,7 +313,7 @@ final class EventData
             return null;
         }
         // RFC3339 requires an explicit offset; a naive date-time is not one.
-        if (!preg_match('/(?:Z|[+-]\d{2}:\d{2})$/', $value)) {
+        if (!preg_match('/^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/D', $value)) {
             return null;
         }
         try {
@@ -278,7 +323,7 @@ final class EventData
         }
         // PHP rolls over out-of-range dates (2026-02-30 -> 2026-03-02):
         // reject anything that does not round-trip to the requested date.
-        if ($dateTime->format('Y-m-d') !== substr($value, 0, 10)) {
+        if ($dateTime->format('Y-m-d\TH:i:s') !== substr($value, 0, 19)) {
             return null;
         }
 

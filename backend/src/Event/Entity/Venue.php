@@ -23,11 +23,17 @@ class Venue
     #[ORM\Column(type: Types::STRING, length: 255)]
     private string $name;
 
+    #[ORM\Column(name: 'name_en', type: Types::STRING, length: 255, nullable: true)]
+    private ?string $nameEn = null;
+
     #[ORM\Column(name: 'city_code', type: Types::STRING, length: 100, options: ['default' => ''])]
     private string $cityCode = '';
 
     #[ORM\Column(type: Types::STRING, length: 1000, nullable: true)]
     private ?string $address = null;
+
+    #[ORM\Column(name: 'address_en', type: Types::STRING, length: 1000, nullable: true)]
+    private ?string $addressEn = null;
 
     #[ORM\Column(type: Types::STRING, length: 100, nullable: true)]
     private ?string $timezone = null;
@@ -47,6 +53,12 @@ class Venue
 
         $this->sourceVersion = $content->sourceVersion;
         $this->name = $content->name;
+        if ($content->nameEnProvided) {
+            $this->nameEn = $content->nameEn;
+        }
+        if ($content->addressEnProvided) {
+            $this->addressEn = $content->addressEn;
+        }
         $this->cityCode = $content->cityCode;
         $this->address = $content->address;
         $this->timezone = $content->timezone;
@@ -61,6 +73,8 @@ class Venue
             cityCode: $this->cityCode,
             address: $this->address,
             timezone: $this->timezone,
+            nameEn: $this->nameEn,
+            addressEn: $this->addressEn,
         );
     }
 

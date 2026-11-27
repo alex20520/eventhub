@@ -57,12 +57,20 @@ $response = new MockResponse(json_encode([
         'translations' => [
             'ru' => ['title' => $argv[2], 'description' => '', 'programme' => null],
         ],
-        'venue' => null,
+        'venue' => [
+            'sourceId' => 'venue-race',
+            'sourceVersion' => (int) $argv[3],
+            'name' => $argv[4],
+            'nameEn' => 'EN '.$argv[4],
+            'address' => 'Address',
+            'addressEn' => (int) $argv[3] === 5 ? '' : 'Stale address',
+        ],
         'speakers' => [[
             'sourceId' => 'spk-race',
             'sourceVersion' => (int) $argv[3],
             'position' => 0,
             'name' => $argv[4],
+            'nameEn' => 'EN '.$argv[4],
             'bioRu' => null,
             'bioEn' => null,
             'photoUrl' => null,

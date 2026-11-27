@@ -8,6 +8,7 @@ use App\Event\DTO\Output\EventAvailabilityOutputDTO;
 use App\Event\DTO\Output\EventCatalogItemOutputDTO;
 use App\Event\DTO\Output\EventCatalogPaginationOutputDTO;
 use App\Event\DTO\Output\EventCatalogResponseOutputDTO;
+use App\Event\DTO\Output\EventCatalogFiltersOutputDTO;
 use App\Event\Repository\EventCatalogRepository;
 use App\Registration\Availability;
 use App\Registration\LockedEvent;
@@ -35,10 +36,22 @@ final readonly class ListEvents
                     $price <= 9007199254740991 ? $price : (string) $price,
                     0 === $price ? null : $event->priceCurrency,
                     EventAvailabilityOutputDTO::fromAvailability(Availability::calculate($event, (int) $row['occupied'])),
+                    ClassificationLabels::resolve('city', $row['city_code'], $locale),
+                    ClassificationLabels::resolve('topic', $row['topic_code'], $locale),
+                    $row['ends_at'] === null ? null : (new \DateTimeImmutable($row['ends_at']))->setTimezone(new \DateTimeZone($event->timezone))->format(\DateTimeInterface::RFC3339),
                 );
             }
         }
 
-        return new EventCatalogResponseOutputDTO($items, new EventCatalogPaginationOutputDTO($page, (int) $rows[0]['total_items'], $pageSize));
+        $codes = $this->events->classificationCodes();
+
+        return new EventCatalogResponseOutputDTO(
+            $items,
+            new EventCatalogPaginationOutputDTO($page, (int) $rows[0]['total_items'], $pageSize),
+            new EventCatalogFiltersOutputDTO(
+                ClassificationLabels::choices('city', array_column($codes, 'city_code'), $locale),
+                ClassificationLabels::choices('topic', array_column($codes, 'topic_code'), $locale),
+            ),
+        );
     }
 }

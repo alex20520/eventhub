@@ -55,10 +55,15 @@ final class SharedSpeakerRaceTest extends KernelTestCase
             // The shared row exists once and carries the newer version; both
             // events are linked to it.
             $connection = self::getContainer()->get(Connection::class);
-            $speaker = $connection->fetchAssociative('SELECT source_version, name FROM speaker WHERE source_id = ?', ['spk-race']);
+            $speaker = $connection->fetchAssociative('SELECT source_version, name, name_en FROM speaker WHERE source_id = ?', ['spk-race']);
             self::assertNotNull($speaker);
             self::assertSame(5, (int) $speaker['source_version']);
             self::assertSame('Newer name', $speaker['name']);
+            self::assertSame('EN Newer name', $speaker['name_en']);
+            $venue = $connection->fetchAssociative("SELECT source_version, name_en, address_en FROM venue WHERE source_id = 'venue-race'");
+            self::assertSame(5, (int) $venue['source_version']);
+            self::assertSame('EN Newer name', $venue['name_en']);
+            self::assertSame('', $venue['address_en']);
 
             foreach ([$prefix.'-a', $prefix.'-b'] as $eventId) {
                 $links = $connection->fetchOne('SELECT COUNT(*) FROM event_speaker WHERE event_id = ? AND speaker_id = ?', [$eventId, 'spk-race']);
@@ -73,6 +78,7 @@ final class SharedSpeakerRaceTest extends KernelTestCase
             $connection = self::getContainer()->get(Connection::class);
             $connection->executeStatement('DELETE FROM event_content WHERE source_id LIKE ?', [$prefix.'%']);
             $connection->executeStatement("DELETE FROM speaker WHERE source_id = 'spk-race'");
+            $connection->executeStatement("DELETE FROM venue WHERE source_id = 'venue-race'");
             self::ensureKernelShutdown();
         }
     }

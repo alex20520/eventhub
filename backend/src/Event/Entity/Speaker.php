@@ -23,6 +23,9 @@ class Speaker
     #[ORM\Column(type: Types::STRING, length: 255)]
     private string $name;
 
+    #[ORM\Column(name: 'name_en', type: Types::STRING, length: 255, nullable: true)]
+    private ?string $nameEn = null;
+
     #[ORM\Column(name: 'bio_ru', type: Types::TEXT, nullable: true)]
     private ?string $bioRu = null;
 
@@ -47,6 +50,9 @@ class Speaker
 
         $this->sourceVersion = $content->sourceVersion;
         $this->name = $content->name;
+        if ($content->nameEnProvided) {
+            $this->nameEn = $content->nameEn;
+        }
         $this->bioRu = $content->bioRu;
         $this->bioEn = $content->bioEn;
         $this->photoUrl = $content->photoUrl;
@@ -61,6 +67,7 @@ class Speaker
             bioRu: $this->bioRu,
             bioEn: $this->bioEn,
             photoUrl: $this->photoUrl,
+            nameEn: $this->nameEn,
         );
     }
 
