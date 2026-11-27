@@ -25,10 +25,12 @@ export {
 } from './createSessionSchema'
 export { errorResponseSchema } from './errorResponseSchema'
 export { eventAvailabilitySchema } from './eventAvailabilitySchema'
+export { eventCatalogFiltersSchema } from './eventCatalogFiltersSchema'
 export { eventCatalogInputDTOSchema } from './eventCatalogInputDTOSchema'
 export { eventCatalogItemSchema } from './eventCatalogItemSchema'
 export { eventCatalogPaginationSchema } from './eventCatalogPaginationSchema'
 export { eventCatalogResponseSchema } from './eventCatalogResponseSchema'
+export { eventClassificationSchema } from './eventClassificationSchema'
 export { eventDetailsInputDTOSchema } from './eventDetailsInputDTOSchema'
 export { eventResponseSchema } from './eventResponseSchema'
 export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
@@ -70,6 +72,7 @@ export {
     listEventsStatus200Schema,
     listEventsStatus422Schema,
 } from './listEventsSchema'
+export { programmeItemSchema } from './programmeItemSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'
 export { registrationResponseSchema } from './registrationResponseSchema'

@@ -26,10 +26,12 @@ export type {
 } from './CreateSession'
 export type { ErrorResponse } from './ErrorResponse'
 export type { EventAvailability } from './EventAvailability'
+export type { EventCatalogFilters } from './EventCatalogFilters'
 export type { EventCatalogInputDTO } from './EventCatalogInputDTO'
 export type { EventCatalogItem } from './EventCatalogItem'
 export type { EventCatalogPagination } from './EventCatalogPagination'
 export type { EventCatalogResponse } from './EventCatalogResponse'
+export type { EventClassification } from './EventClassification'
 export type { EventDetailsInputDTO } from './EventDetailsInputDTO'
 export type { EventResponse } from './EventResponse'
 export type { EventSpeakerView } from './EventSpeakerView'
@@ -63,6 +65,7 @@ export type {
     ListEventsStatus200,
     ListEventsStatus422,
 } from './ListEvents'
+export type { ProgrammeItem } from './ProgrammeItem'
 export type { RegistrationCreateRequest } from './RegistrationCreateRequest'
 export type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
 export type { RegistrationResponse } from './RegistrationResponse'

@@ -6,6 +6,7 @@ import type { EventCatalogItem } from '../types/EventCatalogItem'
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
 import { fakeEventAvailability } from './createEventAvailability'
+import { fakeEventClassification } from './createEventClassification'
 
 export function fakeEventCatalogItem(
     options: FactoryOptions = {},
@@ -25,6 +26,15 @@ export function fakeEventCatalogItem(
         ]),
         currency: (options.faker ?? defaultFaker).helpers.fromRegExp(/^[A-Z]{3}$/),
         availability: fakeEventAvailability(options),
+        city: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventClassification(options),
+            null,
+        ]),
+        topic: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventClassification(options),
+            null,
+        ]),
+        endsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
     }
     return {
         ...defaultFakeData,

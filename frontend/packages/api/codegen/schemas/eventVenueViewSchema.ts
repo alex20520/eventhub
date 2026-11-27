@@ -4,5 +4,5 @@ import * as z from 'zod'
 
 export const eventVenueViewSchema = z.object({
     name: z.string(),
-    address: z.string().nullish(),
+    address: z.string().nullable(),
 })

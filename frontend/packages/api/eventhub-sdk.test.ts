@@ -9,7 +9,12 @@ const event = {
         sourceId: 'source/one',
         title: 'EventHub',
         description: 'Contract test',
-        programme: null,
+        programmeItems: null,
+        body: '',
+        city: null,
+        topic: null,
+        endsAt: null,
+        venue: null,
         amountMinor: 0,
         currency: null,
         registrationOpensAt: null,
@@ -77,6 +82,51 @@ describe('сгенерированный клиент EventHub', () => {
 
         expect(result.error).toBeUndefined()
         expect(result.data).toStrictEqual({ ...event, event: { ...content, speakers: expected } })
+    })
+
+    it.each([
+        ['9999-12-31T23:59:59-12:00', '9999-12-31T23:59:59-12:00'],
+        ['0001-01-01T00:00:00+14:00', '0001-01-01T00:00:00+14:00'],
+        ['0001-01-01T00:00:00Z', '0001-01-01T00:00:00Z'],
+        ['1900-01-01T00:00:00+05:30', '1900-01-01T00:00:00+05:30'],
+        ['0001-01-01T00:00:00Z', '0001-01-01T00:00:00+00:00'],
+        ['9999-12-31T12:00:00Z', '9999-12-31T15:00:00+03:00'],
+    ])('сохраняет момент пункта %s при чтении ответа с датой %s', async (source, startsAt) => {
+        const programmeItems = [{ id: 'boundary', startsAt, title: 'Доклад', description: null }]
+        const client = createClient({
+            fetch: async () =>
+                Response.json({ ...event, event: { ...event.event, programmeItems } }),
+        })
+        const result = await getEvent({ client, path: { sourceId: event.event.sourceId } })
+
+        expect(result.error).toBeUndefined()
+        expect(result.data?.event.programmeItems).toStrictEqual(programmeItems)
+        expect(Date.parse(result.data!.event.programmeItems![0]!.startsAt)).toBe(Date.parse(source))
+    })
+
+    it('отклоняет выход года пункта за диапазон RFC3339', async () => {
+        const programmeItems = [
+            {
+                id: 'boundary',
+                startsAt: '10000-01-01T11:59:59+00:00',
+                title: 'Доклад',
+                description: null,
+            },
+        ]
+        const client = createClient({
+            fetch: async () =>
+                Response.json({ ...event, event: { ...event.event, programmeItems } }),
+        })
+        const result = await getEvent({ client, path: { sourceId: event.event.sourceId } })
+
+        expect(result.data).toBeUndefined()
+        expect(result.error).toBeInstanceOf(z.ZodError)
+        expect(result.error).toHaveProperty('issues.0.path', [
+            'event',
+            'programmeItems',
+            0,
+            'startsAt',
+        ])
     })
 
     it('сохраняет прежний JSON-ответ 404 и бросает исключение по флагу', async () => {

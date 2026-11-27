@@ -6,18 +6,35 @@ import type { EventView } from '../types/EventView'
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
 import { fakeEventAvailability } from './createEventAvailability'
+import { fakeEventClassification } from './createEventClassification'
 import { fakeEventSpeakerView } from './createEventSpeakerView'
 import { fakeEventVenueView } from './createEventVenueView'
+import { fakeProgrammeItem } from './createProgrammeItem'
 
 export function fakeEventView(options: FactoryOptions = {}, data?: Partial<EventView>): EventView {
     const defaultFakeData = {
         sourceId: (options.faker ?? defaultFaker).string.alpha(),
         title: (options.faker ?? defaultFaker).string.alpha(),
         description: (options.faker ?? defaultFaker).string.alpha(),
+        body: (options.faker ?? defaultFaker).string.alpha(),
+        city: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventClassification(options),
+            null,
+        ]),
+        topic: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventClassification(options),
+            null,
+        ]),
         startsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        endsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         timezone: (options.faker ?? defaultFaker).string.alpha(),
         capacity: (options.faker ?? defaultFaker).number.int(),
-        programme: (options.faker ?? defaultFaker).string.alpha(),
+        programmeItems: (options.faker ?? defaultFaker).helpers.arrayElement([
+            (options.faker ?? defaultFaker).helpers.multiple(() => fakeProgrammeItem(options), {
+                count: { min: 0, max: 100 },
+            }),
+            null,
+        ]),
         amountMinor: (options.faker ?? defaultFaker).helpers.arrayElement([
             (options.faker ?? defaultFaker).number.int({ min: 0, max: 9007199254740991 }),
             (options.faker ?? defaultFaker).number
@@ -27,8 +44,6 @@ export function fakeEventView(options: FactoryOptions = {}, data?: Partial<Event
         currency: (options.faker ?? defaultFaker).helpers.fromRegExp(/^[A-Z]{3}$/),
         registrationOpensAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         availability: fakeEventAvailability(options),
-        titleEn: (options.faker ?? defaultFaker).string.alpha(),
-        descriptionEn: (options.faker ?? defaultFaker).string.alpha(),
         speakers: (options.faker ?? defaultFaker).helpers.multiple(() =>
             fakeEventSpeakerView(options),
         ),

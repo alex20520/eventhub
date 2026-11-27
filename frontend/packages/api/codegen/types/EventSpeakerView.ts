@@ -4,7 +4,5 @@ export type EventSpeakerView = {
     sourceId: string
     position: number
     name: string
-    bioRu?: string | null
-    bioEn?: string | null
     bio: string | null
 }

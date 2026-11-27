@@ -13,8 +13,6 @@ export function fakeEventSpeakerView(
         sourceId: (options.faker ?? defaultFaker).string.alpha(),
         position: (options.faker ?? defaultFaker).number.int(),
         name: (options.faker ?? defaultFaker).string.alpha(),
-        bioRu: (options.faker ?? defaultFaker).string.alpha(),
-        bioEn: (options.faker ?? defaultFaker).string.alpha(),
         bio: (options.faker ?? defaultFaker).string.alpha(),
     }
     return {

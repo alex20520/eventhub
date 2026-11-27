@@ -3,17 +3,23 @@
 import * as z from 'zod'
 
 import { eventAvailabilitySchema } from './eventAvailabilitySchema'
+import { eventClassificationSchema } from './eventClassificationSchema'
 import { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
 import { eventVenueViewSchema } from './eventVenueViewSchema'
+import { programmeItemSchema } from './programmeItemSchema'
 
 export const eventViewSchema = z.object({
     sourceId: z.string(),
     title: z.string(),
     description: z.string(),
+    body: z.string(),
+    city: z.union([eventClassificationSchema, z.null().nullable()]),
+    topic: z.union([eventClassificationSchema, z.null().nullable()]),
     startsAt: z.iso.datetime({ offset: true }),
+    endsAt: z.iso.datetime({ offset: true }).nullable(),
     timezone: z.string(),
     capacity: z.int(),
-    programme: z.string().nullable(),
+    programmeItems: z.union([z.array(programmeItemSchema).max(100), z.null().nullable()]),
     amountMinor: z
         .union([
             z.int().min(0).max(9007199254740991),
@@ -34,8 +40,6 @@ export const eventViewSchema = z.object({
         .nullable(),
     registrationOpensAt: z.iso.datetime({ offset: true }).nullable(),
     availability: eventAvailabilitySchema,
-    titleEn: z.string().nullish(),
-    descriptionEn: z.string().nullish(),
     speakers: z.array(eventSpeakerViewSchema).optional().default([]),
     venue: z.union([eventVenueViewSchema, z.null().nullable()]).optional(),
 })

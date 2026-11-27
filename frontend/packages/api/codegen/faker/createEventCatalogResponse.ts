@@ -5,6 +5,7 @@ import type { EventCatalogResponse } from '../types/EventCatalogResponse'
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
+import { fakeEventCatalogFilters } from './createEventCatalogFilters'
 import { fakeEventCatalogItem } from './createEventCatalogItem'
 import { fakeEventCatalogPagination } from './createEventCatalogPagination'
 
@@ -17,6 +18,7 @@ export function fakeEventCatalogResponse(
             fakeEventCatalogItem(options),
         ),
         pagination: fakeEventCatalogPagination(options),
+        filters: fakeEventCatalogFilters(options),
     }
     return {
         ...defaultFakeData,

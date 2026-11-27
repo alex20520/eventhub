@@ -10,7 +10,8 @@ import {
 import { describe, expect, it } from 'vitest'
 
 import { fakeEventView } from '~/packages/api/codegen/faker/createEventView'
-import { getMockResponse } from '~/packages/api/mock-client'
+
+import { getMockResponse } from './mock-client'
 
 const event = {
     sourceId: 'event-contract',
@@ -19,7 +20,13 @@ const event = {
     startsAt: '2030-01-01T12:00:00+03:00',
     timezone: 'Europe/Moscow',
     capacity: 10,
-    programme: null,
+    programmeItems: null,
+    body: '',
+    endsAt: null,
+    city: null,
+    topic: null,
+    speakers: [],
+    venue: null,
     amountMinor: 0,
     currency: null,
     registrationOpensAt: null,
@@ -76,7 +83,7 @@ describe('контракт цены события', () => {
 
 describe('обязательный остаток в деталях события', () => {
     it('принимает полный ответ с остатком', () => {
-        expect(eventViewSchema.parse(event).availability).toEqual(event.availability)
+        expect(eventViewSchema.parse(event).availability).toStrictEqual(event.availability)
     })
 
     it.each([undefined, null])(
@@ -95,13 +102,13 @@ describe('обязательный остаток в деталях событи
 })
 
 describe('размер страницы каталога', () => {
-    it.each([1, 2, 20, 30, 2147483647])('принимает применённый размер %i', (pageSize) => {
+    it.each([1, 2, 20, 30, 2_147_483_647])('принимает применённый размер %i', (pageSize) => {
         expect(
             eventCatalogPaginationSchema.parse({ page: 1, pageSize, totalItems: 0 }).pageSize,
         ).toBe(pageSize)
     })
 
-    it.each([0, -1, 1.5, 2147483648])('отклоняет недопустимый размер %s', (pageSize) => {
+    it.each([0, -1, 1.5, 2_147_483_648])('отклоняет недопустимый размер %s', (pageSize) => {
         expect(
             eventCatalogPaginationSchema.safeParse({ page: 1, pageSize, totalItems: 0 }).success,
         ).toBe(false)
@@ -111,9 +118,10 @@ describe('размер страницы каталога', () => {
         let requestedUrl = ''
         const client = createClient({
             fetch: async (input) => {
-                requestedUrl = String(input)
+                requestedUrl = input instanceof Request ? input.url : input.toString()
                 return Response.json({
                     items: [],
+                    filters: { cities: [], topics: [] },
                     pagination: { page: 2, pageSize: 3, totalItems: 0 },
                 })
             },
@@ -150,12 +158,78 @@ describe('моки каталога и деталей', () => {
         faker.seed(seed)
         faker.setDefaultRefDate('2026-01-01T00:00:00Z')
         const amounts = []
+
         for (let index = 0; index < 20; index += 1) {
             const value = fakeEventView({ faker })
             expect(eventViewSchema.safeParse(value).success).toBe(true)
             amounts.push(typeof value.amountMinor)
         }
+
         expect(amounts).toContain('number')
         expect(amounts).toContain('string')
+    })
+})
+
+describe('структурированный локализованный контракт', () => {
+    it.each(['body', 'programmeItems', 'city', 'topic', 'endsAt'])(
+        'требует поле деталей %s',
+        (field) => {
+            const incomplete = Object.fromEntries(
+                Object.entries(event).filter(([key]) => key !== field),
+            )
+            expect(eventViewSchema.safeParse(incomplete).success).toBe(false)
+        },
+    )
+
+    it.each(['city', 'topic', 'endsAt'])('требует поле каталога %s', (field) => {
+        const incomplete = Object.fromEntries(
+            Object.entries(event).filter(([key]) => key !== field),
+        )
+        expect(eventCatalogItemSchema.safeParse(incomplete).success).toBe(false)
+    })
+
+    it('сохраняет null, [] и упорядоченные пункты без строковой программы', () => {
+        for (const programmeItems of [
+            null,
+            [],
+            [
+                { id: 'late', startsAt: event.startsAt, title: '', description: '' },
+                { id: 'early', startsAt: event.startsAt, title: 'Talk', description: null },
+            ],
+        ]) {
+            const parsed = eventViewSchema.parse({ ...event, programmeItems })
+            expect(parsed.programmeItems).toStrictEqual(programmeItems)
+
+            for (const field of ['programme', 'titleEn', 'descriptionEn', 'translations']) {
+                expect(parsed).not.toHaveProperty(field)
+            }
+        }
+    })
+
+    it('требует все поля пункта и оба варианта фильтров', () => {
+        for (const field of ['id', 'startsAt', 'title', 'description']) {
+            const complete = {
+                id: 'talk',
+                startsAt: event.startsAt,
+                title: 'Talk',
+                description: null,
+            }
+            const item = Object.fromEntries(
+                Object.entries(complete).filter(([key]) => key !== field),
+            )
+            expect(eventViewSchema.safeParse({ ...event, programmeItems: [item] }).success).toBe(
+                false,
+            )
+        }
+
+        expect(
+            eventCatalogResponseSchema.safeParse({
+                items: [],
+                pagination: { page: 1, pageSize: 20, totalItems: 0 },
+            }).success,
+        ).toBe(false)
+        expect(eventViewSchema.safeParse({ ...event, city: { code: 'moscow' } }).success).toBe(
+            false,
+        )
     })
 })

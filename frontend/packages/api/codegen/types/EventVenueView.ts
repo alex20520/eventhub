@@ -2,5 +2,5 @@
 
 export type EventVenueView = {
     name: string
-    address?: string | null
+    address: string | null
 }

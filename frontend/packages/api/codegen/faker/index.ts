@@ -20,10 +20,12 @@ export {
 } from './createCreateSession'
 export { fakeErrorResponse } from './createErrorResponse'
 export { fakeEventAvailability } from './createEventAvailability'
+export { fakeEventCatalogFilters } from './createEventCatalogFilters'
 export { fakeEventCatalogInputDto } from './createEventCatalogInputDTO'
 export { fakeEventCatalogItem } from './createEventCatalogItem'
 export { fakeEventCatalogPagination } from './createEventCatalogPagination'
 export { fakeEventCatalogResponse } from './createEventCatalogResponse'
+export { fakeEventClassification } from './createEventClassification'
 export { fakeEventDetailsInputDto } from './createEventDetailsInputDTO'
 export { fakeEventResponse } from './createEventResponse'
 export { fakeEventSpeakerView } from './createEventSpeakerView'
@@ -50,6 +52,7 @@ export {
     fakeListEventsStatus200,
     fakeListEventsStatus422,
 } from './createListEvents'
+export { fakeProgrammeItem } from './createProgrammeItem'
 export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
 export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'
 export { fakeRegistrationResponse } from './createRegistrationResponse'

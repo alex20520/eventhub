@@ -2,10 +2,12 @@
 
 import * as z from 'zod'
 
+import { eventCatalogFiltersSchema } from './eventCatalogFiltersSchema'
 import { eventCatalogItemSchema } from './eventCatalogItemSchema'
 import { eventCatalogPaginationSchema } from './eventCatalogPaginationSchema'
 
 export const eventCatalogResponseSchema = z.object({
     items: z.array(eventCatalogItemSchema),
     pagination: eventCatalogPaginationSchema,
+    filters: eventCatalogFiltersSchema,
 })

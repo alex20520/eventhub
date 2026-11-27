@@ -3,6 +3,7 @@
 import * as z from 'zod'
 
 import { eventAvailabilitySchema } from './eventAvailabilitySchema'
+import { eventClassificationSchema } from './eventClassificationSchema'
 
 export const eventCatalogItemSchema = z.object({
     sourceId: z.string(),
@@ -29,4 +30,7 @@ export const eventCatalogItemSchema = z.object({
         .regex(/^[A-Z]{3}$/)
         .nullable(),
     availability: eventAvailabilitySchema,
+    city: z.union([eventClassificationSchema, z.null().nullable()]),
+    topic: z.union([eventClassificationSchema, z.null().nullable()]),
+    endsAt: z.iso.datetime({ offset: true }).nullable(),
 })

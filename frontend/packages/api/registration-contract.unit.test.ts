@@ -23,7 +23,7 @@ describe('Контракт регистрации в SDK', () => {
             code: 'registration_not_open',
             details: { registration_opens_at: '2030-01-01T10:00:00+03:00' },
         },
-    ])('сохраняет данные ошибки $code и HTTP-заголовки', async ({ status, code, details }) => {
+    ])('сохраняет данные ошибки $code и HTTP-заголовки', async ({ code, details, status }) => {
         const error = { code, message: 'Rejected', requestId: 'request-one', details }
         const client = createClient({
             fetch: async (_url, init) => {
@@ -42,9 +42,9 @@ describe('Контракт регистрации в SDK', () => {
             headers: { Authorization: 'Bearer token', 'Idempotency-Key': 'retry-key' },
         })
 
-        expect(result.error).toEqual({ error })
+        expect(result.error).toStrictEqual({ error })
         expect(result.response?.status).toBe(status)
-        if (status === 429) expect(result.response?.headers.get('retry-after')).toBe('10')
+        expect(result.response?.headers.get('retry-after')).toBe(status === 429 ? '10' : null)
     })
 
     it('принимает дополнительные поля доступности события', () => {
@@ -53,7 +53,11 @@ describe('Контракт регистрации в SDK', () => {
             sourceId: 'event',
             title: 'Event',
             description: '',
-            programme: null,
+            programmeItems: null,
+            body: '',
+            endsAt: null,
+            city: null,
+            topic: null,
             amountMinor: 0,
             currency: null,
             registrationOpensAt: null,
