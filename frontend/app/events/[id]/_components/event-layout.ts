@@ -16,7 +16,7 @@ export const eventHeroClassName = cn(`
 `)
 
 export const eventHeroGridClassName = cn(`
-    relative z-1 grid grid-cols-1 items-start gap-12
+    relative z-1 grid grid-cols-1 items-stretch gap-12
     md:grid-cols-[minmax(0,1fr)_160px]
 `)
 

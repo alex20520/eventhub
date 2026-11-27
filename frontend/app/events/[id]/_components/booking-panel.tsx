@@ -20,14 +20,14 @@ export interface BookingPanelProps {
 
 function seatsMeterTone(availability: BookingAvailability, available: number) {
     if (availability === 'soldOut' || availability === 'closed') {
-        return 'bg-danger'
+        return 'bg-(--danger)'
     }
 
     if (available <= 8) {
-        return 'bg-warning'
+        return 'bg-(--warning)'
     }
 
-    return 'bg-success'
+    return 'bg-(--success)'
 }
 
 function BookingActions({

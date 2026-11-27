@@ -14,6 +14,7 @@ import {
     eventHeroClassName,
     eventHeroGridClassName,
 } from '@/events/[id]/_components/event-layout'
+import { EventProgramme } from '@/events/[id]/_components/event-programme'
 import { bookingAvailability } from '@/events/[id]/event-booking'
 
 export interface EventDetailsProps extends Omit<EventView, 'sourceId'> {
@@ -69,14 +70,14 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
             </nav>
             <header className={eventHeroClassName}>
                 <div className={eventHeroGridClassName}>
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 flex-col">
                         <h1 className={`
                             mb-7 max-w-212.5 font-display text-hero-mobile leading-[1.13]
                             font-normal tracking-(--eventhub-tracking-hero) wrap-anywhere
                             md:text-hero
                         `}>{event.title}</h1>
                         <div className={`
-                            flex flex-wrap gap-x-6 gap-y-3 text-sm
+                            mt-auto flex flex-wrap gap-x-6 gap-y-3 text-sm
                             text-(--eventhub-hero-ink)
                         `}>
                             <p className="flex items-start gap-2">
@@ -111,7 +112,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                         </div>
                     </div>
                     <div aria-hidden="true" className={`
-                        hidden rounded-md border border-current/30 px-3 py-5 text-center
+                        hidden self-start rounded-md border border-current/30 px-3 py-5 text-center
                         md:grid
                     `}>
                         <span className="font-display text-[64px] leading-none">
@@ -150,9 +151,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                             `} id="event-programme">
                                 {labels.event.programme}
                             </h2>
-                            <p className="whitespace-pre-wrap text-muted-foreground">
-                                {event.programme}
-                            </p>
+                            <EventProgramme programme={event.programme} />
                         </section>
                     ) : null}
                     {event.speakers?.length ? (
