@@ -10,7 +10,7 @@ x-event-worker: &event_worker
     DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
     BITRIX_API_URL: http://bitrix/local/api/events.php
     BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
-  restart: on-failure
+  restart: "on-failure:3"
   depends_on:
     postgres:
       condition: service_healthy
@@ -122,7 +122,7 @@ services:
       BITRIX_WEBHOOK_URL: http://api:8000/_internal/bitrix/content-notifications
       BITRIX_DELIVERY_INTERVAL: ${BITRIX_DELIVERY_INTERVAL:-10}
     command: [php, /opt/eventhub/deliver.php]
-    restart: on-failure
+    restart: "on-failure:3"
     depends_on: [bitrix, api]
 
   event-import-worker:
@@ -146,7 +146,7 @@ services:
       DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
       MAILER_DSN: smtp://smtp:1025
     command: [php, bin/console, app:email:work]
-    restart: on-failure
+    restart: "on-failure:3"
     depends_on:
       postgres:
         condition: service_healthy

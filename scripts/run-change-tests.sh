@@ -3,7 +3,7 @@
 # Проект eventhub-ecr-test: своя сеть и свои тома, порты на хост не публикуются —
 # работающий стенд eventhub-doubles не затрагивается. Коммитов и слияний нет.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 
 project=${EVENTHUB_TEST_PROJECT:-eventhub-ecr-test}
 export EVENTHUB_TEST_NETWORK=${EVENTHUB_TEST_NETWORK:-$project}
@@ -18,6 +18,28 @@ exec > >(tee -a "$LOG") 2>&1
 echo "Лог прогона: $LOG"
 
 COMPOSE=(docker compose -p "$project" -f docker-compose.test.yml)
+
+cleanup() {
+    local status=$? cleanup_status
+    trap - EXIT
+    # При вложенном запуске стенд нужен внешнему сценарию; он отвечает за down.
+    if [[ ${EVENTHUB_TEST_EXTERNAL_CLEANUP:-0} != 1 ]]; then
+        if "${COMPOSE[@]}" --profile '*' down --remove-orphans; then
+            :
+        else
+            cleanup_status=$?
+            printf 'FAIL: cleanup of %s (exit %s)\n' "$project" "$cleanup_status" >&2
+            if (( status == 0 )); then
+                status=$cleanup_status
+            fi
+        fi
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 PASS=0
 FAIL=0
 
@@ -37,11 +59,20 @@ step() {
 }
 
 step 'Запуск изолированного стенда'
-"${COMPOSE[@]}" up -d --wait
-check 'стенд поднялся (postgres, bitrix-db, bitrix, api)' $?
+if "${COMPOSE[@]}" up -d --wait; then
+    check 'стенд поднялся (postgres, bitrix-db, bitrix, api)' 0
+else
+    status=$?
+    check 'стенд поднялся (postgres, bitrix-db, bitrix, api)' "$status"
+    exit "$status"
+fi
 
 step 'Подготовка ядра Битрикса'
 if ! "${COMPOSE[@]}" exec -T bitrix test -f /var/www/html/bitrix/modules/main/install/wizard/wizard.php; then
+    # Reuse the same pinned archive as the programme acceptance when available.
+    if [[ -f .cache/bitrix-standard.tar.gz ]]; then
+        "${COMPOSE[@]}" cp .cache/bitrix-standard.tar.gz bitrix:/tmp/eventhub-bitrix-standard.tar.gz || exit
+    fi
     if ! "${COMPOSE[@]}" exec -T bitrix sh /opt/eventhub/prepare.sh; then
         echo 'Не удалось подготовить дистрибутив Битрикса на тестовом стенде' >&2
         exit 1
@@ -76,7 +107,9 @@ JOURNAL_MIGRATIONS_2=$(bx_sql 'SELECT VERSION FROM b_eventhub_migration ORDER BY
 CHECK_RC=$?
 check "повтор миграций идемпотентен (набор $(echo "$EXPECTED_MIGRATIONS" | wc -l) версий неизменён)" "$CHECK_RC"
 SEED_OUT=$("${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/seed.php 2>&1)
+SEED_RC=$?
 echo "$SEED_OUT" | tail -2
+check 'seed Битрикса завершился без ошибок' "$SEED_RC"
 check 'seed Битрикса выполнен (7 объектов)' "$([ "$(bx_sql 'SELECT COUNT(*) FROM b_iblock_element')" -ge 7 ]; echo $?)"
 
 step 'Обработчики уведомлений: успешные и отклонённые сохранения'
@@ -93,13 +126,16 @@ check 'повторный экспорт байт-в-байт стабилен' 
 
 step 'Сценарий AC-F08-RELATED-CONTENT-01: общий объект и редакторская правка'
 RELATED_OUT=$("${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/related-content-check.php 2>&1)
+RELATED_RC=$?
 echo "$RELATED_OUT" | tail -5
-check 'правки общего спикера/площадки ревизуют только связанные события' "$(echo "$RELATED_OUT" | grep -q 'Related-content checks passed'; echo $?)"
+check 'правки общего спикера/площадки ревизуют только связанные события без потери свойств' "$RELATED_RC"
 
 step 'Повтор seed сохраняет редакторские правки'
 # Снапшот после правок: повторный seed должен сохранить ровно это состояние.
-"${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/export-check.php initial >/dev/null
-"${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/seed.php >/dev/null
+"${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/export-check.php initial
+check 'снимок перед повторным seed корректен' $?
+"${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/seed.php
+check 'повторный seed завершился успешно' $?
 "${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/export-check.php compare
 check 'повторный seed не дублирует объекты и сохраняет правки' $?
 
@@ -165,7 +201,8 @@ step 'Сценарий организатора: веб-админка, два �
 UI_LOGIN=$("${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/ui-admin-check.php login 2>&1)
 echo "$UI_LOGIN" | tail -2
 check 'организатор вошёл в веб-админку по форме под своей учёткой' "$(echo "$UI_LOGIN" | grep -q 'UI-LOGIN OK'; echo $?)"
-DEMO_ID=$(pg_query "SELECT source_id FROM event_content WHERE title LIKE 'Frontend Meetup%' LIMIT 1")
+DEMO_ID=$(bx_sql "SELECT e.ID FROM b_iblock_element e JOIN b_iblock b ON b.ID = e.IBLOCK_ID WHERE b.XML_ID = 'eventhub-events' AND e.XML_ID = 'eventhub-demo'")
+[[ "$DEMO_ID" =~ ^[1-9][0-9]*$ ]] || exit 1
 UI_CAP=$("${COMPOSE[@]}" exec -T bitrix php /opt/eventhub/acceptance/ui-admin-check.php save-capacity 57 2>&1)
 echo "$UI_CAP" | tail -2
 check 'вместимость изменена отдельным сохранением (форма → экспорт)' "$(echo "$UI_CAP" | grep -q 'UI-SAVE-CAPACITY OK'; echo $?)"
@@ -197,7 +234,6 @@ echo "pg_published_flag=${PUB_PG} pg_capacity=${CAP_PG}"
 check 'снятие публикации отражено в PostgreSQL при сохранённой вместимости' $?
 
 step 'Проекция назначения организатора в Identity'
-DEMO_ID=$(pg_query "SELECT source_id FROM event_content WHERE title LIKE 'Frontend Meetup%' LIMIT 1")
 ORG_USER_ID=$("${COMPOSE[@]}" exec -T bitrix php -r 'require "/opt/eventhub/bootstrap.php"; $row = \Bitrix\Main\Application::getConnection()->query("SELECT ID FROM b_user WHERE LOGIN = '\''organizer'\''")->fetch(); echo (int) ($row["ID"] ?? 0);')
 ASSIGNED_ORG=$(pg_query "SELECT organizer_source_id FROM organizer_assignment WHERE event_id = '${DEMO_ID}'")
 echo "demo=${DEMO_ID} bitrix_organizer=${ORG_USER_ID} projected=${ASSIGNED_ORG}"

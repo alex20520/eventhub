@@ -103,7 +103,8 @@ event_is_hidden() {
 printf 'Isolated delivery stand: %s\n' "$project"
 # Prepare empty databases before starting the consumers.
 "${compose[@]}" up -d --wait postgres bitrix-db bitrix api
-bash scripts/run-change-tests.sh
+# Этот сценарий владеет стендом и убирает его своим EXIT trap.
+EVENTHUB_TEST_EXTERNAL_CLEANUP=1 bash scripts/run-change-tests.sh
 "${compose[@]}" up -d --wait
 
 before=$("${compose[@]}" exec -T bitrix php /opt/eventhub/acceptance/ui-admin-check.php show)

@@ -83,8 +83,8 @@ if action == "up" and up_number == 2 and mode == "bootstrap-up-failure":
     sys.exit(29)
 if action == "exec" and mode == "exec-failure":
     sys.exit(41)
-if action == "exec" and mode == "sigterm":
-    os.kill(os.getppid(), signal.SIGTERM)
+if action == "exec" and mode in {"sigterm", "sigint"}:
+    os.kill(os.getppid(), signal.SIGTERM if mode == "sigterm" else signal.SIGINT)
     sys.exit(0)
 
 state_path = Path(os.environ["FAKE_DOCKER_STATE"])
@@ -147,6 +147,7 @@ record = {
     "argv": sys.argv[1:],
     "project": os.environ.get("EVENTHUB_TEST_PROJECT"),
     "network": os.environ.get("EVENTHUB_TEST_NETWORK"),
+    "external_cleanup": os.environ.get("EVENTHUB_TEST_EXTERNAL_CLEANUP"),
 }
 with Path(os.environ["FAKE_BASH_LOG"]).open("a", encoding="utf-8") as stream:
     stream.write(json.dumps(record, ensure_ascii=True) + "\n")
@@ -199,10 +200,12 @@ print(path)
 ''',
         )
 
-    def run_delivery(self, name, docker_mode, bash_mode="exec", extra_env=None):
+    def run_delivery(self, name, docker_mode, bash_mode="exec", extra_env=None,
+                     script="scripts/check-event-delivery.sh"):
         environment = os.environ.copy()
         environment.pop("EVENTHUB_TEST_PROJECT", None)
         environment.pop("EVENTHUB_TEST_NETWORK", None)
+        environment.pop("EVENTHUB_TEST_EXTERNAL_CLEANUP", None)
         environment.update(
             {
                 "PATH": str(self.bin) + os.pathsep + environment.get("PATH", ""),
@@ -220,7 +223,7 @@ print(path)
         if extra_env:
             environment.update(extra_env)
         return subprocess.run(
-            [REAL_BASH, "scripts/check-event-delivery.sh"],
+            [REAL_BASH, script],
             cwd=self.sandbox,
             env=environment,
             text=True,
@@ -345,6 +348,7 @@ print(path)
         self.assertEqual(1, len(bootstrap_calls), bootstrap_calls)
         self.assertEqual(project, bootstrap_calls[0]["project"])
         self.assertEqual(network, bootstrap_calls[0]["network"])
+        self.assertEqual("1", bootstrap_calls[0]["external_cleanup"])
         self.assert_cleanup(records, project, network)
         self.assert_no_worker_start(records)
 
@@ -378,11 +382,83 @@ print(path)
     def test_delivery_workers_retry_only_three_failures(self):
         import yaml
 
-        compose_path = REPO_ROOT / "docker-compose.test.yml"
-        document = yaml.safe_load(compose_path.read_text(encoding="utf-8"))
-        for service in ("email-worker", "bitrix-delivery", "event-import-worker"):
-            with self.subTest(service=service):
-                self.assertEqual("on-failure:3", document["services"][service]["restart"])
+        for filename, services in (
+            ("docker-compose.test.yml", ("email-worker", "bitrix-delivery", "event-import-worker")),
+            ("docker-compose.app.yml", ("email-worker", "bitrix-delivery", "event-import-worker", "event-reconcile")),
+        ):
+            document = yaml.safe_load((REPO_ROOT / filename).read_text(encoding="utf-8"))
+            for service in services:
+                with self.subTest(filename=filename, service=service):
+                    self.assertEqual("on-failure:3", document["services"][service]["restart"])
+
+    def test_standalone_up_failure_cleans_up_without_deleting_volumes(self):
+        result = self.run_delivery("standalone-up", "up-failure", script="scripts/run-change-tests.sh")
+
+        self.assertEqual(23, result.returncode, result.stderr)
+        records = self.read_log("standalone-up")
+        self.assertEqual(["up", "down"], [self.action(record) for record in records])
+        down = records[-1]
+        self.assertEqual("eventhub-ecr-test", self.compose_project(down))
+        self.assertEqual("eventhub-ecr-test", down["network"])
+        self.assertIn("--remove-orphans", down["argv"])
+        self.assertIn("*", down["argv"])
+        self.assertNotIn("--volumes", down["argv"])
+        self.assertNotIn("-v", down["argv"])
+
+    def test_standalone_cleanup_failure_preserves_initial_error(self):
+        result = self.run_delivery("standalone-both", "up-and-cleanup-failure", script="scripts/run-change-tests.sh")
+
+        self.assertEqual(23, result.returncode, result.stderr)
+        self.assertIn("FAIL: cleanup of eventhub-ecr-test (exit 17)", result.stdout + result.stderr)
+        self.assertEqual(["up", "down"], [self.action(record) for record in self.read_log("standalone-both")])
+
+    def test_standalone_signals_clean_up_and_preserve_signal_status(self):
+        for mode, status in (("sigterm", 143), ("sigint", 130)):
+            with self.subTest(mode=mode):
+                result = self.run_delivery(mode, mode, script="scripts/run-change-tests.sh")
+
+                self.assertEqual(status, result.returncode, result.stderr)
+                records = self.read_log(mode)
+                self.assertEqual("down", self.action(records[-1]))
+                self.assertEqual(1, len(self.records_for(records, "down")))
+
+    def test_standalone_preparation_failure_cleans_up_custom_project(self):
+        result = self.run_delivery(
+            "standalone-exec", "exec-failure", script="scripts/run-change-tests.sh",
+            extra_env={"EVENTHUB_TEST_PROJECT": "custom-project", "EVENTHUB_TEST_NETWORK": "custom-network"},
+        )
+
+        self.assertEqual(1, result.returncode, result.stderr)
+        records = self.read_log("standalone-exec")
+        downs = self.records_for(records, "down")
+        self.assertEqual(1, len(downs))
+        self.assertEqual("custom-project", self.compose_project(downs[0]))
+        self.assertEqual("custom-network", downs[0]["network"])
+        self.assertEqual(downs[0], records[-1])
+
+    def test_standalone_preparation_reuses_cached_pinned_archive(self):
+        archive = self.sandbox / ".cache" / "bitrix-standard.tar.gz"
+        archive.parent.mkdir()
+        archive.write_bytes(b"fixture archive; the real prepare script checks its hash")
+
+        result = self.run_delivery(
+            "cached-archive", "exec-failure", script="scripts/run-change-tests.sh",
+        )
+
+        self.assertEqual(1, result.returncode, result.stderr)
+        records = self.read_log("cached-archive")
+        copies = [record for record in records if "cp" in record["argv"]]
+        self.assertEqual(1, len(copies), records)
+        self.assertEqual(
+            ["cp", ".cache/bitrix-standard.tar.gz", "bitrix:/tmp/eventhub-bitrix-standard.tar.gz"],
+            copies[0]["argv"][-3:],
+        )
+        preparations = [
+            record for record in records if "/opt/eventhub/prepare.sh" in record["argv"]
+        ]
+        self.assertEqual(1, len(preparations))
+        self.assertLess(records.index(copies[0]), records.index(preparations[0]))
+        self.assertEqual("down", self.action(records[-1]))
 
     @unittest.skipUnless(YAML_AVAILABLE, "A structured YAML parser is not available")
     def test_compose_networks_allow_docker_to_allocate_addresses(self):
