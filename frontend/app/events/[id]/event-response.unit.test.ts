@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { eventFixture } from '#/tests/fixtures/catalog/event'
 import { eventResponseSchema } from '@/events/[id]/event-response'
 
 function eventResponse(timezone: string) {
     return {
         schemaVersion: 1,
-        event: {
-            sourceId: 'one',
-            title: 'EventHub',
-            description: 'Event description',
-            startsAt: '2026-12-10T10:00:00+03:00',
-            timezone,
-            capacity: 120,
-        },
+        event: eventFixture({ timezone }),
     }
 }
 
@@ -30,7 +24,17 @@ describe('контракт мероприятия для отображения'
             const result = eventResponseSchema.safeParse(eventResponse(timezone))
 
             expect(result.success).toBe(false)
-            expect(result.error?.issues[0]?.path).toStrictEqual(['event', 'timezone'])
+            expect(JSON.stringify(result.error?.issues)).toContain('timezone')
         },
     )
+})
+
+describe('совместимость ответа снятия', () => {
+    it.each([
+        { error: 'event_not_found' },
+        { status: 'unpublished' },
+        { schemaVersion: 1, event: eventFixture(), status: 'unexpected' },
+    ])('отклоняет тело вне контракта', (body) => {
+        expect(eventResponseSchema.safeParse(body).success).toBe(false)
+    })
 })

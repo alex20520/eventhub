@@ -1,14 +1,10 @@
+import { zEventResponse } from '@repo/api/schemas'
 import { z } from 'zod'
 
-export const eventResponseSchema = z.object({
+const publishedEventResponseSchema = zEventResponse.extend({
     schemaVersion: z.literal(1),
-    event: z.object({
-        sourceId: z.string(),
-        title: z.string(),
-        titleEn: z.string().nullish(),
-        description: z.string(),
-        descriptionEn: z.string().nullish(),
-        startsAt: z.iso.datetime({ offset: true }),
+    status: z.never().optional(),
+    event: zEventResponse.shape.event.extend({
         timezone: z.string().refine((timeZone) => {
             try {
                 Intl.DateTimeFormat('en', { timeZone })
@@ -17,25 +13,22 @@ export const eventResponseSchema = z.object({
                 return false
             }
         }, 'Unsupported event time zone'),
-        capacity: z.number().int().nonnegative(),
-        speakers: z
-            .array(
-                z.object({
-                    sourceId: z.string(),
-                    position: z.number().int(),
-                    name: z.string(),
-                    bioRu: z.string().nullable(),
-                    bioEn: z.string().nullable(),
-                }),
-            )
-            .optional(),
-        venue: z
-            .object({
-                name: z.string(),
-                address: z.string().nullable(),
-            })
-            .nullish(),
     }),
 })
 
-export type EventView = z.infer<typeof eventResponseSchema>['event']
+/**
+ * Migration adapter: deploy before the SDK/API introduces the unpublished union. Generated files
+ * remain the source of the full event contract.
+ */
+export const eventResponseSchema = z.union([
+    publishedEventResponseSchema,
+    z
+        .object({
+            schemaVersion: z.literal(1),
+            status: z.literal('unpublished'),
+            event: publishedEventResponseSchema.shape.event.optional(),
+        })
+        .strict(),
+])
+
+export type EventView = z.infer<typeof publishedEventResponseSchema>['event']

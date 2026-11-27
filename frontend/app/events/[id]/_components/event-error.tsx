@@ -1,7 +1,9 @@
+import type { Locale, Messages } from '#/i18n/messages'
+
 import { Button, buttonVariants } from '@repo/core/button'
 import Link from 'next/link'
 
-import type { Messages } from '#/i18n/messages'
+import { localizedPath } from '#/i18n/paths'
 
 import { EventSystemState } from './event-system-state'
 
@@ -9,30 +11,43 @@ export default function EventError({
     cabinet,
     id,
     labels,
+    locale = 'ru',
     requestId,
 }: {
     cabinet: string
     id: string
     labels: Messages['error']
+    locale?: Locale
     requestId: string
 }) {
     return (
         <EventSystemState
-            actions={(
+            actions={
                 <>
-                    <form action={`/events/${encodeURIComponent(id)}`} method="get">
+                    <form
+                        action={localizedPath(`/events/${encodeURIComponent(id)}`, locale)}
+                        method="get"
+                    >
                         <Button type="submit">{labels.retry}</Button>
                     </form>
-                    <Link className={buttonVariants({ className: 'hover:bg-muted', variant: 'outline' })} href="/cabinet">
+                    <Link
+                        className={buttonVariants({
+                            className: 'hover:bg-muted',
+                            variant: 'outline',
+                        })}
+                        href={localizedPath('/cabinet', locale)}
+                    >
                         {cabinet}
                     </Link>
                 </>
-            )}
+            }
             code={500}
             title={labels.title}
         >
             <p>{labels.text}</p>
-            <p>{labels.requestId}: <code>{requestId}</code></p>
+            <p>
+                {labels.requestId}: <code>{requestId}</code>
+            </p>
         </EventSystemState>
     )
 }
