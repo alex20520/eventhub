@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * Acceptance checks for the protected Bitrix export of the relational event
- * content change. Runs as plain PHP CLI inside the bitrix container (no CMS
- * bootstrap): modes "initial" validate structure and save a snapshot,
+ * content change. Uses the CMS only to resolve stable fixture XML_IDs; the
+ * snapshots are fetched over protected HTTP. Modes "initial" save a snapshot,
  * "stable" checks byte-identical re-exports, "compare" checks that a repeat
  * seed kept the editorial changes.
  */
@@ -13,6 +13,8 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') {
     throw new RuntimeException('CLI-only');
 }
+
+require dirname(__DIR__).'/bootstrap.php';
 
 $mode = $argv[1] ?? 'initial';
 $url = 'http://localhost/local/api/events.php';
@@ -65,9 +67,9 @@ if (2 !== ($document['schemaVersion'] ?? null) || !is_array($document['items']) 
     exit(1);
 }
 
-$byTitle = [];
+$byId = [];
 foreach ($document['items'] as $item) {
-    foreach (['sourceId', 'sourceVersion', 'published', 'startsAt', 'timezone', 'capacity', 'format', 'cityCode', 'topicCode', 'translations', 'venue', 'speakers'] as $key) {
+    foreach (['sourceId', 'sourceVersion', 'published', 'startsAt', 'timezone', 'capacity', 'format', 'cityCode', 'topicCode', 'translations', 'venue', 'speakers', 'programmeItems'] as $key) {
         if (!array_key_exists($key, $item)) {
             $fail("item {$item['sourceId']} misses key {$key}");
         }
@@ -81,42 +83,51 @@ foreach ($document['items'] as $item) {
     if (!in_array($item['timezone'] ?? '', \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
         $fail("item {$item['sourceId']} has an unknown IANA timezone");
     }
-    $byTitle[$item['translations']['ru']['title'] ?? ''] = $item;
+    $byId[$item['sourceId']] = $item;
 }
 
-$expectEvent = static function (string $title, array $checks) use ($byTitle, $fail): void {
-    if (!isset($byTitle[$title])) {
-        $fail('expected event "'.$title.'" is missing from the export');
+$eventsBlock = CIBlock::GetList([], ['XML_ID' => 'eventhub-events'])->Fetch();
+if (!$eventsBlock) {
+    throw new RuntimeException('eventhub-events fixture block is missing');
+}
+$expectEvent = static function (string $xmlId, array $checks) use ($eventsBlock, $byId, $fail): void {
+    $element = CIBlockElement::GetList([], [
+        'IBLOCK_ID' => (int) $eventsBlock['ID'], '=XML_ID' => $xmlId,
+    ], false, false, ['ID'])->Fetch();
+    $item = $element ? ($byId[(string) $element['ID']] ?? null) : null;
+    if ($item === null) {
+        $fail('expected event "'.$xmlId.'" is missing from the export');
 
         return;
     }
-    $item = $byTitle[$title];
     foreach ($checks as $label => $predicate) {
         if (!$predicate($item)) {
-            $fail("event \"{$title}\": {$label}");
+            $fail("event \"{$xmlId}\": {$label}");
         }
     }
 };
 
-// The related-content check renames the demo event before the repeat-seed run.
-$demoTitle = 'compare' === $mode ? 'Frontend Meetup (edited)' : 'Frontend Meetup';
-$expectEvent($demoTitle, [
+$expectEvent('eventhub-demo', [
     'published' => static fn (array $i): bool => true === $i['published'],
     'venue in Moscow timezone' => static fn (array $i): bool => null !== $i['venue'] && 'Europe/Moscow' === $i['venue']['timezone'],
     'one speaker at position 0' => static fn (array $i): bool => 1 === count($i['speakers']) && 0 === $i['speakers'][0]['position'],
     'speaker has own version' => static fn (array $i): bool => is_int($i['speakers'][0]['sourceVersion'] ?? null),
-    'partial EN: title present, description null' => static fn (array $i): bool => null !== $i['translations']['en']['title'] && null === $i['translations']['en']['description'],
+    'own EN title and summary, missing EN body' => static fn (array $i): bool => 'Frontend Meetup' === $i['translations']['en']['title']
+        && 'Practical accessibility and frontend development.' === $i['translations']['en']['description']
+        && null === $i['translations']['en']['body'],
+    'partial programme translation stays raw' => static fn (array $i): bool => 'Registration' === ($i['programmeItems'][0]['translations']['en']['title'] ?? null)
+        && null === $i['programmeItems'][0]['translations']['en']['description'],
 ]);
 
-$expectEvent('Backend Conference', [
+$expectEvent('eventhub-paid', [
     'price in minor units' => static fn (array $i): bool => 250000 === $i['priceAmountMinor'] && 'RUB' === $i['priceCurrency'],
     'registration opens earlier' => static fn (array $i): bool => null !== $i['registrationOpensAt'],
     'two speakers ordered' => static fn (array $i): bool => 2 === count($i['speakers']) && [0, 1] === array_column($i['speakers'], 'position'),
     'venue in Vladivostok timezone' => static fn (array $i): bool => null !== $i['venue'] && 'Asia/Vladivostok' === $i['venue']['timezone'],
-    'full EN translation' => static fn (array $i): bool => null !== $i['translations']['en']['description'],
+    'full EN body preserved' => static fn (array $i): bool => null !== $i['translations']['en']['body'],
 ]);
 
-$expectEvent('Design Sprint', [
+$expectEvent('eventhub-unpublished', [
     'explicitly unpublished' => static fn (array $i): bool => false === $i['published'],
     'no venue link' => static fn (array $i): bool => null === $i['venue'],
 ]);
@@ -141,32 +152,18 @@ switch ($mode) {
             break;
         }
         $before = json_decode($previous, true, 512, JSON_THROW_ON_ERROR);
-        $afterByTitle = [];
-        foreach ($document['items'] as $item) {
-            $afterByTitle[$item['translations']['ru']['title'] ?? ''] = $item;
-        }
         if (count($before['items']) !== count($document['items'])) {
             $fail('repeat seed changed the number of exported events');
         }
         foreach ($before['items'] as $old) {
-            $new = $afterByTitle[$old['translations']['ru']['title']] ?? null;
-            if (null === $new) {
-                // The demo event title is edited by the acceptance run: look it up by sourceId.
-                foreach ($document['items'] as $candidate) {
-                    if ($candidate['sourceId'] === $old['sourceId']) {
-                        $new = $candidate;
-
-                        break;
-                    }
-                }
-            }
+            $new = $byId[$old['sourceId']] ?? null;
             if (null === $new) {
                 $fail('repeat seed dropped event '.$old['sourceId']);
 
                 continue;
             }
-            foreach (['startsAt', 'timezone', 'capacity', 'format', 'cityCode', 'topicCode', 'priceAmountMinor', 'priceCurrency', 'registrationOpensAt', 'translations'] as $key) {
-                if ($old[$key] !== $new[$key]) {
+            foreach ($old as $key => $value) {
+                if (!array_key_exists($key, $new) || $value !== $new[$key]) {
                     $fail('repeat seed changed field '.$key.' of event '.$old['sourceId']);
                 }
             }

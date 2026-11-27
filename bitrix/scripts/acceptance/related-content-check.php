@@ -49,64 +49,95 @@ $versions = static function (array $items): array {
     return $map;
 };
 
-$exportByTitle = static function (array $items): array {
+$exportById = static function (array $items): array {
     $map = [];
     foreach ($items as $item) {
-        $map[$item['translations']['ru']['title']] = $item;
+        $map[$item['sourceId']] = $item;
     }
 
     return $map;
 };
 
 /**
- * CIBlockElement::Update() with PROPERTY_VALUES replaces the whole property
- * set, so an editorial edit must pass back every current value and change
- * only the targeted codes.
+ * Update only the targeted properties. Unrelated storage rows, chunk metadata
+ * and relation order must survive without being decoded or rewritten.
  *
  * @param array{fields?: array<string, mixed>, properties: array<string, mixed>} $changes
  */
 $editElement = static function (int $elementId, array $changes) use (&$fail): void {
-    // All interpolated values are integers produced by the caller.
     $connection = \Bitrix\Main\Application::getConnection();
-    $result = $connection->query(
-        'SELECT p.CODE, p.PROPERTY_TYPE, p.MULTIPLE, e.VALUE, e.VALUE_ENUM'
-        .' FROM b_iblock_element_property e JOIN b_iblock_property p ON p.ID = e.IBLOCK_PROPERTY_ID'
-        .' WHERE e.IBLOCK_ELEMENT_ID = '.$elementId.' ORDER BY e.ID',
-    );
-    $values = [];
-    while ($row = $result->fetch()) {
-        $code = (string) $row['CODE'];
-        if ($row['MULTIPLE'] === 'Y') {
-            $values[$code][] = (int) $row['VALUE'];
-
-            continue;
+    $untouchedStorage = static function () use ($connection, $elementId, $changes): array {
+        $result = $connection->query(
+            'SELECT e.ID, p.CODE, e.VALUE, e.VALUE_ENUM, e.DESCRIPTION'
+            .' FROM b_iblock_element_property e JOIN b_iblock_property p ON p.ID = e.IBLOCK_PROPERTY_ID'
+            .' WHERE e.IBLOCK_ELEMENT_ID = '.$elementId.' ORDER BY e.ID',
+        );
+        $rows = [];
+        while ($row = $result->fetch()) {
+            if (!array_key_exists($row['CODE'], $changes['properties'])) {
+                $rows[] = $row;
+            }
         }
-        $isList = $row['PROPERTY_TYPE'] === 'L';
-        $value = $isList && !preg_match('/^\d+$/', (string) $row['VALUE']) ? (string) $row['VALUE_ENUM'] : (string) $row['VALUE'];
-        if ($isList || $row['PROPERTY_TYPE'] === 'E') {
-            $values[$code] = (int) $value;
-        } else {
-            $values[$code] = $value;
+
+        return $rows;
+    };
+    $before = $untouchedStorage();
+    $blockId = (int) CIBlockElement::GetIBlockByID($elementId);
+    $values = $changes['properties'];
+    foreach ($values as $code => &$value) {
+        $property = CIBlockProperty::GetList([], ['IBLOCK_ID' => $blockId, 'CODE' => $code])->Fetch();
+        if ($property && $property['USER_TYPE'] === 'EventHubLongText') {
+            $value = \EventHub\Content\ContentTexts::storageValues($value);
         }
     }
-    foreach ($changes['properties'] as $code => $value) {
-        $values[$code] = $value;
+    unset($value);
+    if ($values !== []) {
+        CIBlockElement::SetPropertyValuesEx($elementId, $blockId, $values);
     }
+    if (!empty($changes['fields'])) {
+        $element = new CIBlockElement();
+        if (!$element->Update($elementId, $changes['fields'])) {
+            throw new RuntimeException('Cannot update element '.$elementId.': '.implode('; ', $element->getErrorsAsArray()));
+        }
+    }
+    if ($before !== $untouchedStorage()) {
+        $fail('unrelated property storage changed on element '.$elementId);
+    }
+};
 
-    $element = new CIBlockElement();
-    if (!$element->Update($elementId, array_merge($changes['fields'] ?? [], ['PROPERTY_VALUES' => $values]))) {
-        throw new RuntimeException('Cannot update element '.$elementId.': '.implode('; ', $element->getErrorsAsArray()));
+// Ignore only version counters; every other nested field must match exactly.
+$contentOnly = static function (array $value) use (&$contentOnly): array {
+    unset($value['sourceVersion']);
+    foreach ($value as &$field) {
+        if (is_array($field)) {
+            $field = $contentOnly($field);
+        }
+    }
+    unset($field);
+
+    return $value;
+};
+$expectContent = static function (array $expected, array $actual) use ($contentOnly, $fail): void {
+    if ($contentOnly($expected) !== $contentOnly($actual)) {
+        $fail('export changed content other than the targeted editorial fields');
     }
 };
 
 $dmitry = $elementByXmlId('eventhub-speakers', 'eventhub-speaker-dmitry');
 $moscow = $elementByXmlId('eventhub-venues', 'eventhub-venue-moscow');
 $demo = $elementByXmlId('eventhub-events', 'eventhub-demo');
+$paid = $elementByXmlId('eventhub-events', 'eventhub-paid');
+$unpublished = $elementByXmlId('eventhub-events', 'eventhub-unpublished');
+$demoId = (string) $demo['ID'];
+$paidId = (string) $paid['ID'];
+$unpublishedId = (string) $unpublished['ID'];
 
-$before = $versions($repository->export());
+$initial = $repository->export();
+$before = $versions($initial);
 
 // 1. Edit Dmitry (linked to "Backend Conference" only).
-$editElement((int) $dmitry['ID'], ['properties' => ['BIO_RU' => 'Архитектор бэкенда. Правка для проверки версий общего объекта.']]);
+$bio = str_repeat('Б', 8001).' Правка для проверки версий общего объекта.';
+$editElement((int) $dmitry['ID'], ['properties' => ['BIO_RU' => $bio]]);
 $afterDmitry = $repository->export();
 $mapBefore = $before;
 $mapNow = $versions($afterDmitry);
@@ -114,49 +145,72 @@ $mapNow = $versions($afterDmitry);
 if (($mapNow['speaker:'.$dmitry['ID']] ?? 0) !== ($mapBefore['speaker:'.$dmitry['ID']] ?? 0) + 1) {
     $fail('Dmitry version must increase by one');
 }
-$byTitle = $exportByTitle($afterDmitry);
-if (!isset($byTitle['Backend Conference'])) {
+$byId = $exportById($afterDmitry);
+if (!isset($byId[$paidId])) {
     $fail('Backend Conference snapshot is missing after the Dmitry edit');
 }
-$paidId = (string) ($byTitle['Backend Conference']['sourceId'] ?? '');
 if (($mapNow[$paidId] ?? 0) !== ($mapBefore[$paidId] ?? 0) + 1) {
     $fail('the event linked to Dmitry must get a new version');
 }
-foreach (['Frontend Meetup', 'Design Sprint'] as $unlinkedTitle) {
-    $id = (string) $byTitle[$unlinkedTitle]['sourceId'];
+foreach ([$demoId, $unpublishedId] as $id) {
     if (($mapNow[$id] ?? 0) !== ($mapBefore[$id] ?? 0)) {
-        $fail("unlinked event \"{$unlinkedTitle}\" must not change when Dmitry is edited");
+        $fail("unlinked event {$id} must not change when Dmitry is edited");
     }
 }
+$expected = $initial;
+foreach ($expected as &$item) {
+    foreach ($item['speakers'] as &$speaker) {
+        if ($speaker['sourceId'] === (string) $dmitry['ID']) {
+            $speaker['bioRu'] = $bio;
+        }
+    }
+    unset($speaker);
+}
+unset($item);
+$expectContent($expected, $afterDmitry);
 
 // 2. Edit the Moscow venue (linked to "Frontend Meetup" only).
 $editElement((int) $moscow['ID'], ['properties' => ['ADDRESS' => 'Москва, ул. Лесная, 7к1']]);
 $afterVenue = $repository->export();
 $mapBefore2 = $versions($afterDmitry);
 $mapNow2 = $versions($afterVenue);
-$byTitle2 = $exportByTitle($afterVenue);
 
 if (($mapNow2['venue:'.$moscow['ID']] ?? 0) !== ($mapBefore2['venue:'.$moscow['ID']] ?? 0) + 1) {
     $fail('Moscow venue version must increase by one');
 }
-$demoId = (string) $byTitle2['Frontend Meetup']['sourceId'];
 if (($mapNow2[$demoId] ?? 0) !== ($mapBefore2[$demoId] ?? 0) + 1) {
     $fail('the event linked to the Moscow venue must get a new version');
 }
-foreach (['Backend Conference', 'Design Sprint'] as $unlinkedTitle) {
-    $id = (string) $byTitle2[$unlinkedTitle]['sourceId'];
+foreach ([$paidId, $unpublishedId] as $id) {
     if (($mapNow2[$id] ?? 0) !== ($mapBefore2[$id] ?? 0)) {
-        $fail("unlinked event \"{$unlinkedTitle}\" must not change when the venue is edited");
+        $fail("unlinked event {$id} must not change when the venue is edited");
     }
 }
+$expected = $afterDmitry;
+foreach ($expected as &$item) {
+    if (($item['venue']['sourceId'] ?? null) === (string) $moscow['ID']) {
+        $item['venue']['address'] = 'Москва, ул. Лесная, 7к1';
+    }
+}
+unset($item);
+$expectContent($expected, $afterVenue);
 
 // 3. Editorial change on the demo event itself (kept by the repeat-seed check).
-$editElement((int) $demo['ID'], ['fields' => ['NAME' => 'Frontend Meetup (edited)'], 'properties' => ['CAPACITY' => 120]]);
+$editElement((int) $demo['ID'], ['fields' => ['NAME' => 'Фронтенд-митап (изменён)'], 'properties' => ['CAPACITY' => 120]]);
 $afterEdit = $repository->export();
-$byTitle3 = $exportByTitle($afterEdit);
-if (!isset($byTitle3['Frontend Meetup (edited)']) || 120 !== ($byTitle3['Frontend Meetup (edited)']['capacity'] ?? null)) {
+$byId3 = $exportById($afterEdit);
+if ('Фронтенд-митап (изменён)' !== ($byId3[$demoId]['translations']['ru']['title'] ?? null) || 120 !== ($byId3[$demoId]['capacity'] ?? null)) {
     $fail('the demo event must reflect the editorial change');
 }
+$expected = $afterVenue;
+foreach ($expected as &$item) {
+    if ($item['sourceId'] === $demoId) {
+        $item['translations']['ru']['title'] = 'Фронтенд-митап (изменён)';
+        $item['capacity'] = 120;
+    }
+}
+unset($item);
+$expectContent($expected, $afterEdit);
 $mapBefore3 = $versions($afterVenue);
 $mapNow3 = $versions($afterEdit);
 if (($mapNow3[$demoId] ?? 0) !== ($mapBefore3[$demoId] ?? 0) + 1) {

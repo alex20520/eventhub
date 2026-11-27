@@ -40,6 +40,7 @@ if (!in_array($mode, $modes, true)) {
 }
 
 require '/opt/eventhub/bootstrap.php';
+require __DIR__.'/AdminFormClient.php';
 
 const BASE = 'http://127.0.0.1';
 const ORGANIZER_GROUP_NAME = 'EventHub organizers';
@@ -311,58 +312,7 @@ function editFormOpens(string $jar, int $elementId): bool
  */
 function parseEditForm(string $html): array
 {
-    if (!preg_match('/<form\b[^>]*id="form_element_1_form".*?<\/form>/is', $html, $fm)) {
-        throw new RuntimeException('element edit form not found on the page');
-    }
-    $form = $fm[0];
-
-    $fields = [];
-    if (preg_match_all('/<input\b[^>]*>/', $form, $m)) {
-        foreach ($m[0] as $tag) {
-            if (!preg_match('/\bname="([^"]+)"/', $tag, $nm)) {
-                continue;
-            }
-            preg_match('/\btype="([^"]*)"/i', $tag, $tm);
-            $type = strtolower($tm[1] ?? 'text');
-            if (in_array($type, ['submit', 'button', 'image', 'reset', 'file'], true)) {
-                continue;
-            }
-            if (in_array($type, ['checkbox', 'radio'], true) && !preg_match('/\bchecked/i', $tag)) {
-                continue;
-            }
-            preg_match('/\bvalue="([^"]*)"/', $tag, $vm);
-            $fields[] = [$nm[1], $vm[1] ?? ''];
-        }
-    }
-    if (preg_match_all('/<select\b[^>]*>.*?<\/select>/is', $form, $m)) {
-        foreach ($m[0] as $tag) {
-            if (!preg_match('/\bname="([^"]+)"/', $tag, $nm)) {
-                continue;
-            }
-            $value = '';
-            if (preg_match_all('/<option\b[^>]*>/', $tag, $om)) {
-                foreach ($om[0] as $otag) {
-                    if (preg_match('/\bselected/i', $otag)) {
-                        preg_match('/\bvalue="([^"]*)"/', $otag, $vv);
-                        $value = $vv[1] ?? '';
-                        break;
-                    }
-                }
-            }
-            $fields[] = [$nm[1], $value];
-        }
-    }
-    if (preg_match_all('/<textarea\b[^>]*>.*?<\/textarea>/is', $form, $m)) {
-        foreach ($m[0] as $tag) {
-            if (!preg_match('/\bname="([^"]+)"/', $tag, $nm)) {
-                continue;
-            }
-            preg_match('/^<textarea\b[^>]*>(.*)$/s', $tag, $cm);
-            $fields[] = [$nm[1], html_entity_decode($cm[1] ?? '', ENT_QUOTES)];
-        }
-    }
-
-    return $fields;
+    return AdminFormClient::parseFields($html, 1);
 }
 
 function fetchEditForm(string $jar, int $elementId): array
@@ -415,6 +365,16 @@ function requireVersionBump(array $before, array $after, string $what): void
             "version did not bump after {$what}: before=".var_export($before['sourceVersion'] ?? null, true)
             .' after='.var_export($after['sourceVersion'] ?? null, true),
         );
+    }
+}
+
+function requireOnlyChanges(array $before, array $after, array $changedKeys): void
+{
+    foreach (array_merge(['sourceVersion'], $changedKeys) as $key) {
+        unset($before[$key], $after[$key]);
+    }
+    if ($before !== $after) {
+        throw new RuntimeException('Unrelated content changed during the form save');
     }
 }
 
@@ -576,6 +536,7 @@ try {
                 throw new RuntimeException('publication state changed unexpectedly during the capacity save');
             }
             requireVersionBump($before, $after, 'capacity save');
+            requireOnlyChanges($before, $after, ['capacity']);
             echo "UI-SAVE-CAPACITY OK element={$elementId} capacity={$target} version={$after['sourceVersion']} published=".var_export((bool) $after['published'], true)."\n";
             break;
 
@@ -600,6 +561,7 @@ try {
                 throw new RuntimeException('event is still published after the unpublish save');
             }
             requireVersionBump($before, $after, 'unpublish save');
+            requireOnlyChanges($before, $after, ['published']);
             echo "UI-UNPUBLISH OK element={$elementId} version={$after['sourceVersion']} capacity=".var_export($after['capacity'] ?? null, true)."\n";
             break;
 
@@ -632,6 +594,7 @@ try {
                     .' published='.var_export($after['published'] ?? null, true),
                 );
             }
+            requireOnlyChanges($before, $after, ['capacity', 'published']);
             echo "UI-RESTORE OK element={$elementId} capacity=100 published=true version={$after['sourceVersion']}"."\n";
             break;
     }

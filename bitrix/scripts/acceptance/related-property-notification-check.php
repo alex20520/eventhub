@@ -73,13 +73,22 @@ $findElementId = static function (int $blockId, string $xmlId): int {
 };
 
 /**
- * Read the stored value of a single-value string property through the CMS API.
- * A missing property row is reported as an empty string.
+ * Reassemble long-text chunks, including their technical storage positions.
+ * Other string properties retain their ordinary CMS representation.
  */
 $readProperty = static function (int $blockId, int $elementId, string $code): string {
-    $row = CIBlockElement::GetProperty($blockId, $elementId, 'sort', 'asc', ['CODE' => $code])->Fetch();
+    $result = CIBlockElement::GetProperty($blockId, $elementId, 'sort', 'asc', ['CODE' => $code]);
+    $rows = [];
+    while ($row = $result->Fetch()) {
+        if ($row['USER_TYPE'] !== 'EventHubLongText') {
+            return (string) ($row['VALUE'] ?? '');
+        }
+        if ($row['PROPERTY_VALUE_ID']) {
+            $rows[] = ['VALUE' => $row['VALUE'], 'DESCRIPTION' => $row['DESCRIPTION']];
+        }
+    }
 
-    return $row ? (string) ($row['VALUE'] ?? '') : '';
+    return \EventHub\Content\ContentTexts::fromStorage($rows) ?? '';
 };
 
 /**

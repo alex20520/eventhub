@@ -86,15 +86,17 @@ final class EventRepository
         $speakerContents = [];
         foreach ($speakers as $elementId => $entry) {
             $properties = $entry['properties'];
-            $bioEn = (string) ($properties['BIO_EN']['VALUE'] ?? '');
             $photoUrl = (string) ($properties['PHOTO_URL']['VALUE'] ?? '');
             $content = [
                 'sourceId' => (string) $elementId,
                 'name' => $entry['fields']['~NAME'],
-                'bioRu' => (string) ($properties['BIO_RU']['VALUE'] ?? ''),
-                'bioEn' => $bioEn === '' ? null : $bioEn,
+                'nameEn' => ContentTexts::english($properties, 'NAME_EN'),
+                'bioRu' => ContentTexts::fromStorage($properties['BIO_RU'] ?? null),
+                'bioEn' => ContentTexts::english($properties, 'BIO_EN'),
                 'photoUrl' => $photoUrl === '' ? null : $photoUrl,
             ];
+            ContentTexts::validate($content['name'], 255, 'Speaker '.$elementId.'.name', true);
+            ContentTexts::validate($content['bioRu'], 65535, 'Speaker '.$elementId.'.bioRu');
             $hash = hash('sha256', json_encode($content, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
             $content['sourceVersion'] = $this->versionFor($elementId, $hash);
             $speakerContents[$elementId] = $content;
@@ -103,15 +105,19 @@ final class EventRepository
         $venueContents = [];
         foreach ($venues as $elementId => $entry) {
             $properties = $entry['properties'];
-            $address = (string) ($properties['ADDRESS']['VALUE'] ?? '');
+            $address = ContentTexts::fromStorage($properties['ADDRESS'] ?? null);
             $timezone = (string) ($properties['TIMEZONE']['VALUE'] ?? '');
             $content = [
                 'sourceId' => (string) $elementId,
                 'name' => $entry['fields']['~NAME'],
+                'nameEn' => ContentTexts::english($properties, 'NAME_EN'),
                 'cityCode' => $this->enumCode($properties['CITY_CODE'] ?? null, $enumCodes),
-                'address' => $address === '' ? null : $address,
+                'address' => $address,
+                'addressEn' => ContentTexts::english($properties, 'ADDRESS_EN'),
                 'timezone' => $timezone === '' ? null : $timezone,
             ];
+            ContentTexts::validate($content['name'], 255, 'Venue '.$elementId.'.name', true);
+            ContentTexts::validate($content['address'], 1000, 'Venue '.$elementId.'.address');
             $hash = hash('sha256', json_encode($content, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
             $content['sourceVersion'] = $this->versionFor($elementId, $hash);
             $venueContents[$elementId] = $content;
@@ -126,8 +132,6 @@ final class EventRepository
             $registrationOpensAt = (string) ($properties['REGISTRATION_OPENS_AT']['VALUE'] ?? '');
             $coverImageUrl = (string) ($properties['COVER_IMAGE_URL']['VALUE'] ?? '');
             $programmeRu = (string) ($properties['PROGRAM_RU']['VALUE'] ?? '');
-            $titleEn = (string) ($properties['TITLE_EN']['VALUE'] ?? '');
-            $descriptionEn = (string) ($properties['DESCRIPTION_EN']['VALUE'] ?? '');
             $programmeEn = (string) ($properties['PROGRAM_EN']['VALUE'] ?? '');
 
             $venueContent = null;
@@ -152,6 +156,10 @@ final class EventRepository
                 'sourceId' => (string) $elementId,
                 'published' => $fields['ACTIVE'] === 'Y',
                 'startsAt' => (string) ($properties['STARTS_AT']['VALUE'] ?? ''),
+                'endsAt' => EventTiming::validate(
+                    $properties['STARTS_AT']['VALUE'] ?? null,
+                    $properties['ENDS_AT']['VALUE'] ?? null,
+                ),
                 'timezone' => (string) ($properties['TIMEZONE']['VALUE'] ?? ''),
                 'capacity' => $this->integerValue($properties['CAPACITY'] ?? null),
                 'format' => $this->enumCode($properties['FORMAT'] ?? null, $enumCodes),
@@ -166,19 +174,23 @@ final class EventRepository
                 'coverImageUrl' => $coverImageUrl === '' ? null : $coverImageUrl,
                 'venue' => $venueContent,
                 'speakers' => $speakersOut,
+                'programmeItems' => $this->programmeItems($properties['PROGRAMME_ITEMS'] ?? null, $elementId),
                 'translations' => [
                     'ru' => [
                         'title' => $fields['~NAME'],
-                        'description' => (string) ($fields['~DETAIL_TEXT'] ?? ''),
+                        'description' => ContentTexts::validate((string) ($fields['~PREVIEW_TEXT'] ?? ''), 500, 'Event '.$elementId.'.description'),
+                        'body' => ContentTexts::validate((string) ($fields['~DETAIL_TEXT'] ?? ''), 65535, 'Event '.$elementId.'.body'),
                         'programme' => $programmeRu === '' ? null : $programmeRu,
                     ],
                     'en' => [
-                        'title' => $titleEn === '' ? null : $titleEn,
-                        'description' => $descriptionEn === '' ? null : $descriptionEn,
+                        'title' => ContentTexts::english($properties, 'TITLE_EN'),
+                        'description' => ContentTexts::english($properties, 'PREVIEW_TEXT_EN'),
+                        'body' => ContentTexts::english($properties, 'DESCRIPTION_EN'),
                         'programme' => $programmeEn === '' ? null : $programmeEn,
                     ],
                 ],
             ];
+            ContentTexts::validate($fields['~NAME'], 255, 'Event '.$elementId.'.title', true);
 
             // The event hash covers its own fields plus the versions of the
             // related objects, so a shared-object edit revises every linked event.
@@ -201,7 +213,7 @@ final class EventRepository
     {
         $filter['IBLOCK_ID'] = $blockId;
         $result = \CIBlockElement::GetList(['ID' => 'ASC'], $filter, false, false,
-            ['ID', 'IBLOCK_ID', 'NAME', '~NAME', 'DETAIL_TEXT', '~DETAIL_TEXT', 'ACTIVE']);
+            ['ID', 'IBLOCK_ID', 'NAME', '~NAME', 'PREVIEW_TEXT', '~PREVIEW_TEXT', 'DETAIL_TEXT', '~DETAIL_TEXT', 'ACTIVE']);
         $elements = [];
         $ids = [];
         while ($element = $result->GetNextElement()) {
@@ -224,7 +236,7 @@ final class EventRepository
                     $info = $codes[$propertyId];
                     if ($info['multiple'] || count($rows) > 1) {
                         $entry['properties'][$info['code']] = array_map(
-                            static fn (array $row): array => ['VALUE' => $row['value'], 'IBLOCK_PROPERTY_ID' => $propertyId],
+                            static fn (array $row): array => ['VALUE' => $row['value'], 'DESCRIPTION' => $row['description'], 'IBLOCK_PROPERTY_ID' => $propertyId],
                             $rows,
                         );
                     } else {
@@ -243,13 +255,13 @@ final class EventRepository
         return $elements;
     }
 
-    /** @return array<int, array<int, list<array{value: string, enum: int}>>> */
+    /** @return array<int, array<int, list<array{value: string, enum: int, description: string}>>> */
     private function elementPropertyRows(array $elementIds): array
     {
         // All interpolated values are integers produced by the caller.
         $connection = Application::getConnection();
         $result = $connection->query(
-            'SELECT IBLOCK_ELEMENT_ID, IBLOCK_PROPERTY_ID, VALUE, VALUE_ENUM FROM b_iblock_element_property'
+            'SELECT IBLOCK_ELEMENT_ID, IBLOCK_PROPERTY_ID, VALUE, VALUE_ENUM, DESCRIPTION FROM b_iblock_element_property'
             .' WHERE IBLOCK_ELEMENT_ID IN ('.implode(',', array_map('intval', $elementIds)).') ORDER BY ID',
         );
         $rows = [];
@@ -257,6 +269,7 @@ final class EventRepository
             $rows[(int) $row['IBLOCK_ELEMENT_ID']][(int) $row['IBLOCK_PROPERTY_ID']][] = [
                 'value' => (string) $row['VALUE'],
                 'enum' => (int) $row['VALUE_ENUM'],
+                'description' => (string) $row['DESCRIPTION'],
             ];
         }
 
@@ -401,6 +414,17 @@ final class EventRepository
         }
 
         return null;
+    }
+
+    private function programmeItems(?array $property, int $elementId): ?array
+    {
+        try {
+            return ProgrammeItems::fromStorage(
+                $property === null ? [] : (array_key_exists('VALUE', $property) ? [$property] : $property),
+            );
+        } catch (\UnexpectedValueException $exception) {
+            throw new \UnexpectedValueException('Event '.$elementId.': '.$exception->getMessage(), 0, $exception);
+        }
     }
 
     private function blockId(string $xmlId): int

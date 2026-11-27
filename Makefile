@@ -12,9 +12,11 @@ APP_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.app.yml
 help:
 	@awk '/^## / {description = substr($$0, 4); next} /^[[:alnum:]_.-]+:/ {if (description != "") {split($$0, parts, ":"); printf "  %-22s %s\n", parts[1], description} description = ""}' $(firstword $(MAKEFILE_LIST))
 
-## Проверить целостность истории миграций Битрикса без БД; нужен образ после bootstrap.
+## Проверить историю миграций и контент программы без БД; нужен образ после bootstrap.
 bitrix-test:
 	docker run --rm --entrypoint php -v "$(CURDIR)/bitrix:/project:ro" eventhub-bitrix-dev -d display_errors=1 /project/tests/migration-plan.php
+	docker run --rm --entrypoint php -v "$(CURDIR)/bitrix:/project:ro" eventhub-bitrix-dev -d display_errors=1 /project/tests/programme-items.php
+	docker run --rm --entrypoint php -v "$(CURDIR)/bitrix:/project:ro" eventhub-bitrix-dev -d display_errors=1 /project/tests/admin-form.php
 
 ## Экспортировать OpenAPI из Symfony и перегенерировать frontend SDK; нужны зависимости после bootstrap.
 # HTTP-серверы, внешние сервисы, миграции и установка зависимостей не выполняются.
