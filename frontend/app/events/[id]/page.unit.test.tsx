@@ -48,15 +48,14 @@ describe('обработка ответа API на странице меропр
             eventFixture({
                 title: '',
                 description: '',
-                programme: '',
+                body: '',
+                programmeItems: [],
                 speakers: [
                     {
                         sourceId: 'two',
                         position: 0,
                         name: 'Anna',
                         bio: '',
-                        bioRu: 'Must not appear',
-                        bioEn: null,
                     },
                 ],
             }),
@@ -68,7 +67,9 @@ describe('обработка ответа API на странице меропр
     })
 
     it('показывает основные сведения при отсутствии необязательного контента', async () => {
-        const html = await renderEvent(eventFixture({ programme: null, speakers: [], venue: null }))
+        const html = await renderEvent(
+            eventFixture({ programmeItems: null, speakers: [], venue: null }),
+        )
         expect(html).toContain('Updated event title')
         expect(html).toContain('Updated event description')
         expect(html).not.toContain('id="event-programme"')

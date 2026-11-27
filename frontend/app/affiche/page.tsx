@@ -93,9 +93,9 @@ async function LocalizedAffichePage({ searchParams }: AffichePageProps) {
                                 md:grid-cols-2 md:gap-5.5
                                 min-[70.0625rem]:grid-cols-3
                             `}>
-                                {result.data.items.map((event, index) => (
+                                {result.data.items.map((event) => (
                                     <li key={event.sourceId} data-event-id={event.sourceId}>
-                                        <EventCard event={event} index={index} locale={locale} />
+                                        <EventCard event={event} locale={locale} />
                                     </li>
                                 ))}
                             </ul>

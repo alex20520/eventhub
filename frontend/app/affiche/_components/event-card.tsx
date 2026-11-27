@@ -3,31 +3,17 @@ import type { EventCatalogItem } from '@repo/api'
 import type { Locale } from '#/i18n/messages'
 
 import { cn } from '@repo/core/cn'
-import { CalendarDaysIcon } from 'lucide-react'
+import { CalendarDaysIcon, MapPinIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { EventArtwork } from '#/modules/events/artwork'
 import { eventPrice } from '#/modules/events/price'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 
-const posterColors = [
-    'bg-(--poster-orange)',
-    'bg-(--poster-blue)',
-    'bg-(--poster-lime)',
-    'bg-(--poster-pink)',
-]
-
-export function EventCard({
-    event,
-    index,
-    locale,
-}: {
-    event: EventCatalogItem
-    index: number
-    locale: Locale
-}) {
+export function EventCard({ event, locale }: { event: EventCatalogItem; locale: Locale }) {
     const labels = getMessages(locale).booking
     const start = new Date(event.startsAt)
     const seats = event.availability.availableSeats
@@ -45,28 +31,11 @@ export function EventCard({
                 href={localizedPath(`/events/${encodeURIComponent(event.sourceId)}`, locale)}
                 className="absolute inset-0 z-3 rounded-[inherit]"
             />
-            <div aria-hidden="true" data-pattern={['ring', 'lines', 'dot'][index % 3]} className={`
+            <div aria-hidden="true" className={`
                 relative h-33 overflow-hidden text-(--eventhub-hero-surface)
-                before:absolute before:-top-18 before:-right-6 before:size-45 before:rounded-full
-                before:border-28 before:border-current before:opacity-90 before:content-['']
-                after:absolute after:bottom-[-72px] after:left-7 after:size-27.5 after:rotate-45
-                after:border-20 after:border-current after:opacity-80 after:content-['']
-                data-[pattern=dot]:before:top-5.5 data-[pattern=dot]:before:right-7
-                data-[pattern=dot]:before:size-29.5 data-[pattern=dot]:before:border-0
-                data-[pattern=dot]:before:bg-current
-                data-[pattern=dot]:after:bottom-5.5 data-[pattern=dot]:after:left-9.5
-                data-[pattern=dot]:after:size-17 data-[pattern=dot]:after:rotate-0
-                data-[pattern=dot]:after:rounded-full data-[pattern=dot]:after:border-12
-                data-[pattern=lines]:before:top-9 data-[pattern=lines]:before:-right-5
-                data-[pattern=lines]:before:h-20 data-[pattern=lines]:before:w-55
-                data-[pattern=lines]:before:-rotate-18 data-[pattern=lines]:before:rounded-none
-                data-[pattern=lines]:before:border-0 data-[pattern=lines]:before:border-y-18
                 md:h-42.5
-                ${posterColors[index % posterColors.length] ?? 'bg-(--poster-orange)'}
             `}>
-                <span className={`
-                    absolute top-4.5 left-5 z-1 text-[11px] font-extrabold tracking-[.14em]
-                `}>EVENT / {String(index + 1).padStart(2, '0')}</span>
+                <EventArtwork sourceId={event.sourceId} />
             </div>
             <div className={`
                 flex flex-1 flex-col p-4.5
@@ -86,7 +55,21 @@ export function EventCard({
                     mb-2.5 font-display text-[21px] leading-[1.28] tracking-tight wrap-anywhere
                     md:text-xl
                 `}>{event.title}</h2>
-                <p className="mb-4.5 line-clamp-3 text-xs whitespace-pre-wrap text-muted-foreground">
+                {event.city || event.topic ? (
+                    <p className={`
+                        mb-4.5 flex items-start gap-1.75 text-xs wrap-anywhere text-muted-foreground
+                    `} data-event-classification="">
+                        <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />
+                        <span className="min-w-0">
+                            {[event.city?.name, event.topic?.name]
+                                .filter((name) => name !== undefined)
+                                .join(' · ')}
+                        </span>
+                    </p>
+                ) : null}
+                <p className={`
+                    mb-4.5 line-clamp-3 text-xs whitespace-pre-wrap text-muted-foreground
+                `} data-event-card-description="">
                     {event.description}
                 </p>
                 <div className={`

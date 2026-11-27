@@ -54,6 +54,7 @@ const loadEvent = cache(async (id: string, locale: Locale): Promise<LoadedEvent>
 })
 
 export async function generateMetadata({ params }: EventPageProps) {
+    await connection()
     const { id } = await params
     const event = await loadEvent(id, await getLocale())
     return {

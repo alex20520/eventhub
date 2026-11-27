@@ -26,8 +26,8 @@ function utcOffset(timeZone: string, date: Date): string {
 }
 
 /**
- * Human-readable event timezone per the EventHub v3 design system (§8):
- * «МСК (UTC+3)» for known Russian zones, «UTC±N» for anything else.
+ * Human-readable event timezone per the EventHub v3 design system (§8): «МСК (UTC+3)» for known
+ * Russian zones, «UTC±N» for anything else.
  */
 export function formatTimezoneLabel(timeZone: string, date: Date, locale: Locale = 'ru'): string {
     const abbr = zoneAbbreviations[timeZone]?.[locale]
