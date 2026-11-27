@@ -20,6 +20,9 @@ node_modules/
 # Локальный кэш дистрибутива Битрикса
 /.cache/
 
+# Локальные артефакты Playwright MCP
+/.playwright-mcp/
+
 # Настройки IDE и ОС
 .idea/
 .vscode/
