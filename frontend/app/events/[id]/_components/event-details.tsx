@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { eventPrice } from '#/modules/events/price'
+import { formatDateTime, getCalendarDateParts } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 import { BookingPanel, MobileBookingBar } from '@/events/[id]/_components/booking-panel'
 import {
@@ -24,12 +25,7 @@ export interface EventDetailsProps extends Omit<EventView, 'sourceId'> {
 export function EventDetails({ locale, ...event }: EventDetailsProps) {
     const labels = getMessages(locale)
     const start = new Date(event.startsAt)
-    const dateParts = new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: event.timezone,
-    }).formatToParts(start)
+    const dateParts = getCalendarDateParts(start, locale, event.timezone)
     const registrationOpensAt =
         event.registrationOpensAt === null ? null : new Date(event.registrationOpensAt)
     const state = bookingAvailability(event.availability, BigInt(event.amountMinor) === 0n)
@@ -47,7 +43,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
         opensAtLabel:
             registrationOpensAt === null
                 ? undefined
-                : `${new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone: event.timezone }).format(registrationOpensAt)} · ${formatTimezoneLabel(event.timezone, registrationOpensAt, locale)}`,
+                : `${formatDateTime(registrationOpensAt, locale, event.timezone)} · ${formatTimezoneLabel(event.timezone, registrationOpensAt, locale)}`,
         priceLabel,
     }
     return (
@@ -86,11 +82,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                                     className="mt-0.5 size-4.5 shrink-0"
                                 />
                                 <time dateTime={event.startsAt}>
-                                    {new Intl.DateTimeFormat(locale, {
-                                        dateStyle: 'long',
-                                        timeStyle: 'short',
-                                        timeZone: event.timezone,
-                                    }).format(start)}
+                                    {formatDateTime(start, locale, event.timezone)}
                                 </time>
                             </p>
                             <p className="flex items-start gap-2">
@@ -116,13 +108,13 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                         md:grid
                     `}>
                         <span className="font-display text-[64px] leading-none">
-                            {dateParts.find(({ type }) => type === 'day')?.value}
+                            {dateParts.day}
                         </span>
                         <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
-                            {dateParts.find(({ type }) => type === 'month')?.value}
+                            {dateParts.month}
                         </span>
                         <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
-                            {dateParts.find(({ type }) => type === 'year')?.value}
+                            {dateParts.year}
                         </span>
                     </div>
                 </div>

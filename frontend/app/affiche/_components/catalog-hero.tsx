@@ -6,6 +6,7 @@ import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { formatDate } from '#/utils/date'
 
 export function CatalogHero({ event, locale }: { event?: EventCatalogItem; locale: Locale }) {
     const labels = getMessages(locale).catalog
@@ -74,10 +75,7 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                             EVENTHUB
                         </p>
                         <p className="relative z-1 mb-2.5 text-sm font-extrabold">
-                            {new Intl.DateTimeFormat(locale, {
-                                dateStyle: 'medium',
-                                timeZone: event.timezone,
-                            }).format(new Date(event.startsAt))}
+                            {formatDate(new Date(event.startsAt), locale, event.timezone)}
                         </p>
                         <h2 className={`
                             relative z-1 max-w-57.5 font-display text-[30px] leading-[1.15]

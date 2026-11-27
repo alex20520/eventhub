@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { eventPrice } from '#/modules/events/price'
+import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 
 const posterColors = [
@@ -75,11 +76,7 @@ export function EventCard({
                     <CalendarDaysIcon aria-hidden="true" className="size-3.5 shrink-0" />
                     <span>
                         <time dateTime={event.startsAt}>
-                            {new Intl.DateTimeFormat(locale, {
-                                dateStyle: 'long',
-                                timeStyle: 'short',
-                                timeZone: event.timezone,
-                            }).format(start)}
+                            {formatDateTime(start, locale, event.timezone)}
                         </time>
                         {' · '}
                         {formatTimezoneLabel(event.timezone, start, locale)}
