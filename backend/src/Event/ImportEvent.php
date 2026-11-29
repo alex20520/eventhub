@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Event;
 
 use App\Event\Entity\Event;
+use App\Event\Entity\EventReschedule;
 use App\Event\Entity\EventSpeaker;
 use App\Event\Entity\Speaker;
 use App\Event\Entity\Venue;
 use App\Event\Integration\Bitrix\EventData;
 use App\Event\Occupancy;
 use App\Identity\Entity\OrganizerAssignment;
+use App\Notification\RescheduleNotices;
 use App\Registration\Repository\SeatLedger;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -21,6 +23,13 @@ use Doctrine\ORM\EntityManagerInterface;
  * unit of work. The caller owns the transaction boundary; the only flush this
  * class issues is the intermediate one that executes speaker-link deletions
  * before their replacements are inserted (see replaceSpeakerLinks()).
+ *
+ * An accepted start-time move is turned into a stored reschedule and its
+ * participant notices in that same unit of work: the letter tasks are written
+ * with the import's own connection, so a failed batch removes the content, the
+ * move and the tasks together, and no SMTP call happens inside the transaction.
+ * The producer is optional only for fact-only callers; the application container
+ * always injects it, and SyncEvents keeps it across an EntityManager reset.
  */
 final readonly class ImportEvent
 {
@@ -33,8 +42,20 @@ final readonly class ImportEvent
     public function __construct(
         private EntityManagerInterface $entityManager,
         ?Occupancy $occupancy = null,
+        private ?RescheduleNotices $notices = null,
     ) {
         $this->occupancy = $occupancy ?? new SeatLedger($entityManager->getConnection());
+    }
+
+    /**
+     * Rebuild the importer on another unit of work while keeping the same
+     * collaborators. Used after a failed flush closed the EntityManager: the
+     * rebuilt importer must not quietly lose the reschedule notice producer and
+     * with it the configured email queue.
+     */
+    public function withEntityManager(EntityManagerInterface $entityManager): self
+    {
+        return new self($entityManager, $this->occupancy, $this->notices);
     }
 
     /**
@@ -73,6 +94,17 @@ final readonly class ImportEvent
             return $this->recordInvalidSnapshot($item, 'Invalid event content: endsAt: must be after startsAt after merging the stored interval');
         }
 
+        // The merged translations of this accepted snapshot are needed twice:
+        // the move freezes the title of its own snapshot into the letter
+        // payload before the content is overwritten.
+        $translations = $this->buildTranslations($data['translations'], $event?->toContent()->translations ?? []);
+
+        if (null !== $event) {
+            // Under the event row lock, with a validated and accepted version:
+            // the stored projection still holds the previous start here.
+            $this->recordReschedule($event, $data, $translations);
+        }
+
         $content = new EventContent(
             sourceId: $data['sourceId'],
             sourceVersion: $data['sourceVersion'],
@@ -88,7 +120,7 @@ final readonly class ImportEvent
             registrationOpensAt: $data['registrationOpensAt'],
             organizerId: $data['organizerId'],
             coverImageUrl: $data['coverImageUrl'],
-            translations: $this->buildTranslations($data['translations'], $event?->toContent()->translations ?? []),
+            translations: $translations,
             venue: null === $data['venue'] ? null : new VenueContent(
                 sourceId: $data['venue']['sourceId'],
                 sourceVersion: $data['venue']['sourceVersion'],
@@ -143,6 +175,46 @@ final readonly class ImportEvent
         $this->applyCapacityGuard($event, $previousCapacity);
 
         return self::APPLIED;
+    }
+
+    /**
+     * Persist one accepted start-time move of an existing event. The snapshot
+     * has already passed validation and the source-version check, so repeated,
+     * stale and invalid versions never reach this point. Only the absolute
+     * instant is compared: a content, speaker or timezone-representation change
+     * that keeps the same moment is not a reschedule. Both timezones come from
+     * the accepted snapshots, so a later timezone-only edit cannot rewrite them.
+     *
+     * The row and the participant notices are written in the caller's batch
+     * transaction and are removed with it on rollback.
+     *
+     * @param array<string, mixed>                    $data         validated snapshot
+     * @param array<string, EventTranslationContent> $translations merged translations of that snapshot
+     */
+    private function recordReschedule(Event $event, array $data, array $translations): void
+    {
+        $oldStartsAt = $event->getStartsAt();
+        $newStartsAt = $data['startsAt'];
+        if ($oldStartsAt->format('U.u') === $newStartsAt->format('U.u')) {
+            return;
+        }
+
+        $reschedule = new EventReschedule(
+            rescheduleId: (string) $this->entityManager->getConnection()->fetchOne('SELECT gen_random_uuid()'),
+            event: $event,
+            sourceVersion: $data['sourceVersion'],
+            oldStartsAt: $oldStartsAt,
+            newStartsAt: $newStartsAt,
+            oldTimezone: $event->getTimezone(),
+            newTimezone: $data['timezone'],
+        );
+        $this->entityManager->persist($reschedule);
+
+        // One task per participant seat that is still active at the accepted
+        // moment, in the same unit of work as the move and the new content.
+        // The title comes from this snapshot's merged translations, so a later
+        // content import or another move cannot rewrite this letter.
+        $this->notices?->record($reschedule, (string) ($translations['ru']?->title ?? ''));
     }
 
     /** Requires the event row lock shared with registration writes. */

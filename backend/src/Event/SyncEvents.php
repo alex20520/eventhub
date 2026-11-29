@@ -186,7 +186,9 @@ final class SyncEvents
         // connection so the next import in this process works. ImportEvent must
         // be rebuilt with it: it resolves rows through its own manager, so a
         // stale container repository could hydrate into a dead unit of work.
+        // withEntityManager() keeps its collaborators, so the reschedule notice
+        // producer (and the configured EmailQueue behind it) survives the reset.
         $this->entityManager = new EntityManager($manager->getConnection(), $manager->getConfiguration());
-        $this->importEvent = new ImportEvent($this->entityManager);
+        $this->importEvent = $this->importEvent->withEntityManager($this->entityManager);
     }
 }

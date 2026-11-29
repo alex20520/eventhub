@@ -16,7 +16,14 @@ final readonly class EmailQueue
     ) {
     }
 
-    /** @param array<string, mixed> $payload */
+    /**
+     * The unique deduplication key is the business identity of the task, so
+     * enqueueing the same task again is a no-op instead of an error: a repeated
+     * import, a retried use case or a batch that is replayed after a failure
+     * keeps the single saved task instead of breaking the caller's transaction.
+     *
+     * @param array<string, mixed> $payload
+     */
     public function enqueue(
         string $deduplicationKey,
         string $recipientEmail,
@@ -26,7 +33,8 @@ final readonly class EmailQueue
     ): void {
         $this->connection->executeStatement(
             'INSERT INTO email_delivery (id, deduplication_key, recipient_email, template, payload, max_attempts, expires_at)
-             VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?)',
+             VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (deduplication_key) DO NOTHING',
             [
                 $deduplicationKey,
                 $recipientEmail,

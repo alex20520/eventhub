@@ -86,7 +86,7 @@ final readonly class DeliverEmail
                 return [];
             }
 
-            if (!in_array($row['template'], ['login_code', 'registration_confirmed', 'registration_group_summary'], true)) {
+            if (!in_array($row['template'], ['login_code', 'registration_confirmed', 'registration_group_summary', 'event_rescheduled'], true)) {
                 $this->finishWithoutSending($id, $attempts, 'failed', 'Unsupported email template.');
 
                 return [];
@@ -115,6 +115,12 @@ final readonly class DeliverEmail
 
                 if (1 !== (int) $isCurrent) {
                     $this->finishWithoutSending($id, $attempts, 'skipped', 'Login code is expired, replaced, already used, or has reached its attempt limit.');
+
+                    return [];
+                }
+            } elseif ('event_rescheduled' === $row['template']) {
+                if (!$this->validReschedulePayload($payload)) {
+                    $this->finishWithoutSending($id, $attempts, 'failed', 'Invalid event reschedule email payload.');
 
                     return [];
                 }
@@ -190,6 +196,71 @@ final readonly class DeliverEmail
             && count(array_filter($payload['participant_names'], is_string(...))) === count($payload['participant_names']);
     }
 
+    /**
+     * The producer stores a snapshot of one accepted reschedule, so delivery
+     * never rereads the current event: two quick reschedules keep their own
+     * dates. Only the event title, the new absolute start and its IANA timezone
+     * are required; a reschedule letter goes to one participant and does not
+     * depend on the group or its composition.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function validReschedulePayload(array $payload): bool
+    {
+        foreach (['event_id', 'reschedule_id', 'event_title', 'starts_at', 'timezone'] as $field) {
+            if (!isset($payload[$field]) || !is_string($payload[$field]) || '' === $payload[$field]) {
+                return false;
+            }
+        }
+
+        if (!$this->isUuid($payload['reschedule_id'])) {
+            return false;
+        }
+
+        if (!in_array($payload['timezone'], \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+            return false;
+        }
+
+        return null !== $this->absoluteMoment($payload['starts_at']);
+    }
+
+    /**
+     * Accept only an absolute instant written with its own offset (RFC 3339,
+     * `Z` included). Relative PHP expressions and server-local strings are not
+     * accepted, and the shape is checked before parsing: PHP's `P` also takes
+     * words like `UTC` and out-of-range offsets such as `+99:99`, so it cannot
+     * be trusted alone. An impossible calendar date is rejected as well.
+     */
+    private function absoluteMoment(string $value): ?\DateTimeImmutable
+    {
+        // Z or a numeric offset, valid field ranges, and 1–6 fraction digits.
+        // `\z` rejects trailing null bytes and newlines.
+        if (1 !== preg_match('/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z/', $value)) {
+            return null;
+        }
+
+        foreach (['!Y-m-d\\TH:i:sP', '!Y-m-d\\TH:i:s.uP'] as $format) {
+            try {
+                $moment = \DateTimeImmutable::createFromFormat($format, $value);
+            } catch (\ValueError) {
+                return null;
+            }
+
+            if (false === $moment) {
+                continue;
+            }
+
+            $errors = \DateTimeImmutable::getLastErrors();
+            if (false !== $errors && (0 < $errors['warning_count'] || 0 < $errors['error_count'])) {
+                return null;
+            }
+
+            return $moment;
+        }
+
+        return null;
+    }
+
     /** @param array<string, mixed> $delivery */
     private function createMessage(array $delivery): Email
     {
@@ -197,9 +268,12 @@ final readonly class DeliverEmail
         if ('login_code' === $delivery['template']) {
             $subject = 'EventHub login code';
             $text = "Your EventHub login code is: {$payload['code']}\n\nThe code can be used only once.\n";
+        } elseif ('event_rescheduled' === $delivery['template']) {
+            $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
+            $subject = 'EventHub event rescheduled';
+            $text = "{$payload['event_title']}\n\nThe event has been rescheduled.\nNew start: {$when}\n";
         } else {
-            $local = (new \DateTimeImmutable($payload['starts_at']))->setTimezone(new \DateTimeZone($payload['timezone']));
-            $when = $local->format('Y-m-d H:i T (P)').' '.$payload['timezone'];
+            $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
             $summary = 'registration_group_summary' === $delivery['template'];
             $subject = $summary ? 'EventHub group confirmation' : 'EventHub registration confirmed';
             $names = $summary ? implode(', ', $payload['participant_names']) : $payload['participant_name'];
@@ -214,6 +288,14 @@ final readonly class DeliverEmail
             ->to(new Address($delivery['recipient_email']))
             ->subject($subject)
             ->text($text);
+    }
+
+    /** The stored moment is absolute, so the local text depends only on the snapshot IANA timezone. */
+    private function formatEventMoment(string $startsAt, string $timezone): string
+    {
+        $local = (new \DateTimeImmutable($startsAt))->setTimezone(new \DateTimeZone($timezone));
+
+        return $local->format('Y-m-d H:i T (P)').' '.$timezone;
     }
 
     private function markSent(string $id, int $attempt): void

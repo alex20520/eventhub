@@ -263,6 +263,16 @@ class Event
         return $this->endsAt;
     }
 
+    public function getStartsAt(): \DateTimeImmutable
+    {
+        return $this->startsAt;
+    }
+
+    public function getTimezone(): string
+    {
+        return $this->timezone;
+    }
+
     public function isPublished(): bool
     {
         return $this->published;
