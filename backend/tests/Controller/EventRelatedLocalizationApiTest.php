@@ -33,7 +33,7 @@ final class EventRelatedLocalizationApiTest extends WebTestCase
             $before = $db->fetchAllAssociative("SELECT * FROM speaker WHERE source_id LIKE 'related-api-%' ORDER BY source_id");
             $beforeVenue = $db->fetchAssociative("SELECT * FROM venue WHERE source_id = 'related-api-venue'");
             foreach (['ru', 'en'] as $locale) {
-                $client->request('GET', '/api/v1/events/related-api?locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events/related-api');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
                 $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
                 self::assertSame(['name' => 'Площадка', 'address' => $locale === 'en' ? 'English address' : 'Адрес'], $event['venue']);
@@ -49,15 +49,15 @@ final class EventRelatedLocalizationApiTest extends WebTestCase
             self::assertSame($before, $db->fetchAllAssociative("SELECT * FROM speaker WHERE source_id LIKE 'related-api-%' ORDER BY source_id"));
             self::assertSame($beforeVenue, $db->fetchAssociative("SELECT * FROM venue WHERE source_id = 'related-api-venue'"));
             $db->executeStatement("UPDATE speaker SET name = 'Changed RU' WHERE source_id = 'related-api-1'");
-            $client->request('GET', '/api/v1/events/related-api?locale=en');
+            $client->request('GET', '/api/v1/en/events/related-api');
             $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
             self::assertSame('Changed RU', $event['speakers'][1]['name']);
             self::assertNull($db->fetchOne("SELECT name_en FROM speaker WHERE source_id = 'related-api-1'"));
             $db->executeStatement("UPDATE venue SET name_en = '', address_en = null WHERE source_id = 'related-api-venue'");
-            $client->request('GET', '/api/v1/events/related-api?locale=en');
+            $client->request('GET', '/api/v1/en/events/related-api');
             self::assertSame(['name' => '', 'address' => 'Адрес'], json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event']['venue']);
             $db->executeStatement("UPDATE event_content SET venue_id = null WHERE source_id = 'related-api'");
-            $client->request('GET', '/api/v1/events/related-api?locale=en');
+            $client->request('GET', '/api/v1/en/events/related-api');
             self::assertNull(json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event']['venue']);
         } finally {
             $db->rollBack();

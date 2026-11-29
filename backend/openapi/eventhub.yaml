@@ -5,16 +5,27 @@ info:
   version: 1.0.0
 servers:
   -
-    url: /
+    url: 'http://api.eventhub.127.0.0.1.nip.io:8080'
 paths:
-  /api/v1/events:
+  '/api/v1/{locale}/events':
     get:
       tags:
         - Events
       summary: 'Получить каталог опубликованных событий'
-      description: 'События отсортированы по времени начала и идентификатору источника.'
+      description: 'События отсортированы по времени начала и идентификатору источника. Локаль отображаемого текста задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не маршрутизируется и возвращает 404.'
       operationId: listEvents
       parameters:
+        -
+          name: locale
+          in: path
+          description: 'Локаль отображаемого текста. Допустимы только `ru` и `en`.'
+          required: true
+          schema:
+            type: string
+            pattern: ru|en
+            enum:
+              - ru
+              - en
         -
           name: query
           in: query
@@ -80,17 +91,6 @@ paths:
           schema:
             type: string
             format: date
-        -
-          name: locale
-          in: query
-          description: 'Локаль отображаемого текста.'
-          required: false
-          schema:
-            type: string
-            default: ru
-            enum:
-              - ru
-              - en
       responses:
         '200':
           description: 'Страница каталога'
@@ -105,13 +105,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
       security: []
-  '/api/v1/events/{sourceId}':
+  '/api/v1/{locale}/events/{sourceId}':
     get:
       tags:
         - Events
       summary: 'Получить событие по стабильному идентификатору источника'
+      description: 'Локаль отображаемого текста задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не маршрутизируется и возвращает 404.'
       operationId: getEvent
       parameters:
+        -
+          name: locale
+          in: path
+          description: 'Локаль отображаемого текста. Допустимы только `ru` и `en`.'
+          required: true
+          schema:
+            type: string
+            pattern: ru|en
+            enum:
+              - ru
+              - en
         -
           name: sourceId
           in: path
@@ -119,17 +131,6 @@ paths:
           required: true
           schema:
             type: string
-        -
-          name: locale
-          in: query
-          description: 'Локаль отображаемого текста.'
-          required: false
-          schema:
-            type: string
-            default: ru
-            enum:
-              - ru
-              - en
       responses:
         '200':
           description: 'Опубликованное событие'
@@ -138,17 +139,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/EventResponse'
         '404':
-          description: 'Событие не найдено'
+          description: 'Событие не найдено или снято с публикации'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LegacyEventNotFound'
-        '422':
-          description: 'Некорректная локаль: `invalid_event_query`'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
       security: []
   /api/v1/auth/email-codes:
     post:
@@ -503,12 +498,6 @@ components:
             - 'null'
           format: date
           default: null
-        locale:
-          type: string
-          default: ru
-          enum:
-            - ru
-            - en
         query:
           type: string
           default: ''
@@ -522,15 +511,6 @@ components:
           type: string
           pattern: '^[0-9]+$'
           default: '20'
-      type: object
-    EventDetailsInputDTO:
-      properties:
-        locale:
-          type: string
-          default: ru
-          enum:
-            - ru
-            - en
       type: object
     CreateRegistrationInputDTO:
       required:

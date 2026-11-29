@@ -23,7 +23,7 @@ final class EventCatalogListApiTest extends WebTestCase
         $client->request('GET', '/api/doc.json');
         self::assertResponseIsSuccessful();
         $document = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('listEvents', $document['paths']['/api/v1/events']['get']['operationId'] ?? null);
+        self::assertSame('listEvents', $document['paths']['/api/v1/{locale}/events']['get']['operationId'] ?? null);
     }
 
     #[TestDox('Страницы упорядочены по времени и идентификатору, снятые события исключены')]
@@ -83,7 +83,7 @@ final class EventCatalogListApiTest extends WebTestCase
             ['catalog-price-unsafe', '2030-01-05', true, 9007199254740992, 'RUB'],
             ['catalog-price-max', '2030-01-06', true, PHP_INT_MAX, 'RUB'],
         ], static function (KernelBrowser $client): void {
-            $client->request('GET', '/api/v1/events');
+            $client->request('GET', '/api/v1/ru/events');
             self::assertResponseStatusCodeSame(200);
             $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
             $prices = [];
@@ -130,7 +130,7 @@ final class EventCatalogListApiTest extends WebTestCase
 
     private function assertAvailabilityInBothResponses(KernelBrowser $client, string $id, int $seats, bool $canRegister, ?string $reason): void
     {
-        foreach (['/api/v1/events', '/api/v1/events/'.$id] as $path) {
+        foreach (['/api/v1/ru/events', '/api/v1/ru/events/'.$id] as $path) {
             $client->request('GET', $path);
             self::assertResponseStatusCodeSame(200);
             $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
@@ -161,7 +161,7 @@ final class EventCatalogListApiTest extends WebTestCase
             $guestBody = null;
             foreach (['', 'Bearer '.$token, 'Bearer invalid-catalog-session'] as $authorization) {
                 foreach (['GET', 'HEAD'] as $method) {
-                    $client->request($method, '/api/v1/events', server: ['HTTP_AUTHORIZATION' => $authorization]);
+                    $client->request($method, '/api/v1/ru/events', server: ['HTTP_AUTHORIZATION' => $authorization]);
                     self::assertResponseStatusCodeSame(200);
                     self::assertTrue($client->getResponse()->headers->hasCacheControlDirective('no-store'));
                     $body = $client->getResponse()->getContent();
@@ -178,7 +178,7 @@ final class EventCatalogListApiTest extends WebTestCase
                     }
                 }
             }
-            $client->request('GET', '/api/v1/events?page=0', server: ['HTTP_AUTHORIZATION' => 'Bearer invalid-catalog-session']);
+            $client->request('GET', '/api/v1/ru/events?page=0', server: ['HTTP_AUTHORIZATION' => 'Bearer invalid-catalog-session']);
             self::assertResponseStatusCodeSame(422);
             self::assertTrue($client->getResponse()->headers->hasCacheControlDirective('no-store'));
         });
@@ -189,7 +189,7 @@ final class EventCatalogListApiTest extends WebTestCase
     public function testInvalidPage(string $query): void
     {
         $client = self::createClient();
-        $client->request('GET', '/api/v1/events?'.$query);
+        $client->request('GET', '/api/v1/ru/events?'.$query);
         self::assertResponseStatusCodeSame(422);
         $body = json_decode($client->getResponse()->getContent(), false, 512, JSON_THROW_ON_ERROR);
         self::assertSame('invalid_event_query', $body->error->code);
@@ -247,7 +247,7 @@ final class EventCatalogListApiTest extends WebTestCase
 
     private function assertPage(KernelBrowser $client, string $query, int $page, int $total, array $ids, int $pageSize = 20): void
     {
-        $client->request('GET', '/api/v1/events'.$query);
+        $client->request('GET', '/api/v1/ru/events'.$query);
         self::assertResponseIsSuccessful();
         $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(200, $client->getResponse()->getStatusCode());

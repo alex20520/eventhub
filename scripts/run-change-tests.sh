@@ -247,7 +247,7 @@ echo "capacity=${CAPACITY} unpublished_flag=${UNPUBLISHED}"
 check 'правки организатора (вместимость 57, снятие публикации) дошли до проекции' $?
 
 step 'Публичное API Symfony'
-DEMO_RESPONSE=$(api_get "api/v1/events/${DEMO_ID}")
+DEMO_RESPONSE=$(api_get "api/v1/ru/events/${DEMO_ID}")
 [ "$DEMO_RESPONSE" = '{"error":"event_not_found"}' ]
 check 'гостю недоступны детали снятого события' $?
 

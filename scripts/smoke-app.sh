@@ -13,7 +13,7 @@ source scripts/published-event-id.sh
 compose=(docker compose -f docker-compose.yml -f docker-compose.app.yml)
 event_id=$(published_event_id "${compose[@]}")
 echo "Checking published event: $event_id"
-curl --fail --silent --show-error --max-time 10 "$api/api/v1/events/$event_id" >/dev/null
+curl --fail --silent --show-error --max-time 10 "$api/api/v1/ru/events/$event_id" >/dev/null
 curl --fail --silent --show-error --max-time 30 "$front/events/$event_id" | grep -F 'Вместимость' >/dev/null
 code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$bitrix/local/api/events.php")
 test "$code" = 401

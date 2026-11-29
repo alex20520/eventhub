@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
     },
     distDir: process.env.NEXT_DIST_DIR ?? '.next',
     experimental: {
+        globalNotFound: true,
         optimizePackageImports: ['react-use', 'lodash-es', 'lucide-react'],
         serverSourceMaps: true,
         useTypeScriptCli: true,

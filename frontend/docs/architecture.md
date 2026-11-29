@@ -45,15 +45,28 @@ packages/*            переиспользуемые пакеты
 `src/constants` и `src/mock-mode`. Не повторяйте этот технический долг: нужны внедрение
 зависимостей или перенос runtime-адаптера в приложение. Oxlint проверяет не все границы; дополните его ревью.
 
+Переиспользуемый вход (`AuthFlow`, `AuthEmail`, `AuthCode`, схемы) живёт в
+`src/modules/participant-session/auth/`. Общий сессионный модуль больше не импортирует
+`app/`; маршрут `auth` оставляет у себя только серверный `auth-return.ts` и страницу.
+
 ## Карта репозитория
 
 ```text
 app/                          маршруты, layouts и route-local UI
-├── (public)/(home)/          главная страница
-├── affiche/                  каталог мероприятий
-├── events/[id]/              страница мероприятия
-├── cabinet/                  заглушка кабинета
-└── api/                      служебные endpoints
+├── [locale]/                 единственное дерево страниц, ru и en
+│   ├── layout.tsx            html/body, тема, providers, Header/main/Footer
+│   ├── loading.tsx, not-found.tsx
+│   ├── (public)/
+│   │   ├── (home)/           главная с каталогом, фильтрами и error.tsx
+│   │   ├── auth/             публичный вход
+│   │   └── events/[id]/      мероприятие и публичная registration/
+│   └── (private)/
+│       ├── layout.tsx        ParticipantSessionBoundary
+│       └── cabinet/          заглушка кабинета
+├── global-error.tsx          запасной документ при ошибке root layout
+├── global-not-found.tsx      отдельный документ 404 для неизвестных URL
+├── favicon.ico, manifest.ts, robots.ts, sitemap.ts
+└── api/                      служебные endpoints и participant handlers
 
 src/
 ├── components/               общие составные компоненты и providers
@@ -62,6 +75,9 @@ src/
 ├── fonts/, styles/           шрифты и глобальные стили
 ├── mock-mode/                выбор generated mocks во время выполнения
 ├── modules/events/           обложка, цена и временной интервал
+├── modules/participant-session/ сессионная UI-граница и контекст владельца
+├── modules/registration/     состояние и восстановление операции записи
+├── server/                   server-only адаптер сессии и private handlers
 ├── observability/            Adze logger и Prometheus registry
 ├── proxy/                    pipeline Next.js Proxy
 └── tests/                    test setup и Playwright E2E
@@ -76,31 +92,64 @@ packages/
 
 ## Группировка страниц
 
-Страницы с общей оболочкой сайта объединяются в `(site)`. Кабинет располагается в `cabinet/`
-со своим layout. Корневой layout содержит `html`, тему и общие провайдеры.
+Все страницы находятся под `[locale]`; группы `(public)` и `(private)` не входят в URL.
+Общая оболочка принадлежит корневому [`[locale]/layout.tsx`](../app/%5Blocale%5D/layout.tsx):
+`html/body`, тема, providers, skip link, одна шапка, один `main` и один подвал.
+Страницы и вложенные layouts добавляют только содержимое. Layout мероприятия сохраняет
+контейнер и отступы; его skeleton остаётся в `events/[id]/loading.tsx`.
 
-Принятая целевая структура маршрутов:
+Каталог является главной страницей `/ru` и `/en`. Его компоненты, утилиты и тесты расположены
+в `(public)/(home)`; `error.tsx` ограничен этой группой и работает для обоих языков.
+Прежний starter home/hero удалён. Отдельных страниц без локали и переэкспортов между
+деревьями нет. Stories и тесты мероприятия находятся рядом с перенесённой страницей;
+конфигурации Vitest и Storybook находят их через `app/**`.
 
-```text
-app/
-├── layout.tsx                html, тема и общие провайдеры
-├── (site)/
-│   ├── layout.tsx            общая оболочка страниц сайта
-│   ├── (home)/               /, с локальным error.tsx
-│   ├── affiche/              /affiche
-│   └── events/[id]/          /events/{id}
-├── cabinet/                  /cabinet
-│   └── layout.tsx            оболочка кабинета
-└── api/                      служебные endpoints
-```
+Язык страниц и metadata задаёт корневой параметр маршрута: `getLocale()` читает
+`locale()` из `next/root-params`, проверяет `ru | en` и вызывает `notFound()` для
+других значений. `generateStaticParams` перечисляет оба языка для Cache Components.
+Проверка root layout выполняется до начала streaming, чтобы неподдерживаемая локаль
+давала HTTP 404. Языковой переключатель сохраняет query и обновляет язык документа;
+его `useSearchParams` изолирован в Suspense внутри шапки. Клиентский лист
+`DocumentSettings` получает проверенную сервером локаль и синхронизирует `html lang`
+при замене корневого layout; при необходимости он восстанавливает сохранённую тему.
 
-Имена групп в скобках не входят в URL. `(home)` сохраняет собственный `error.tsx` главной страницы.
-При переносе маршрутов сохраняйте область действия `loading.tsx` и `error.tsx`.
-Новые группы создавайте для общей оболочки или отдельной границы загрузки/ошибок;
-пустые группы заранее не создавайте.
+| Входящий URL                                                     | Результат                                                  |
+| ---------------------------------------------------------------- | ---------------------------------------------------------- |
+| `/ru`, `/en`                                                     | Главная с каталогом, без редиректа                         |
+| `/`                                                              | 307 на выбранную локализованную главную, query сохраняется |
+| `/auth`, `/cabinet`, `/events/{id}`, `/events/{id}/registration` | 307 на тот же путь под выбранной локалью                   |
+| API, Next internals, реальные assets, metadata endpoints         | Без языкового префикса                                     |
+| Неизвестный URL или язык                                         | HTTP 404, без циклов редиректов                            |
 
-Проверки доступа выполняются рядом с чтением данных и действиями; права на данные и операции
-обеспечивает Symfony API. Route groups и layouts не заменяют эти проверки.
+Для URL без локали proxy выбирает действующую `eventhub_locale`, затем совместимую
+`eventhub:locale`, затем `Accept-Language`, затем `ru`. Выбор по предпочтениям не кешируется
+как постоянный редирект. Явная локаль всегда важнее предпочтений.
+
+Для неизвестных URL используется `app/global-not-found.tsx` с
+`experimental.globalNotFound`, как рекомендует документация установленного Next.js для
+динамического root layout. Он возвращает собственные `html/body`, стили и 404 без общей
+оболочки. Параметров маршрута у него нет: только этот fallback читает перезаписанный proxy
+`x-url` для языка `/ru/missing` или `/en/missing`, иначе использует предпочтения.
+`instant = false` допускает чтение request API при включённом Cache Components.
+Одночастные неизвестные пути без расширения proxy внутренне переписывает на
+заведомо отсутствующий `/_not-found/unmatched`: так они получают глобальную 404,
+вместо встроенного документа при отклонении значения `[locale]` в root layout.
+URL браузера и исходный `x-url` сохраняются; HTTP-редиректа здесь нет.
+`[locale]/not-found.tsx` обрабатывает `notFound()` внутри локализованного дерева;
+`app/global-error.tsx` остаётся запасным документом для ошибок root layout.
+
+Кабинет находится под общей приватной UI-границей `(private)/layout.tsx`:
+заглушка появляется после проверки сессии, при её отсутствии показывается встроенный вход.
+`auth` и `events/[id]/registration` остаются публичными; запись использует собственный
+`ParticipantSessionBoundary` перед формой, без автоматического редиректа на auth.
+Безопасный fallback `returnTo` — локализованная главная. Допускаются точные адреса
+главной и разрешённых регистрационных продолжений; ограничения query и идентификаторов
+сохранены. Неизвестные пути не имеют специальных правил совместимости.
+
+Проверки сессии и владельца выполняются рядом с чтением данных и действиями; права на данные
+и операции обеспечивает Symfony API. Граница layout не заменяет эти проверки и не добавляет
+API кабинета. Credentials остаются только на сервере; private handlers сохраняют `no-store`
+и проверку Origin. Cache Components остаётся включён.
 
 ## Как выбрать место для кода
 
@@ -146,6 +195,97 @@ Server Component может рендерить Client Component, но клиен
 Для проверки среды используйте `import 'server-only'` или `import 'client-only'`;
 границу интерактивного клиентского поддерева задаёт директива `'use client'`.
 
+## Сессия участника и защищённые разделы
+
+Общий server-only адаптер — [`src/server/participant-session.ts`](../src/server/participant-session.ts).
+Его публичные экспорты предназначены для Server Components и Route Handlers:
+
+| Экспорт                                           | Назначение и результат                                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `participantSessionCookie`                        | Имя HttpOnly cookie; значение остаётся на сервере                                                                       |
+| `requestParticipantEmailCode(body)`               | `RequestEmailCodeBody` из `@repo/api`, результат generated `requestEmailCode`                                           |
+| `createParticipantSession(body)`                  | `CreateSessionBody`, результат generated `createSession` с credential; потребляет только обработчик входа               |
+| `getParticipantSession(store?)`                   | Читает cookie, вызывает generated `getSession`; без cookie возвращает `null`                                            |
+| `readParticipantSessionToken(store)`              | Один раз захватывает серверный credential из переданного cookie store; без cookie возвращает `null`                     |
+| `getParticipantSessionWithToken(token)`           | Вызывает generated `getSession` с уже захваченным credential                                                            |
+| `revokeParticipantSession(store?)`                | Читает cookie, вызывает generated `revokeSession`; без cookie возвращает `null`                                         |
+| `createParticipantRegistration(body, key, token)` | Вызывает generated `createRegistrationGroup` с тем же проверенным credential и `Idempotency-Key`, не перечитывая cookie |
+
+`store` имеет форму `{ get(name: string): { value: string } | undefined }`:
+Route Handler передаёт `request.cookies`, Server Component опускает аргумент для чтения через
+`await cookies()`. Результат SDK содержит `data`, `error`, `response`; допуск требует HTTP 200
+и отсутствия `error`, а не только наличия cookie. Адаптер создаёт отдельный клиент для каждого
+вызова: Bearer берётся из cookie или явно захваченного credential, транспорт использует `BACK_INTERNAL_URL`,
+`credentials: 'omit'`, `cache: 'no-store'`, `redirect: 'error'`. Транспортный клиент закрыт
+внутри адаптера; токен из результата создания потребляет только серверный обработчик входа.
+
+[`participant-session-handlers.ts`](../src/server/participant-session-handlers.ts) предоставляет
+фиксированные `handleRequestEmailCode`, `handleCreateSession`, `handleGetSession`,
+`handleRevokeSession` и `handleCreateRegistration` для маршрутов `app/api/participant/`. Каждый ответ, включая ошибки,
+имеет `Cache-Control: no-store`. Обработчики устанавливают/удаляют cookie, проверяют Origin
+для мутаций и возвращают безопасные ошибки без исходных message/details API.
+`GET /api/participant/session` возвращает только `{ user, expiresAt }` текущей сессии;
+создание возвращает `{ authenticated, expiresAt }` без токена. Граница доверия и ограничение
+источника запросов описаны в [BFF](bff-proxy.md#сессия-участника-и-граница-доверия).
+
+### Подключение нового защищённого раздела
+
+1. Рядом с серверным чтением или действием вызовите `getParticipantSession(request.cookies)`
+   в обработчике либо `getParticipantSession()` в Server Component. При `null`/401 остановите
+   работу и предложите вход; при сбое Identity покажите недоступность. Не считайте layout,
+   route group или прежний успешный вход подтверждением текущей сессии.
+2. Для интерактивной части используйте `ParticipantSessionBoundary` с `labels`, безопасным
+   локализованным `returnPath` и `children`. Публичный клиентский доступ из `session-context.ts`:
+   `useParticipantSession()` возвращает `{ ownerUserId, runProtected }`.
+   Вызывайте `runProtected(ownerUserId, operation)` только по явному действию пользователя,
+   передавая владельца показанного контекста. Он повторно читает cookie-backed сессию перед
+   `operation`, проверяет владельца и возвращает `Response | null`; `null` требует остановки.
+   UI импортирует только клиентскую границу/контекст и вызывает фиксированный same-origin
+   обработчик; UI не импортирует `src/server/`, серверные env или credential-результат SDK.
+3. Подключите конкретную серверную операцию через публичный generated SDK. Если её ещё нет,
+   дождитесь backend-контракта и генерации. Добавляйте узкий именованный экспорт к server-only
+   адаптеру с cookie-backed Bearer и фиксированный Route Handler, а не URL-прокси. Повторяйте
+   проверку сессии на сервере при каждом вызове; клиентский preflight не заменяет эту проверку.
+   Проверяйте Origin мутаций до любого вызова API по существующему правилу обработчиков.
+4. Передавайте `groupId` только как идентификатор ресурса. Полномочия проверяет Symfony с
+   Bearer текущей сессии; `ownerUserId` из sessionStorage/props и знание URL доступа не дают.
+   При отказе не показывайте прежний результат или upstream error details. Страницу и metadata
+   формируйте без чужих имён, email, сумм и payment URL; безопасный общий заголовок не требует
+   чтения персональных данных. Не сериализуйте credential в props, HTML, RSC или URL.
+5. Сохраняйте `cache: 'no-store'` на серверных чтениях и `Cache-Control: no-store` на ответах
+   обработчика, включая 401/403/404/5xx. Приватный HTML/RSC также не должен попадать в общий
+   кэш. Не оборачивайте приватное чтение в `use cache`, shared Query cache, общий Map или
+   публичный cache-tag; не гидратируйте данные предыдущего владельца. `runProtected` проверяет
+   сессию, но не очищает произвольные кэши потребителя — раздел обязан сбросить собственное
+   приватное состояние при смене владельца/401/выходе.
+6. На 401 защищённого обработчика удаляйте cookie, останавливайте действие и предлагайте вход.
+   Граница блокирует последующие вызовы и повторно монтирует дочерний UI при смене владельца.
+   Контекст незавершённой операции в sessionStorage остаётся приостановленным после 401,
+   доступен только после проверки того же владельца и не отправляется автоматически.
+   `operation-context.ts` удаляет его при другом владельце, некорректной записи или выходе.
+   Повторный вход того же пользователя разрешает только новое явное действие с новой
+   проверкой доступа к ресурсу.
+7. Проверьте две независимые cookie-сессии, повторные чтения одного URL, смену владельца и
+   отказ API после успешного чтения. Проверяйте no-store как на успехе, так и на ошибке,
+   HTML/RSC и metadata при прямом открытии чужого ресурса. Сессионные фикстуры подтверждают
+   только работу веб-границы; ресурсную изоляцию подтверждайте на реальном group API.
+
+### Текущая граница проверки
+
+[`participant-private-access.spec.ts`](../src/tests/e2e/participant-private-access.spec.ts)
+проверяет настоящие Next handlers и generated Identity SDK с отдельными cookie-сессиями и
+backend-фикстурой: разделение ответов, no-store, безопасные ошибки, отсутствие персональных
+полей в HTML/metadata страницы входа. Component tests границы проверяют остановку действия
+после 401/смены владельца и отсутствие автоматического повтора после входа.
+
+В текущих backend OpenAPI и SDK есть только `createRegistrationGroup`
+(`POST /api/v1/registrations`), без чтения существующей группы; защищённые group
+checkout/result routes тоже ещё не реализованы. Поэтому прямой доступ другого владельца
+к группе и изоляция её страницы/metadata пока не подтверждены. По согласованию пользователя
+этот пункт пропущен; после поставки group API и маршрутов проверки нужно завершить на
+реальном контракте, включая бесплатную и истёкшую заявку. Фиктивного GET для закрытия
+задачи нет.
+
 ## Общие пакеты
 
 | Пакет        | Что в нём находится                      | Подробности                         |
@@ -165,13 +305,13 @@ prefetch с гидратацией согласуйте ключи сервер�
 Контракт текстов, программы, классификации и рисунка описан в
 [контенте мероприятия](event-content.md).
 
-| Задача                          | Инструмент                                 |
-| ------------------------------- | ------------------------------------------ |
-| Server rendering и server cache | Async Server Components + Cache Components |
-| Server-state в браузере         | TanStack Query                             |
-| Фильтры и состояние в URL       | nuqs                                       |
-| Формы                           | TanStack Form + Zod                        |
-| Локальная интерактивность       | React state или reducer                    |
+| Задача                          | Инструмент                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Server rendering и server cache | Async Server Components + Cache Components                                                                   |
+| Server-state в браузере         | TanStack Query                                                                                               |
+| Фильтры и состояние в URL       | nuqs                                                                                                         |
+| Формы                           | `react-hook-form` + Zod для прикладных форм; legacy TanStack Form остаётся в starter-примитивах `@repo/core` |
+| Локальная интерактивность       | React state или reducer                                                                                      |
 
 Cache Components и React Query решают разные задачи и совместимы. Выбирайте по месту чтения данных и
 интерактивности — см. [правила кеширования](cache-and-streaming.md).

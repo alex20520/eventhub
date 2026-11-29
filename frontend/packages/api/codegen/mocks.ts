@@ -24,20 +24,18 @@ export {
     fakeEventCatalogPagination,
     fakeEventCatalogResponse,
     fakeEventClassification,
-    fakeEventDetailsInputDto,
     fakeEventResponse,
     fakeEventSpeakerView,
     fakeEventVenueView,
     fakeEventView,
     fakeGetEventPath,
-    fakeGetEventQuery,
     fakeGetEventStatus200,
     fakeGetEventStatus404,
-    fakeGetEventStatus422,
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
     fakeIdentityError,
     fakeLegacyEventNotFound,
+    fakeListEventsPath,
     fakeListEventsQuery,
     fakeListEventsStatus200,
     fakeListEventsStatus422,
@@ -54,19 +52,18 @@ export {
     fakeRevokeSessionStatus401,
 } from './faker'
 export type { FactoryOptions as Options } from '../factory-options'
-import { fakeListEventsQuery } from './faker'
+import { fakeListEventsPath, fakeListEventsQuery } from './faker'
 export function fakeListEventsRequest(options: FactoryOptions = {}) {
-    return { query: fakeListEventsQuery(options) }
+    return { path: fakeListEventsPath(options), query: fakeListEventsQuery(options) }
 }
 export { fakeListEventsStatus200 as fakeListEventsResponse200 } from './faker'
 export { fakeListEventsStatus422 as fakeListEventsResponse422 } from './faker'
-import { fakeGetEventPath, fakeGetEventQuery } from './faker'
+import { fakeGetEventPath } from './faker'
 export function fakeGetEventRequest(options: FactoryOptions = {}) {
-    return { path: fakeGetEventPath(options), query: fakeGetEventQuery(options) }
+    return { path: fakeGetEventPath(options) }
 }
 export { fakeGetEventStatus200 as fakeGetEventResponse200 } from './faker'
 export { fakeGetEventStatus404 as fakeGetEventResponse404 } from './faker'
-export { fakeGetEventStatus422 as fakeGetEventResponse422 } from './faker'
 import { fakeRequestEmailCodeBody } from './faker'
 export function fakeRequestEmailCodeRequest(options: FactoryOptions = {}) {
     return { body: fakeRequestEmailCodeBody(options) }

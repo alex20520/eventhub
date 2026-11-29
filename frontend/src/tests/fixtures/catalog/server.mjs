@@ -112,16 +112,55 @@ function catalogItems(params, item) {
     return [item]
 }
 
+function participantSession(request, response) {
+    // Identity transport fixtures only. There is no group-read API fixture:
+    // resource authorization must be verified against the delivered group API.
+    const token = request.headers.authorization?.replace(/^Bearer /, '')
+    const owner = token === 'private-owner-one' ? 'one' : 'two'
+    const identity = {
+        user: {
+            id: `019b1000-0000-7000-8000-00000000000${owner === 'one' ? '1' : '2'}`,
+            email: `private-${owner}@example.test`,
+            roles: ['ROLE_PARTICIPANT'],
+        },
+        expiresAt: '2099-01-01T00:00:00Z',
+    }
+    const privateExtras = {
+        name: 'Private participant name',
+        amountMinor: '918273645',
+        paymentUrl: 'https://gateway.example.test/private-payment',
+    }
+
+    if (request.method === 'GET' && ['private-owner-one', 'private-owner-two'].includes(token)) {
+        response.end(JSON.stringify({ ...identity, ...privateExtras, token }))
+    } else {
+        response.statusCode = token === 'private-unavailable' ? 503 : 401
+        response.end(
+            JSON.stringify({
+                error: {
+                    code: 'unauthorized',
+                    message: 'private-one@example.test',
+                    details: { ...privateExtras, token },
+                },
+            }),
+        )
+    }
+}
+
 createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     response.setHeader('Content-Type', 'application/json')
     response.setHeader('Cache-Control', 'private, no-store')
-    const id = decodeURIComponent(url.pathname.split('/').at(-1))
+    const eventPath = /^\/api\/v1\/(ru|en)\/events(?:\/([^/]+))?$/.exec(url.pathname)
+    const locale = eventPath?.[1]
+    const id = eventPath?.[2] === undefined ? null : decodeURIComponent(eventPath[2])
 
     if (url.pathname === '/health') {
         response.end('{}')
-    } else if (url.pathname === '/api/v1/events') {
-        const item = event(url.searchParams.get('locale'))
+    } else if (url.pathname === '/api/v1/auth/session') {
+        participantSession(request, response)
+    } else if (eventPath && id === null) {
+        const item = event(locale)
 
         if (url.searchParams.get('tag') === 'slow-filter') {
             await setTimeout(500)
@@ -140,6 +179,7 @@ createServer(async (request, response) => {
             }),
         )
     } else if (
+        eventPath &&
         [
             'catalog-closed',
             'catalog-empty-texts',
@@ -157,15 +197,15 @@ createServer(async (request, response) => {
         response.end(
             JSON.stringify({
                 schemaVersion: 1,
-                event: fixtureDetails(id, url.searchParams.get('locale')),
+                event: fixtureDetails(id, locale),
             }),
         )
-    } else if (id === 'catalog-error') {
+    } else if (eventPath && id === 'catalog-error') {
         response.statusCode = 503
         response.end('{}')
-    } else if (id === 'catalog-unpublished') {
+    } else if (eventPath && id === 'catalog-unpublished') {
         response.end(JSON.stringify({ schemaVersion: 1, status: 'unpublished' }))
-    } else if (id === 'catalog-private') {
+    } else if (eventPath && id === 'catalog-private') {
         response.end(
             JSON.stringify({
                 schemaVersion: 1,

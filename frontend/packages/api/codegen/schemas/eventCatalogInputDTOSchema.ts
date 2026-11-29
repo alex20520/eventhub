@@ -12,7 +12,6 @@ export const eventCatalogInputDTOSchema = z.object({
     topic: z.string().nullish(),
     date_from: z.iso.date().nullish(),
     date_to: z.iso.date().nullish(),
-    locale: z.enum(['ru', 'en']).optional().default('ru'),
     query: z.string().optional().default(''),
     available_only: z
         .union([z.literal(true), z.literal(false)])

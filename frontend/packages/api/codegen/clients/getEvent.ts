@@ -4,14 +4,13 @@ import type { Options, RequestResult } from '../../client'
 import type { GetEventOptions, GetEventResponses } from '../types/GetEvent'
 
 import { client } from '../../client'
-import {
-    getEventResponseSchema,
-    getEventStatus404Schema,
-    getEventStatus422Schema,
-} from '../schemas/getEventSchema'
+import { getEventResponseSchema, getEventStatus404Schema } from '../schemas/getEventSchema'
 
 /**
- * `GET /api/v1/events/{sourceId}`
+ * `GET /api/v1/{locale}/events/{sourceId}`
+ *
+ * Локаль отображаемого текста задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не
+ * маршрутизируется и возвращает 404.
  *
  * @summary Получить событие по стабильному идентификатору источника
  */
@@ -22,11 +21,11 @@ export function getEvent<ThrowOnError extends boolean = false>(
 
     return apiClient<GetEventResponses, ThrowOnError>({
         method: 'GET',
-        url: '/api/v1/events/{sourceId}',
+        url: '/api/v1/{locale}/events/{sourceId}',
         ...config,
         validator: {
             response: getEventResponseSchema,
-            error: { 404: getEventStatus404Schema, 422: getEventStatus422Schema },
+            error: { 404: getEventStatus404Schema },
             ...config.validator,
         },
         throwOnError: config.throwOnError ?? false,

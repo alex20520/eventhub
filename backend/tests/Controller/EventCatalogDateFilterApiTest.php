@@ -30,7 +30,7 @@ final class EventCatalogDateFilterApiTest extends WebTestCase
                 $db->executeStatement("INSERT INTO event_content (source_id, starts_at, timezone, title,
                     description, capacity, published) VALUES (?, ?, ?, 'Event', '', 1, true)", $row);
             }
-            $client->request('GET', '/api/v1/events?'.$query);
+            $client->request('GET', '/api/v1/ru/events?'.$query);
             self::assertResponseStatusCodeSame(200);
             $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
             self::assertSame($ids, array_column($body['items'], 'sourceId'));
@@ -55,7 +55,7 @@ final class EventCatalogDateFilterApiTest extends WebTestCase
     public function testInvalidDate(string $query): void
     {
         $client = self::createClient();
-        $client->request('GET', '/api/v1/events?'.$query);
+        $client->request('GET', '/api/v1/ru/events?'.$query);
         self::assertResponseStatusCodeSame(422);
         $body = json_decode($client->getResponse()->getContent(), false, 512, JSON_THROW_ON_ERROR);
         self::assertSame('invalid_event_query', $body->error->code);

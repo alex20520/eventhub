@@ -45,26 +45,26 @@ class Acceptance:
     def requests(self):
         requests = {}
         for locale in ("ru", "en"):
-            prefix = "/en" if locale == "en" else ""
+            prefix = f"/{locale}"
             for source_id in self.published:
                 requests[f"api:{locale}:{source_id}"] = {
-                    "url": f"http://api:8000/api/v1/events/{source_id}?locale={locale}",
+                    "url": f"http://api:8000/api/v1/{locale}/events/{source_id}",
                 }
                 requests[f"html:{locale}:{source_id}"] = {
                     "url": f"http://frontend:3000{prefix}/events/{source_id}", "html": True,
                 }
             requests[f"catalog:{locale}"] = {
-                "url": f"http://api:8000/api/v1/events?locale={locale}&page_size=100",
+                "url": f"http://api:8000/api/v1/{locale}/events?page_size=100",
             }
-            requests[f"affiche:{locale}"] = {
-                "url": f"http://frontend:3000{prefix}/affiche", "html": True,
+            requests[f"home:{locale}"] = {
+                "url": f"http://frontend:3000{prefix}", "html": True,
             }
             for event in self.originals:
                 if event["published"]:
                     continue
                 source_id = event["sourceId"]
                 requests[f"hidden-api:{locale}:{source_id}"] = {
-                    "url": f"http://api:8000/api/v1/events/{source_id}?locale={locale}",
+                    "url": f"http://api:8000/api/v1/{locale}/events/{source_id}",
                 }
                 requests[f"hidden-html:{locale}:{source_id}"] = {
                     "url": f"http://frontend:3000{prefix}/events/{source_id}", "html": True,
@@ -100,7 +100,7 @@ class Acceptance:
         return response["data"]
 
     def card(self, data, locale):
-        return data[f"affiche:{locale}"]["data"]["cards"][self.event_id]
+        return data[f"home:{locale}"]["data"]["cards"][self.event_id]
 
     def raw(self):
         sql = """
@@ -198,13 +198,13 @@ class Acceptance:
                 catalog = data[f"catalog:{locale}"]["data"]
                 assert {"code": "online", "name": city} in catalog["filters"]["cities"]
                 assert {"code": "design", "name": topic} in catalog["filters"]["topics"]
-                options = data[f"affiche:{locale}"]["data"]["options"]
+                options = data[f"home:{locale}"]["data"]["options"]
                 assert options["city"]["online"] == city
                 assert options["topic"]["design"] == topic
             for key, value in (("city", "online"), ("topic", "design")):
                 requests = {
-                    "new": {"url": "http://api:8000/api/v1/events?" + urlencode({key: value})},
-                    "old": {"url": "http://api:8000/api/v1/events?" + urlencode({key: previous[f"{key}Code"]})},
+                    "new": {"url": "http://api:8000/api/v1/ru/events?" + urlencode({key: value})},
+                    "old": {"url": "http://api:8000/api/v1/ru/events?" + urlencode({key: previous[f"{key}Code"]})},
                 }
                 filtered = self.read(requests)
                 assert self.event_id in [e["sourceId"] for e in filtered["new"]["data"]["items"]]

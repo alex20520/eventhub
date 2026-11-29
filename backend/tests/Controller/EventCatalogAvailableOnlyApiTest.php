@@ -41,7 +41,7 @@ final class EventCatalogAvailableOnlyApiTest extends WebTestCase
                 VALUES (gen_random_uuid(), ?, '[\"ROLE_PARTICIPANT\"]') RETURNING id", [$email]);
             $hold = self::getContainer()->get(CreateRegistration::class)->create($user, $email, 'available-hold', [new SeatParticipant('Guest', $email)], null);
 
-            $filters = ['query' => 'catalogue', 'locale' => 'en', 'topic' => 'availability', 'date_from' => '2090-01-01', 'date_to' => '2090-01-31'];
+            $filters = ['query' => 'catalogue', 'topic' => 'availability', 'date_from' => '2090-01-01', 'date_to' => '2090-01-31'];
             $without = self::page($client, $filters);
             self::assertSame(array_column($without['items'], 'sourceId'), array_column(self::page($client, $filters + ['available_only' => 'false'])['items'], 'sourceId'));
             self::assertSame(23, $without['pagination']['totalItems']);
@@ -75,7 +75,7 @@ final class EventCatalogAvailableOnlyApiTest extends WebTestCase
     public function testRejectsOtherBooleanSpellings(string $query): void
     {
         $client = self::createClient();
-        $client->request('GET', '/api/v1/events?'.$query);
+        $client->request('GET', '/api/v1/ru/events?'.$query);
         self::assertResponseStatusCodeSame(422);
         self::assertSame('invalid_event_query', json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['error']['code']);
     }
@@ -100,7 +100,7 @@ final class EventCatalogAvailableOnlyApiTest extends WebTestCase
 
     private static function page(KernelBrowser $client, array $filters): array
     {
-        $client->request('GET', '/api/v1/events?'.http_build_query($filters + ['city' => 'available-test']));
+        $client->request('GET', '/api/v1/en/events?'.http_build_query($filters + ['city' => 'available-test']));
         self::assertResponseStatusCodeSame(200);
 
         return json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);

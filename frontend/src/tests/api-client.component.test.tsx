@@ -9,7 +9,9 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 function EventConsumer({ client }: { client: ReturnType<typeof createClient> }) {
-    const query = useQuery(getEventOptions({ client, path: { sourceId: 'browser-event' } }))
+    const query = useQuery(
+        getEventOptions({ client, path: { locale: 'ru', sourceId: 'browser-event' } }),
+    )
     return <output>{query.data?.event.title ?? 'Загрузка события'}</output>
 }
 
@@ -52,16 +54,28 @@ it('переключает cookie mock mode между запросами одн
         .mockImplementation(async () => Response.json(event))
     vi.stubGlobal('fetch', fetch)
     const client = createClient()
-    const first = await getEvent({ client, path: { sourceId: 'one' }, throwOnError: true })
+    const first = await getEvent({
+        client,
+        path: { locale: 'ru', sourceId: 'one' },
+        throwOnError: true,
+    })
     expect(first.data.event.title).toBe('Network Event')
     await cookieStore.set({ name: 'mock-mode', path: '/', sameSite: 'lax', value: 'true' })
     await cookieStore.set({ name: 'mock-scenario', path: '/', sameSite: 'lax', value: 'default' })
-    const mocked = await getEvent({ client, path: { sourceId: 'one' }, throwOnError: true })
+    const mocked = await getEvent({
+        client,
+        path: { locale: 'ru', sourceId: 'one' },
+        throwOnError: true,
+    })
     expect(mocked.response.headers.get('x-mock-mode')).toBe('true')
     expect(mocked.data.event.title).not.toBe('Network Event')
     expect(fetch).toHaveBeenCalledTimes(1)
     await cookieStore.delete({ name: 'mock-mode', path: '/' })
-    const last = await getEvent({ client, path: { sourceId: 'one' }, throwOnError: true })
+    const last = await getEvent({
+        client,
+        path: { locale: 'ru', sourceId: 'one' },
+        throwOnError: true,
+    })
     expect(last.data.event.title).toBe('Network Event')
     expect(fetch).toHaveBeenCalledTimes(2)
 })

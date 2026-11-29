@@ -11,7 +11,7 @@ interface StubPageProps {
 
 export function StubPage({ backHref, backLabel, text, title }: StubPageProps) {
     return (
-        <main className={`
+        <div className={`
             mx-auto max-w-(--content) px-[14px] py-16
             min-[381px]:px-[18px]
             sm:px-8
@@ -25,6 +25,6 @@ export function StubPage({ backHref, backLabel, text, title }: StubPageProps) {
                     </Link>
                 </CardContent>
             </Card>
-        </main>
+        </div>
     )
 }

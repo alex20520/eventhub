@@ -15,9 +15,6 @@ export function fakeEventCatalogInputDto(
         topic: (options.faker ?? defaultFaker).string.alpha(),
         date_from: (options.faker ?? defaultFaker).date.anytime().toISOString().substring(0, 10),
         date_to: (options.faker ?? defaultFaker).date.anytime().toISOString().substring(0, 10),
-        locale: (options.faker ?? defaultFaker).helpers.arrayElement(['ru', 'en'] as Array<
-            NonNullable<EventCatalogInputDTO>['locale']
-        >),
         query: (options.faker ?? defaultFaker).string.alpha(),
         available_only: (options.faker ?? defaultFaker).helpers.arrayElement([true, false] as Array<
             NonNullable<EventCatalogInputDTO>['available_only']

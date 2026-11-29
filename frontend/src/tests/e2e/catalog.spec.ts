@@ -1,27 +1,27 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('локализация каталога', () => {
-    test('английские ссылки имеют приоритет над языком браузера и сохранённым выбором', async ({
+    test('русские ссылки имеют приоритет над языком браузера и сохранённым выбором', async ({
         context,
         page,
     }) => {
-        await page.setExtraHTTPHeaders({ 'Accept-Language': 'ru' })
+        await page.setExtraHTTPHeaders({ 'Accept-Language': 'en' })
 
-        for (const path of ['/en/affiche', '/en/events/catalog-missing']) {
+        for (const path of ['/ru', '/ru/events/catalog-missing']) {
             await page.goto(path)
-            await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+            await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
         }
 
         await context.addCookies([
-            { name: 'eventhub_locale', value: 'ru', url: new URL(page.url()).origin },
+            { name: 'eventhub_locale', value: 'en', url: new URL(page.url()).origin },
         ])
 
-        for (const path of ['/en/affiche', '/en/events/catalog-missing']) {
+        for (const path of ['/ru', '/ru/events/catalog-missing']) {
             await page.goto(path)
-            await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+            await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
         }
 
-        await expect(page.getByRole('navigation').first()).toContainText('Events')
+        await expect(page.getByRole('navigation').first()).toContainText('Афиша')
     })
 
     test('ссылки без локали учитывают сохранённый выбор и язык браузера', async ({
@@ -29,8 +29,17 @@ test.describe('локализация каталога', () => {
         page,
     }) => {
         await page.setExtraHTTPHeaders({ 'Accept-Language': 'en' })
+        const redirect = await page.request.get('/?query=empty&tag=one&tag=two', {
+            headers: { 'accept-language': 'en' },
+            maxRedirects: 0,
+        })
+        expect(redirect.status()).toBe(307)
+        expect(new URL(redirect.headers().location!, redirect.url()).pathname).toBe('/en')
+        expect(new URL(redirect.headers().location!, redirect.url()).search).toBe(
+            '?query=empty&tag=one&tag=two',
+        )
 
-        for (const path of ['/', '/affiche', '/events/catalog-missing']) {
+        for (const path of ['/', '/events/catalog-missing']) {
             await page.goto(path)
             await expect(page.locator('html')).toHaveAttribute('lang', 'en')
         }
@@ -39,7 +48,7 @@ test.describe('локализация каталога', () => {
             { name: 'eventhub_locale', value: 'ru', url: new URL(page.url()).origin },
         ])
 
-        for (const path of ['/', '/affiche', '/events/catalog-missing', '/ru/affiche']) {
+        for (const path of ['/', '/events/catalog-missing', '/ru']) {
             await page.goto(path)
             await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
         }
@@ -49,21 +58,29 @@ test.describe('локализация каталога', () => {
 test.describe('переключение языка в каталоге', () => {
     test('сохраняет идентификатор мероприятия и параметры подборки', async ({ page }) => {
         await page.goto('/ru/events/catalog-one?query=design&city=moscow&page=3')
+        await page.getByRole('button', { name: 'Включить тёмную тему' }).click()
         await page.getByRole('button', { name: 'EN, English' }).click()
         await expect(page).toHaveURL('/en/events/catalog-one?query=design&city=moscow&page=3')
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('English event', {
+            timeout: 15_000,
+        })
         await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-        await expect(page.getByRole('heading', { level: 1 })).toHaveText('English event')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
         await expect(page.getByRole('heading', { name: 'About', exact: true })).toBeVisible()
         await page.getByRole('button', { name: 'RU, Русский' }).click()
         await expect(page).toHaveURL('/ru/events/catalog-one?query=design&city=moscow&page=3')
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Русское событие', {
+            timeout: 15_000,
+        })
         await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     })
 
     test('переводит пустую выдачу и ошибки, сохраняя параметры каталога', async ({ page }) => {
-        await page.goto('/ru/affiche?query=empty&topic=design&page=2')
+        await page.goto('/ru?query=empty&topic=design&page=2')
         await expect(page.getByRole('status')).toHaveText('Мероприятия не найдены')
         await page.getByRole('button', { name: 'EN, English' }).click()
-        await expect(page).toHaveURL('/en/affiche?query=empty&topic=design&page=2')
+        await expect(page).toHaveURL('/en?query=empty&topic=design&page=2')
         await expect(page.getByRole('status')).toHaveText('No events found')
         await expect(page.getByRole('link', { name: 'Clear filters' })).toBeVisible()
         await page.goto('/ru/events/catalog-error')
@@ -77,7 +94,7 @@ test.describe('переключение языка в каталоге', () => {
 })
 
 test('экран загрузки мероприятия использует язык страницы при переходе', async ({ page }) => {
-    await page.goto('/en/affiche?query=slow')
+    await page.goto('/en?query=slow')
     await page.getByRole('link', { name: 'English event', exact: true }).click()
     await expect(page.getByRole('status')).toHaveText('Loading event…', { useInnerText: true })
     await expect(page.getByRole('status').locator(':scope > div').first()).toHaveCSS(
@@ -143,7 +160,7 @@ test.describe('публичная страница мероприятия', () =
 })
 
 test('афиша использует адаптивную сетку карточек прототипа v3', async ({ page }) => {
-    await page.goto('/en/affiche')
+    await page.goto('/en')
 
     for (const [width, columns] of [
         [320, 1],
@@ -265,7 +282,7 @@ for (const [locale, theme] of [
         page,
     }, testInfo) => {
         test.setTimeout(60_000)
-        await page.goto(`/${locale}/affiche?city=moscow&topic=frontend&page_size=3`)
+        await page.goto(`/${locale}?city=moscow&topic=frontend&page_size=3`)
         const form = page.getByRole('search')
         const toggle = form.getByRole('button', {
             name: locale === 'ru' ? 'Фильтры' : 'Filters',
@@ -338,7 +355,7 @@ for (const [locale, theme] of [
 test('поиск и фильтры афиши: отправка и очистка полей', async ({ page }) => {
     page.setDefaultTimeout(10_000)
     await page.setViewportSize({ width: 390, height: 900 })
-    await page.goto('/en/affiche?city=moscow&topic=frontend&page_size=3')
+    await page.goto('/en?city=moscow&topic=frontend&page_size=3')
     const toggle = page.getByRole('button', { name: 'Filters', exact: true })
     await toggle.click()
     await page.getByRole('searchbox').fill('event')
@@ -374,7 +391,7 @@ test('поиск и фильтры афиши: отправка и очистк�
 test('фильтры применяются без перезагрузки, сохраняют URL, черновик поиска и историю', async ({
     page,
 }) => {
-    await page.goto('/en/affiche?page=3&page_size=5&tag=one&tag=two')
+    await page.goto('/en?page=3&page_size=5&tag=one&tag=two')
     await expect(page.locator('#catalog-city')).toBeEnabled()
     await page.evaluate(() => {
         document.documentElement.dataset.navigationProbe = 'same-document'
@@ -411,7 +428,7 @@ test('фильтры применяются без перезагрузки, с�
 })
 
 test('даты применяются после ввода, неверный диапазон не отправляется', async ({ page }) => {
-    await page.goto('/en/affiche?date_from=2026-12-01&date_to=2026-12-31')
+    await page.goto('/en?date_from=2026-12-01&date_to=2026-12-31')
     const from = page.getByLabel('From date', { exact: true })
     const to = page.getByLabel('To date', { exact: true })
     await expect(from).toBeEnabled()
@@ -434,7 +451,7 @@ test('даты применяются после ввода, неверный д
 test('редактирование фильтров во время загрузки не теряет следующий выбор даты', async ({
     page,
 }) => {
-    await page.goto('/en/affiche?tag=slow-filter')
+    await page.goto('/en?tag=slow-filter')
     const city = page.locator('#catalog-city')
     const from = page.getByLabel('From date', { exact: true })
     await expect(city).toBeEnabled()
@@ -449,7 +466,7 @@ test('редактирование фильтров во время загруз
 })
 
 test('быстрая отмена выбора не оставляет устаревший фильтр в URL', async ({ page }) => {
-    await page.goto('/en/affiche?tag=slow-filter')
+    await page.goto('/en?tag=slow-filter')
     const city = page.locator('#catalog-city')
     await expect(city).toBeEnabled()
     await city.selectOption('moscow')
@@ -471,7 +488,7 @@ test.describe('копирование подборки', () => {
     }) => {
         await context.grantPermissions(['clipboard-read', 'clipboard-write'])
         const url =
-            '/ru/affiche?query=event&city=moscow&topic=frontend&date_from=2026-12-01&date_to=2026-12-31&available_only=true&page_size=5'
+            '/ru?query=event&city=moscow&topic=frontend&date_from=2026-12-01&date_to=2026-12-31&available_only=true&page_size=5'
         await page.goto(url)
         const button = page.getByRole('button', { name: 'Поделиться подборкой', exact: true })
         await expect(button).toBeEnabled()
@@ -511,7 +528,7 @@ test.describe('копирование подборки', () => {
                 },
             })
         })
-        await page.goto('/en/affiche?city=moscow')
+        await page.goto('/en?city=moscow')
         const button = page.getByRole('button', { name: 'Share selection', exact: true })
         await button.click()
         await expect(page.locator('html')).toHaveAttribute('data-copied-selection', page.url())
@@ -539,7 +556,7 @@ test.describe('копирование подборки', () => {
                 })
             }, mode)
             await page.setViewportSize({ width: 320, height: 900 })
-            await page.goto('/en/affiche?city=moscow&topic=frontend&page_size=5')
+            await page.goto('/en?city=moscow&topic=frontend&page_size=5')
             const button = page.getByRole('button', { name: 'Share selection', exact: true })
             await button.click()
             const tooltip = page.getByRole('tooltip')
@@ -561,7 +578,7 @@ test.describe('копирование подборки', () => {
 
     test('повторное копирование перезапускает двухсекундный таймер', async ({ context, page }) => {
         await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-        await page.goto('/en/affiche')
+        await page.goto('/en')
         const button = page.getByRole('button', { name: 'Share selection', exact: true })
         await expect(button).toBeEnabled()
         await page.clock.install()
@@ -594,7 +611,7 @@ test.describe('копирование подборки', () => {
                 value: () => false,
             })
         })
-        await page.goto('/en/affiche')
+        await page.goto('/en')
         const button = page.getByRole('button', { name: 'Share selection', exact: true })
         await expect(button).toBeEnabled()
         await page.clock.install()
@@ -612,7 +629,7 @@ test.describe('копирование подборки', () => {
 })
 
 test('превью подборки содержит абсолютные OG-ссылки и PNG без авторизации', async ({ page }) => {
-    const path = '/en/affiche?city=moscow&topic=frontend&page_size=5'
+    const path = '/en?city=moscow&topic=frontend&page_size=5'
     await page.goto(path)
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
         'content',
@@ -625,7 +642,7 @@ test('превью подборки содержит абсолютные OG-с�
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
     const ogUrl = await page.locator('meta[property="og:url"]').getAttribute('content')
     expect(ogUrl).toBe(canonical)
-    expect(new URL(ogUrl!).pathname).toBe('/en/affiche')
+    expect(new URL(ogUrl!).pathname).toBe('/en')
     expect(new URL(ogUrl!).searchParams.get('city')).toBe('moscow')
     expect(new URL(ogUrl!).searchParams.get('topic')).toBe('frontend')
     const image = await page.locator('meta[property="og:image"]').getAttribute('content')
@@ -638,7 +655,7 @@ test('превью подборки содержит абсолютные OG-с�
 })
 
 test('классификация мероприятий: подписи API, коды фильтров и сохранение URL', async ({ page }) => {
-    await page.goto('/en/affiche?city=moscow&topic=frontend&page_size=3')
+    await page.goto('/en?city=moscow&topic=frontend&page_size=3')
     await expect(page.locator('#catalog-city')).toHaveValue('moscow')
     await expect(page.locator('#catalog-topic')).toHaveValue('frontend')
     await expect(page.locator('[data-event-id] [data-event-classification]')).toHaveText(
@@ -672,7 +689,7 @@ test('классификация мероприятий: подписи API, к�
     await expect(page.locator('#catalog-city:visible')).toHaveValue('moscow')
     await expect(page.locator('#catalog-city:visible option:checked')).toHaveText('Москва')
     await expect(page).toHaveURL(/city=moscow&topic=frontend&page_size=3/)
-    await page.goto('/en/affiche?city=unknown-code&query=empty')
+    await page.goto('/en?city=unknown-code&query=empty')
     await expect(page.locator('#catalog-city')).toHaveValue('unknown-code')
     await expect(page.locator('#catalog-city option:checked')).toHaveText('unknown-code')
     await page.locator('#catalog-city').selectOption('moscow')
@@ -826,13 +843,13 @@ test('обложка мероприятия: один SVG и реальные ц
     page,
 }) => {
     test.setTimeout(90_000)
-    await page.goto('/en/affiche')
+    await page.goto('/en')
     const artwork = await page
         .locator('[data-event-id="catalog-one"] [data-event-artwork]')
         .evaluate((element) => element.outerHTML)
 
     for (const query of ['?query=reordered', '?city=moscow']) {
-        await page.goto(`/en/affiche${query}`)
+        await page.goto(`/en${query}`)
         expect(
             await page
                 .locator('[data-event-id="catalog-one"] [data-event-artwork]')

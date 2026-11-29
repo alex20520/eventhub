@@ -52,9 +52,9 @@ import type { ListEventsOptions, ListEventsResponses } from './types/ListEvents'
 
 import { listEvents } from './clients/listEvents'
 type ListEventsError = Exclude<RequestResult<ListEventsResponses>['error'], undefined>
-export const listEventsQueryKey = (options: Options<ListEventsOptions> = {}) =>
+export const listEventsQueryKey = (options: Options<ListEventsOptions>) =>
     createQueryKey('listEvents', options, ['Events'])
-export const listEventsOptions = (options: Options<ListEventsOptions> = {}) =>
+export const listEventsOptions = (options: Options<ListEventsOptions>) =>
     queryOptions<
         RequestResult<ListEventsResponses, true>['data'],
         ListEventsError,

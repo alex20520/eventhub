@@ -24,7 +24,7 @@ final class EventTextsApiTest extends WebTestCase
             $before = $db->fetchAllAssociative("SELECT * FROM event_translation WHERE event_id = 'texts-api' ORDER BY locale");
             $keys = null;
             foreach (['ru', 'en'] as $locale) {
-                $client->request('GET', '/api/v1/events/texts-api?locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events/texts-api');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
                 $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
                 self::assertSame('Краткое описание', $event['description']);
@@ -35,7 +35,7 @@ final class EventTextsApiTest extends WebTestCase
                 foreach (['titleEn', 'descriptionEn', 'translations', 'programme'] as $field) {
                     self::assertArrayNotHasKey($field, $event);
                 }
-                $client->request('GET', '/api/v1/events?city=texts-api&locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events?city=texts-api');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventCatalogResponse');
                 $item = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['items'][0];
                 self::assertSame('Краткое описание', $item['description']);
@@ -43,12 +43,12 @@ final class EventTextsApiTest extends WebTestCase
             }
             self::assertSame($before, $db->fetchAllAssociative("SELECT * FROM event_translation WHERE event_id = 'texts-api' ORDER BY locale"));
             $db->executeStatement("UPDATE event_translation SET summary = '', description = null WHERE event_id = 'texts-api' AND locale = 'en'");
-            $client->request('GET', '/api/v1/events/texts-api?locale=en');
+            $client->request('GET', '/api/v1/en/events/texts-api');
             $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
             self::assertSame('', $event['description']);
             self::assertSame('Полный текст', $event['body']);
             $db->executeStatement("UPDATE event_translation SET summary = null, description = null WHERE event_id = 'texts-api'");
-            $client->request('GET', '/api/v1/events/texts-api?locale=en');
+            $client->request('GET', '/api/v1/en/events/texts-api');
             $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
             self::assertSame('', $event['description']);
             self::assertSame('', $event['body']);

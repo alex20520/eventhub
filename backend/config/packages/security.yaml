@@ -7,11 +7,11 @@ security:
             methods: [POST]
             security: false
         public_catalog:
-            pattern: ^/api/v1/events\z
+            pattern: ^/api/v1/(?:ru|en)/events\z
             methods: [GET, HEAD]
             security: false
         public_event:
-            pattern: ^/api/v1/events/[^/]+\z
+            pattern: ^/api/v1/(?:ru|en)/events/[^/]+\z
             methods: [GET, HEAD]
             security: false
         main:

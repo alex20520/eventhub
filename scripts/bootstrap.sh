@@ -50,11 +50,11 @@ mailpit_port=${mailpit_binding##*:}
 
 printf '\nBootstrap завершён. Адреса сервисов:\n'
 printf '  Сайт:          http://localhost:%s/events/%s\n' "$frontend_port" "$event_id"
-printf '  API:           http://localhost:%s/api/v1/events/%s\n' "$api_port" "$event_id"
+printf '  API:           http://localhost:%s/api/v1/ru/events/%s\n' "$api_port" "$event_id"
 printf '  Админка:       http://localhost:%s/bitrix/admin/\n' "$bitrix_port"
 printf '  Mailpit:       http://localhost:%s\n' "$mailpit_port"
 printf '\nЧерез прокси:\n'
 printf '  Сайт:          http://eventhub.127.0.0.1.nip.io:%s/events/%s\n' "$proxy_port" "$event_id"
-printf '  API:           http://api.eventhub.127.0.0.1.nip.io:%s/api/v1/events/%s\n' "$proxy_port" "$event_id"
+printf '  API:           http://api.eventhub.127.0.0.1.nip.io:%s/api/v1/ru/events/%s\n' "$proxy_port" "$event_id"
 printf '  Админка:       http://bitrix.eventhub.127.0.0.1.nip.io:%s/bitrix/admin/\n' "$proxy_port"
 printf '\nПроверка: make app-smoke и make smoke. Инструкция: docs/local-development.md\n'

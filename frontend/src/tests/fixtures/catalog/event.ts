@@ -1,4 +1,4 @@
-import type { EventView } from '@/events/[id]/event-response'
+import type { EventView } from '@/[locale]/(public)/events/[id]/event-response'
 
 export function eventFixture(overrides: Partial<EventView> = {}): EventView {
     return {

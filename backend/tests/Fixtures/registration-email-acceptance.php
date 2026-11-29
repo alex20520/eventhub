@@ -79,7 +79,7 @@ if ('seed' === $action) {
         $http = Symfony\Component\HttpClient\HttpClient::create();
         $ready = $http->request('GET', 'http://eventhub-registration-rollback:8000/ready');
         $assert(200 === $ready->getStatusCode(), 'The old API cannot use the extended database.');
-        $event = $http->request('GET', 'http://eventhub-registration-rollback:8000/api/v1/events/'.$eventId);
+        $event = $http->request('GET', 'http://eventhub-registration-rollback:8000/api/v1/ru/events/'.$eventId);
         $assert(200 === $event->getStatusCode(), 'The old event API failed after the additive schema migration.');
         $assert($eventId === $event->toArray()['event']['sourceId'], 'The old API returned the wrong event.');
         foreach ($jobs as $index => $job) {

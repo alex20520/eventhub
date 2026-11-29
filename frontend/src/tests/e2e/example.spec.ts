@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-test('главная страница показывает заголовок Next Starter', async ({ page }) => {
+test('главная страница показывает каталог мероприятий', async ({ page }) => {
     await page.goto('/')
 
-    await expect(page.getByRole('heading')).toContainText('Next Starter')
+    await expect(page).toHaveURL(/\/(?:ru|en)$/)
+    await expect(page.getByRole('main')).toBeVisible()
+    await expect(page).toHaveTitle(/ · EventHub$/)
 })
 
 test('health endpoint сообщает о работоспособности приложения', async ({ request }) => {
@@ -45,8 +47,7 @@ test('метаданные страниц соответствуют языку 
     await page.setExtraHTTPHeaders({ 'Accept-Language': 'en' })
 
     for (const [path, title, description] of [
-        ['/', 'EventHub', 'EventHub. Events worth attending.'],
-        ['/affiche', 'Events · EventHub', 'Browse events on EventHub.'],
+        ['/', 'Events · EventHub', 'Browse events on EventHub.'],
         ['/cabinet', 'My events · EventHub', 'Your participant account on EventHub.'],
         ['/events/metadata-check-missing', 'Event · EventHub', 'Event details on EventHub.'],
     ] as const) {

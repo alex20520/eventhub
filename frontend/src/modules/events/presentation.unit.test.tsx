@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { eventArtworkVariant } from '#/modules/events/artwork-variant'
 import { eventFixture } from '#/tests/fixtures/catalog/event'
-import { EventCard } from '@/affiche/_components/event-card'
-import { EventDetails } from '@/events/[id]/_components/event-details'
+import { EventCard } from '@/[locale]/(public)/(home)/_components/event-card'
+import { EventDetails } from '@/[locale]/(public)/events/[id]/_components/event-details'
 
 describe('серверное представление мероприятия', () => {
     it.each(['ru', 'en'] as const)('разделяет короткий и подробный тексты на %s', (locale) => {

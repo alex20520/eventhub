@@ -3,6 +3,7 @@ import type { Locale } from '#/i18n/messages'
 import { cn } from '@repo/core/cn'
 import { MenuIcon, UserRoundIcon } from 'lucide-react'
 import Link from 'next/link'
+import { Suspense } from 'react'
 
 import { LocaleToggle } from '#/components/eventhub/locale-toggle'
 import { headerIconButtonVariants } from '#/components/eventhub/site-header-variants'
@@ -13,7 +14,7 @@ import { localizedPath } from '#/i18n/paths'
 export function SiteHeader({ locale }: { locale: Locale }) {
     const labels = getMessages(locale).shell
     const links = [
-        { href: '/affiche', label: labels.affiche },
+        { href: '/', label: labels.catalog },
         { href: '/cabinet', label: labels.myEvents },
     ] as const
 
@@ -54,7 +55,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                     {links.map(({ href, label }) => (
                         <Link
                             key={href}
-                            aria-current={href === '/affiche' ? 'location' : undefined}
+                            aria-current={href === '/' ? 'location' : undefined}
                             className={`
                                 rounded-full px-[13px] py-2.5 text-sm font-semibold
                                 text-muted-foreground
@@ -72,7 +73,9 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                     ms-auto flex items-center gap-1.5
                     md:gap-2
                 `}>
-                    <LocaleToggle labels={labels} locale={locale} />
+                    <Suspense fallback={<span aria-hidden="true" className="h-9 w-18" />}>
+                        <LocaleToggle labels={labels} locale={locale} />
+                    </Suspense>
                     <ThemeToggle labels={labels} />
                     <Link
                         aria-label={labels.openCabinet}

@@ -60,7 +60,7 @@ export const messages = {
             siteDescription: 'EventHub.',
             eventTitle: 'Мероприятие',
             eventDescription: 'Сведения о мероприятии EventHub.',
-            afficheDescription: 'Каталог мероприятий EventHub.',
+            catalogDescription: 'Каталог мероприятий EventHub.',
             cabinetDescription: 'Личный кабинет участника EventHub.',
         },
         catalog: {
@@ -96,8 +96,7 @@ export const messages = {
             next: 'Далее',
         },
         shell: {
-            affiche: 'Афиша',
-            afficheStub: 'Афиша появится на следующем этапе',
+            catalog: 'Афиша',
             myEvents: 'Мои события',
             myEventsStub: 'Личный кабинет появится на следующем этапе',
             navigation: 'Основная навигация',
@@ -123,7 +122,7 @@ export const messages = {
             venue: 'Площадка',
         },
         notFound: {
-            affiche: 'Афиша',
+            catalog: 'Афиша',
             cabinet: 'Мои события',
             text: 'Ссылка могла устареть. Ваши записи сохранены. Вернитесь в афишу.',
             title: 'Мероприятие не найдено',
@@ -233,7 +232,7 @@ export const messages = {
             siteDescription: 'EventHub.',
             eventTitle: 'Event',
             eventDescription: 'Event details on EventHub.',
-            afficheDescription: 'Browse events on EventHub.',
+            catalogDescription: 'Browse events on EventHub.',
             cabinetDescription: 'Your participant account on EventHub.',
         },
         catalog: {
@@ -268,8 +267,7 @@ export const messages = {
             next: 'Next',
         },
         shell: {
-            affiche: 'Events',
-            afficheStub: 'The catalogue arrives in a later milestone',
+            catalog: 'Events',
             myEvents: 'My events',
             myEventsStub: 'The participant cabinet arrives in a later milestone',
             navigation: 'Main navigation',
@@ -295,7 +293,7 @@ export const messages = {
             venue: 'Venue',
         },
         notFound: {
-            affiche: 'Events',
+            catalog: 'Events',
             cabinet: 'My events',
             text: 'The link may be outdated. Return to the catalogue; your registrations are safe.',
             title: 'Event not found',

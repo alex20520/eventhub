@@ -32,7 +32,7 @@ final class EventCatalogFacetFilterApiTest extends WebTestCase
                     VALUES (?, ?, ?, ?, 'Event', '', '2030-01-01T12:00:00Z', 'UTC', 1)", $row);
             }
 
-            $client->request('GET', '/api/v1/events?'.$query);
+            $client->request('GET', '/api/v1/ru/events?'.$query);
             self::assertResponseStatusCodeSame(200);
             $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
             self::assertSame($ids, array_column($body['items'], 'sourceId'));
@@ -58,7 +58,7 @@ final class EventCatalogFacetFilterApiTest extends WebTestCase
     public function testArrayIsRejected(string $query): void
     {
         $client = self::createClient();
-        $client->request('GET', '/api/v1/events?'.$query);
+        $client->request('GET', '/api/v1/ru/events?'.$query);
         self::assertResponseStatusCodeSame(422);
         $body = json_decode($client->getResponse()->getContent(), false, 512, JSON_THROW_ON_ERROR);
         self::assertSame('invalid_event_query', $body->error->code);

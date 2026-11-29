@@ -27,7 +27,7 @@ final class EventPriceApiTest extends WebTestCase
                 'published' => 'true', 'city_code' => 'details-price-test',
                 'price_amount_minor' => $amount, 'price_currency' => $currency,
             ]);
-            foreach (['/api/v1/events/details-price-test', '/api/v1/events?city=details-price-test'] as $path) {
+            foreach (['/api/v1/ru/events/details-price-test', '/api/v1/ru/events?city=details-price-test'] as $path) {
                 $client->request('GET', $path);
                 self::assertResponseStatusCodeSame(200);
                 $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);

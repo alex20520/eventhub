@@ -25,7 +25,7 @@ final class EventRegistrationOpensAtApiTest extends WebTestCase
                 'starts_at' => '2099-08-01T12:00:00Z', 'timezone' => 'Asia/Kolkata', 'capacity' => 1,
                 'published' => 'true', 'registration_opens_at' => $stored,
             ]);
-            $client->request('GET', '/api/v1/events/event-registration-opening');
+            $client->request('GET', '/api/v1/ru/events/event-registration-opening');
             self::assertResponseStatusCodeSame(200);
             $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
             self::assertArrayHasKey('registrationOpensAt', $event);

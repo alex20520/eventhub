@@ -40,7 +40,11 @@ it('публикует EventHub getEvent с типизированным усп�
         },
     }
     const client = createClient({ fetch: async () => Response.json(event) })
-    const result = await readEvent({ client, path: { sourceId: 'one' }, throwOnError: true })
+    const result = await readEvent({
+        client,
+        path: { locale: 'ru', sourceId: 'one' },
+        throwOnError: true,
+    })
 
     expectTypeOf(result.data).toEqualTypeOf<EventResponse>()
     expectTypeOf(result.error).toEqualTypeOf<undefined>()

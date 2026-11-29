@@ -26,7 +26,7 @@ final class EventStartsAtApiTest extends WebTestCase
                 'starts_at' => $stored, 'timezone' => $timezone, 'capacity' => 1,
                 'published' => 'true', 'city_code' => 'event-start-time',
             ]);
-            foreach (['/api/v1/events/event-start-time', '/api/v1/events?city=event-start-time'] as $path) {
+            foreach (['/api/v1/ru/events/event-start-time', '/api/v1/ru/events?city=event-start-time'] as $path) {
                 $client->request('GET', $path);
                 self::assertResponseStatusCodeSame(200);
                 $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
@@ -40,8 +40,8 @@ final class EventStartsAtApiTest extends WebTestCase
             $end = (new \DateTimeImmutable($stored))->modify('+2 hours')->format(\DateTimeInterface::RFC3339);
             $db->executeStatement("UPDATE event_content SET ends_at = ? WHERE source_id = 'event-start-time'", [$end]);
             foreach (['ru', 'en'] as $locale) {
-                foreach (['/api/v1/events/event-start-time?', '/api/v1/events?city=event-start-time&'] as $path) {
-                    $client->request('GET', $path.'locale='.$locale);
+                foreach (['/api/v1/'.$locale.'/events/event-start-time', '/api/v1/'.$locale.'/events?city=event-start-time'] as $path) {
+                    $client->request('GET', $path);
                     self::assertResponseStatusCodeSame(200);
                     $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
                     $event = $body['event'] ?? $body['items'][0];

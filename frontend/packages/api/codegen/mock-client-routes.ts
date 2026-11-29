@@ -48,14 +48,14 @@ export const mockRoutes = [
     },
     {
         method: 'GET',
-        pattern: /^\/api\/v1\/events$/,
+        pattern: /^\/api\/v1\/[^/]+\/events$/,
         operationId: 'listEvents',
         tag: 'Events',
         create: fakeListEventsResponse200,
     },
     {
         method: 'GET',
-        pattern: /^\/api\/v1\/events\/[^/]+$/,
+        pattern: /^\/api\/v1\/[^/]+\/events\/[^/]+$/,
         operationId: 'getEvent',
         tag: 'Events',
         create: fakeGetEventResponse200,

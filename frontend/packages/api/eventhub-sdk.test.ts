@@ -49,11 +49,11 @@ describe('сгенерированный клиент EventHub', () => {
         const response = Response.json(event)
         const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
         const client = createClient({ baseUrl: 'https://api.example.test/', fetch })
-        const result = await getEvent({ client, path: { sourceId: 'source/one' } })
+        const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'source/one' } })
 
         const request = fetch.mock.calls[0]?.[0]
         const url = request instanceof Request ? request.url : request?.toString()
-        expect(url).toBe('https://api.example.test/api/v1/events/source%2Fone')
+        expect(url).toBe('https://api.example.test/api/v1/ru/events/source%2Fone')
         expect(url).not.toContain('/api/v1/api/v1')
         expect(result.data).toStrictEqual(event)
         expect(result.error).toBeUndefined()
@@ -78,7 +78,7 @@ describe('сгенерированный клиент EventHub', () => {
         const client = createClient({
             fetch: async () => Response.json({ ...event, event: { ...content, ...properties } }),
         })
-        const result = await getEvent({ client, path: { sourceId: 'source/one' } })
+        const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'source/one' } })
 
         expect(result.error).toBeUndefined()
         expect(result.data).toStrictEqual({ ...event, event: { ...content, speakers: expected } })
@@ -97,7 +97,10 @@ describe('сгенерированный клиент EventHub', () => {
             fetch: async () =>
                 Response.json({ ...event, event: { ...event.event, programmeItems } }),
         })
-        const result = await getEvent({ client, path: { sourceId: event.event.sourceId } })
+        const result = await getEvent({
+            client,
+            path: { locale: 'ru', sourceId: event.event.sourceId },
+        })
 
         expect(result.error).toBeUndefined()
         expect(result.data?.event.programmeItems).toStrictEqual(programmeItems)
@@ -117,7 +120,10 @@ describe('сгенерированный клиент EventHub', () => {
             fetch: async () =>
                 Response.json({ ...event, event: { ...event.event, programmeItems } }),
         })
-        const result = await getEvent({ client, path: { sourceId: event.event.sourceId } })
+        const result = await getEvent({
+            client,
+            path: { locale: 'ru', sourceId: event.event.sourceId },
+        })
 
         expect(result.data).toBeUndefined()
         expect(result.error).toBeInstanceOf(z.ZodError)
@@ -133,7 +139,7 @@ describe('сгенерированный клиент EventHub', () => {
         const error = { error: 'event_not_found' }
         const response = Response.json(error, { status: 404 })
         const client = createClient({ fetch: async () => response })
-        const result = await getEvent({ client, path: { sourceId: 'missing' } })
+        const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'missing' } })
 
         expect(result.data).toBeUndefined()
         expect(result.error).toStrictEqual(error)
@@ -142,7 +148,11 @@ describe('сгенерированный клиент EventHub', () => {
             fetch: async () => Response.json(error, { status: 404 }),
         })
         await expect(
-            getEvent({ client: throwing, path: { sourceId: 'missing' }, throwOnError: true }),
+            getEvent({
+                client: throwing,
+                path: { locale: 'ru', sourceId: 'missing' },
+                throwOnError: true,
+            }),
         ).rejects.toStrictEqual(error)
     })
 
@@ -155,14 +165,14 @@ describe('сгенерированный клиент EventHub', () => {
             const client = createClient({
                 fetch: async () => Response.json(body, { status }),
             })
-            const result = await getEvent({ client, path: { sourceId: 'one' } })
+            const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'one' } })
 
             expect(result.data).toBeUndefined()
             expect(result.response?.status).toBe(status)
             expect(result.error).toBeInstanceOf(z.ZodError)
             expect(result.error).toHaveProperty('issues.0.path', [missing])
             await expect(
-                getEvent({ client, path: { sourceId: 'one' }, throwOnError: true }),
+                getEvent({ client, path: { locale: 'ru', sourceId: 'one' }, throwOnError: true }),
             ).rejects.toBeInstanceOf(z.ZodError)
         },
     )

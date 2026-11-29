@@ -14,7 +14,7 @@ final class EventApiTest extends WebTestCase
 {
     use ApiAssertions;
 
-    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/404/422 и обязательные поля')]
+    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/404, path-локаль и обязательные поля')]
     public function testDocumentationDescribesOnlyImplementedEventOperation(): void
     {
         $client = self::createClient();
@@ -22,13 +22,19 @@ final class EventApiTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         $document = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        $operation = $document['paths']['/api/v1/{locale}/events/{sourceId}']['get'];
         self::assertSame('3.2.0', $document['openapi']);
-        self::assertArrayHasKey('/api/v1/events/{sourceId}', $document['paths']);
-        self::assertSame('getEvent', $document['paths']['/api/v1/events/{sourceId}']['get']['operationId']);
-        self::assertSame(['200', '404', '422'], array_map('strval', array_keys($document['paths']['/api/v1/events/{sourceId}']['get']['responses'])));
-        self::assertSame('#/components/schemas/EventResponse', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][200]['content']['application/json']['schema']['$ref']);
-        self::assertSame('#/components/schemas/LegacyEventNotFound', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][404]['content']['application/json']['schema']['$ref']);
-        self::assertSame('#/components/schemas/ErrorResponse', $document['paths']['/api/v1/events/{sourceId}']['get']['responses'][422]['content']['application/json']['schema']['$ref']);
+        self::assertSame('getEvent', $operation['operationId']);
+        self::assertSame(['200', '404'], array_map('strval', array_keys($operation['responses'])));
+        self::assertSame('#/components/schemas/EventResponse', $operation['responses'][200]['content']['application/json']['schema']['$ref']);
+        self::assertSame('#/components/schemas/LegacyEventNotFound', $operation['responses'][404]['content']['application/json']['schema']['$ref']);
+        $parameters = array_column($operation['parameters'], null, 'name');
+        self::assertSame(['locale', 'sourceId'], array_keys($parameters));
+        foreach ($parameters as $parameter) {
+            self::assertSame('path', $parameter['in']);
+            self::assertTrue($parameter['required']);
+        }
+        self::assertSame(['ru', 'en'], $parameters['locale']['schema']['enum']);
         self::assertEqualsCanonicalizing(['schemaVersion', 'event'], $document['components']['schemas']['EventResponse']['required']);
         self::assertSame(['error'], $document['components']['schemas']['LegacyEventNotFound']['required']);
     }
@@ -69,7 +75,7 @@ final class EventApiTest extends WebTestCase
     public function testMissingEvent(): void
     {
         $client = self::createClient();
-        $client->request('GET', '/api/v1/events/not-an-existing-source');
+        $client->request('GET', '/api/v1/ru/events/not-an-existing-source');
         self::assertResponseStatusCodeSame(404);
         $this->assertJsonResponse($client->getResponse(), 404, 'LegacyEventNotFound');
         self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
@@ -84,7 +90,7 @@ final class EventApiTest extends WebTestCase
         try {
             $id = 'hidden-'.bin2hex(random_bytes(8));
             $db->executeStatement("INSERT INTO event_content (source_id,title,description,starts_at,timezone,capacity,published) VALUES (?, 'Private', 'Private details', CURRENT_TIMESTAMP, 'UTC', 1, false)", [$id]);
-            $client->request('GET', '/api/v1/events/'.$id);
+            $client->request('GET', '/api/v1/ru/events/'.$id);
             self::assertResponseStatusCodeSame(404);
             self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
         } finally {
@@ -99,7 +105,7 @@ final class EventApiTest extends WebTestCase
         $client = self::createClient();
         $sourceId = $client->getContainer()->get(Connection::class)->fetchOne('SELECT source_id FROM event_content WHERE published ORDER BY source_id LIMIT 1');
         self::assertNotNull($sourceId, 'Run the Bitrix sync import before the API tests');
-        $client->request('GET', '/api/v1/events/'.$sourceId);
+        $client->request('GET', '/api/v1/ru/events/'.$sourceId);
         self::assertResponseIsSuccessful();
         $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
         $data = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);

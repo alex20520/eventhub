@@ -46,9 +46,6 @@ final readonly class EventCatalogInputDTO
             new Assert\Date(),
         ])]
         public mixed $dateTo = null,
-        #[OA\Property(type: 'string', enum: ['ru', 'en'])]
-        #[Assert\Choice(choices: ['ru', 'en'])]
-        public mixed $locale = 'ru',
         #[OA\Property(type: 'string')]
         #[Assert\Type('string')]
         public mixed $query = '',

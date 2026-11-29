@@ -15,13 +15,19 @@ final class ListEventsDocumentation extends OA\Get
     public function __construct()
     {
         parent::__construct(
-            path: '/api/v1/events',
+            path: '/api/v1/{locale}/events',
             operationId: 'listEvents',
             summary: 'Получить каталог опубликованных событий',
-            description: 'События отсортированы по времени начала и идентификатору источника.',
+            description: 'События отсортированы по времени начала и идентификатору источника. Локаль отображаемого текста задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не маршрутизируется и возвращает 404.',
             tags: ['Events'],
             security: [],
             parameters: [
+                new OA\PathParameter(
+                    name: 'locale',
+                    description: 'Локаль отображаемого текста. Допустимы только `ru` и `en`.',
+                    required: true,
+                    schema: new OA\Schema(type: 'string', enum: ['ru', 'en']),
+                ),
                 new OA\QueryParameter(name: 'query', description: 'Буквальная подстрока в отображаемом названии или описании, без учёта регистра.', schema: new OA\Schema(type: 'string')),
                 new OA\QueryParameter(name: 'available_only', description: 'Оставить события со свободными местами независимо от статуса записи.', schema: new OA\Schema(type: 'boolean', default: false)),
                 new OA\QueryParameter(
@@ -38,7 +44,6 @@ final class ListEventsDocumentation extends OA\Get
                 new OA\QueryParameter(name: 'topic', description: 'Код темы.', schema: new OA\Schema(type: 'string')),
                 new OA\QueryParameter(name: 'date_from', description: 'Первый локальный день события включительно.', schema: new OA\Schema(type: 'string', format: 'date')),
                 new OA\QueryParameter(name: 'date_to', description: 'Последний локальный день события включительно.', schema: new OA\Schema(type: 'string', format: 'date')),
-                new OA\QueryParameter(name: 'locale', description: 'Локаль отображаемого текста.', schema: new OA\Schema(type: 'string', enum: ['ru', 'en'], default: 'ru')),
             ],
             responses: [
                 new OA\Response(

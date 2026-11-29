@@ -93,7 +93,10 @@ describe('обязательный остаток в деталях событи
                 fetch: async () =>
                     Response.json({ schemaVersion: 1, event: { ...event, availability } }),
             })
-            const result = await getEvent({ client, path: { sourceId: event.sourceId } })
+            const result = await getEvent({
+                client,
+                path: { locale: 'ru', sourceId: event.sourceId },
+            })
 
             expect(result.data).toBeUndefined()
             expect(result.error).toHaveProperty('issues.0.path', ['event', 'availability'])
@@ -126,7 +129,11 @@ describe('размер страницы каталога', () => {
                 })
             },
         })
-        const result = await listEvents({ client, query: { page: 2, page_size: 3 } })
+        const result = await listEvents({
+            client,
+            path: { locale: 'ru' },
+            query: { page: 2, page_size: 3 },
+        })
 
         expect(new URL(requestedUrl, 'http://localhost').searchParams.get('page_size')).toBe('3')
         expect(new URL(requestedUrl, 'http://localhost').searchParams.get('page')).toBe('2')
@@ -137,7 +144,7 @@ describe('размер страницы каталога', () => {
 
 describe('моки каталога и деталей', () => {
     it('штатный mock каталога соответствует response-схеме', async () => {
-        const response = await getMockResponse({ url: '/api/v1/events' })
+        const response = await getMockResponse({ url: '/api/v1/ru/events' })
 
         expect(response.status).toBe(200)
         expect(eventCatalogResponseSchema.safeParse(await response.json()).success).toBe(true)
@@ -145,9 +152,9 @@ describe('моки каталога и деталей', () => {
 
     it('listEvents возвращает данные штатного mock без ошибки валидации', async () => {
         const client = createClient({
-            fetch: async () => getMockResponse({ url: '/api/v1/events' }),
+            fetch: async () => getMockResponse({ url: '/api/v1/ru/events' }),
         })
-        const result = await listEvents({ client })
+        const result = await listEvents({ client, path: { locale: 'ru' } })
 
         expect(result.error).toBeUndefined()
         expect(result.data).toBeDefined()

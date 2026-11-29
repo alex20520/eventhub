@@ -34,7 +34,7 @@ final class EventClassificationApiTest extends WebTestCase
                 ]);
             }
             foreach (['ru', 'en'] as $locale) {
-                $client->request('GET', '/api/v1/events?locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventCatalogResponse');
                 $catalog = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
                 $filters = $catalog['filters'];
@@ -47,7 +47,7 @@ final class EventClassificationApiTest extends WebTestCase
                     self::assertNotContains('hidden-topic', $codes);
                 }
                 foreach ($catalog['items'] as $item) {
-                    $client->request('GET', '/api/v1/events/'.$item['sourceId'].'?locale='.$locale);
+                    $client->request('GET', '/api/v1/'.$locale.'/events/'.$item['sourceId']);
                     $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
                     $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
                     foreach (['city' => 'cities', 'topic' => 'topics'] as $field => $kind) {
@@ -74,7 +74,7 @@ final class EventClassificationApiTest extends WebTestCase
                     }
                 }
                 foreach (['&page=99', '&query=no-match', '&city=missing', '&topic=', '&city=new-city&page_size=1'] as $query) {
-                    $client->request('GET', '/api/v1/events?locale='.$locale.$query);
+                    $client->request('GET', '/api/v1/'.$locale.'/events?'.ltrim($query, '&'));
                     self::assertResponseStatusCodeSame(200);
                     $filtered = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
                     self::assertSame($filters, $filtered['filters']);

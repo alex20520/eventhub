@@ -43,7 +43,7 @@ probe() {
 }
 
 api() {
-    "${compose[@]}" exec -T bitrix curl --silent --max-time 4 "$@" "http://api:8000/api/v1/events/$source_id"
+    "${compose[@]}" exec -T bitrix curl --silent --max-time 4 "$@" "http://api:8000/api/v1/ru/events/$source_id"
 }
 
 pg() {

@@ -26,7 +26,7 @@ final class EventProgrammeApiTest extends WebTestCase
     {
         $this->withEvent($items, function ($client) use ($items): void {
             foreach (['ru', 'en'] as $locale) {
-                $client->request('GET', '/api/v1/events/programme-test?locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events/programme-test');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
                 $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
                 self::assertSame(1, $body['schemaVersion']);
@@ -46,7 +46,7 @@ final class EventProgrammeApiTest extends WebTestCase
         ];
         $this->withEvent($items, function ($client) use ($items): void {
             foreach (['ru', 'en'] as $locale) {
-                $client->request('GET', '/api/v1/events/programme-test?locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events/programme-test');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
                 $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
                 self::assertArrayNotHasKey('programme', $event);
@@ -80,7 +80,7 @@ final class EventProgrammeApiTest extends WebTestCase
         $items = [['id' => 'boundary', 'startsAt' => $source, 'translations' => ['ru' => ['title' => 'Доклад', 'description' => null]]]];
         $this->withEvent($items, function ($client) use ($items, $source, $expected): void {
             foreach (['ru', 'en'] as $locale) {
-                $client->request('GET', '/api/v1/events/programme-test?locale='.$locale);
+                $client->request('GET', '/api/v1/'.$locale.'/events/programme-test');
                 $this->assertJsonResponse($client->getResponse(), 200, 'EventResponse');
                 $event = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event'];
                 self::assertSame($expected, $event['programmeItems'][0]['startsAt']);

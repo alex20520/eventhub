@@ -32,7 +32,6 @@ export type { EventCatalogItem } from './EventCatalogItem'
 export type { EventCatalogPagination } from './EventCatalogPagination'
 export type { EventCatalogResponse } from './EventCatalogResponse'
 export type { EventClassification } from './EventClassification'
-export type { EventDetailsInputDTO } from './EventDetailsInputDTO'
 export type { EventResponse } from './EventResponse'
 export type { EventSpeakerView } from './EventSpeakerView'
 export type { EventVenueView } from './EventVenueView'
@@ -40,12 +39,10 @@ export type { EventView } from './EventView'
 export type {
     GetEventOptions,
     GetEventPath,
-    GetEventQuery,
     GetEventResponse,
     GetEventResponses,
     GetEventStatus200,
     GetEventStatus404,
-    GetEventStatus422,
 } from './GetEvent'
 export type {
     GetSessionOptions,
@@ -59,6 +56,7 @@ export type { IdentityError } from './IdentityError'
 export type { LegacyEventNotFound } from './LegacyEventNotFound'
 export type {
     ListEventsOptions,
+    ListEventsPath,
     ListEventsQuery,
     ListEventsResponse,
     ListEventsResponses,
@@ -87,8 +85,6 @@ export type {
     RevokeSessionStatus401,
 } from './RevokeSession'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
-export { EventCatalogInputDTOLocaleEnum } from './EventCatalogInputDTO'
-export { EventDetailsInputDTOLocaleEnum } from './EventDetailsInputDTO'
 export { GetEventLocale } from './GetEvent'
 export { ListEventsLocale } from './ListEvents'
 export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

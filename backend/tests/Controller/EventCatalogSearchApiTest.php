@@ -48,7 +48,7 @@ final class EventCatalogSearchApiTest extends WebTestCase
             ] as [$query, $locale, $ids]) {
                 self::assertResults($client, $query, $locale, $ids);
             }
-            $client->request('GET', '/api/v1/events?query[]=forum');
+            $client->request('GET', '/api/v1/ru/events?query[]=forum');
             self::assertResponseStatusCodeSame(422);
             self::assertSame('invalid_event_query', json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['error']['code']);
 
@@ -62,7 +62,7 @@ final class EventCatalogSearchApiTest extends WebTestCase
 
     private static function assertResults(KernelBrowser $client, string $query, string $locale, array $ids): void
     {
-        $client->request('GET', '/api/v1/events?'.http_build_query(['query' => $query, 'locale' => $locale, 'city' => 'catalog-search']));
+        $client->request('GET', '/api/v1/'.$locale.'/events?'.http_build_query(['query' => $query, 'city' => 'catalog-search']));
         self::assertResponseStatusCodeSame(200);
         $body = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($ids, array_column($body['items'], 'sourceId'), $query);

@@ -31,21 +31,18 @@ export { eventCatalogItemSchema } from './eventCatalogItemSchema'
 export { eventCatalogPaginationSchema } from './eventCatalogPaginationSchema'
 export { eventCatalogResponseSchema } from './eventCatalogResponseSchema'
 export { eventClassificationSchema } from './eventClassificationSchema'
-export { eventDetailsInputDTOSchema } from './eventDetailsInputDTOSchema'
 export { eventResponseSchema } from './eventResponseSchema'
 export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
 export { eventVenueViewSchema } from './eventVenueViewSchema'
 export { eventViewSchema } from './eventViewSchema'
 export {
     getEventErrorSchema,
+    getEventPathLocaleSchema,
     getEventPathSchema,
     getEventPathSourceIdSchema,
-    getEventQueryLocaleSchema,
-    getEventQuerySchema,
     getEventResponseSchema,
     getEventStatus200Schema,
     getEventStatus404Schema,
-    getEventStatus422Schema,
 } from './getEventSchema'
 export {
     getSessionErrorSchema,
@@ -58,11 +55,12 @@ export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
 export {
     listEventsErrorSchema,
+    listEventsPathLocaleSchema,
+    listEventsPathSchema,
     listEventsQueryAvailableOnlySchema,
     listEventsQueryCitySchema,
     listEventsQueryDateFromSchema,
     listEventsQueryDateToSchema,
-    listEventsQueryLocaleSchema,
     listEventsQueryPageSchema,
     listEventsQueryPageSizeSchema,
     listEventsQueryQuerySchema,

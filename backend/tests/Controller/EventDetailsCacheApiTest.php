@@ -14,7 +14,7 @@ final class EventDetailsCacheApiTest extends WebTestCase
 {
     #[DataProvider('responses')]
     #[TestDox('Ответы деталей события содержат Cache-Control: no-store')]
-    public function testDetailsAreNotStored(string $method, string $suffix, int $status): void
+    public function testDetailsAreNotStored(string $method, string $locale, string $suffix, int $status): void
     {
         $client = self::createClient();
         $db = self::getContainer()->get(Connection::class);
@@ -22,7 +22,7 @@ final class EventDetailsCacheApiTest extends WebTestCase
         try {
             $db->executeStatement("INSERT INTO event_content (source_id, title, description, starts_at, timezone, capacity, published)
                 VALUES ('event-details-cache', 'Event', '', '2030-01-01T12:00:00Z', 'UTC', 1, true)");
-            $client->request($method, '/api/v1/events/event-details-cache'.$suffix);
+            $client->request($method, '/api/v1/'.$locale.'/events/event-details-cache'.$suffix);
             self::assertResponseStatusCodeSame($status);
             self::assertTrue($client->getResponse()->headers->hasCacheControlDirective('no-store'));
         } finally {
@@ -32,9 +32,8 @@ final class EventDetailsCacheApiTest extends WebTestCase
 
     public static function responses(): iterable
     {
-        yield 'details' => ['GET', '', 200];
-        yield 'head' => ['HEAD', '', 200];
-        yield 'unknown' => ['GET', '-missing', 404];
-        yield 'invalid locale' => ['GET', '?locale[]=en', 422];
+        yield 'details' => ['GET', 'ru', '', 200];
+        yield 'head' => ['HEAD', 'ru', '', 200];
+        yield 'unknown' => ['GET', 'en', '-missing', 404];
     }
 }

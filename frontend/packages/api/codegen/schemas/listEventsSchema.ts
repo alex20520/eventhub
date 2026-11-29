@@ -5,6 +5,10 @@ import * as z from 'zod'
 import { errorResponseSchema } from './errorResponseSchema'
 import { eventCatalogResponseSchema } from './eventCatalogResponseSchema'
 
+export const listEventsPathLocaleSchema = z
+    .enum(['ru', 'en'])
+    .describe('Локаль отображаемого текста. Допустимы только `ru` и `en`.')
+
 export const listEventsQueryQuerySchema = z
     .string()
     .optional()
@@ -46,12 +50,6 @@ export const listEventsQueryDateToSchema = z.iso
     .optional()
     .describe('Последний локальный день события включительно.')
 
-export const listEventsQueryLocaleSchema = z
-    .enum(['ru', 'en'])
-    .optional()
-    .default('ru')
-    .describe('Локаль отображаемого текста.')
-
 export const listEventsStatus200Schema = eventCatalogResponseSchema
 
 export const listEventsStatus422Schema = errorResponseSchema
@@ -59,6 +57,12 @@ export const listEventsStatus422Schema = errorResponseSchema
 export const listEventsResponseSchema = listEventsStatus200Schema
 
 export const listEventsErrorSchema = listEventsStatus422Schema
+
+export const listEventsPathSchema = z.object({
+    locale: z
+        .enum(['ru', 'en'])
+        .describe('Локаль отображаемого текста. Допустимы только `ru` и `en`.'),
+})
 
 export const listEventsQuerySchema = z.object({
     query: z
@@ -88,5 +92,4 @@ export const listEventsQuerySchema = z.object({
     topic: z.string().optional().describe('Код темы.'),
     date_from: z.iso.date().optional().describe('Первый локальный день события включительно.'),
     date_to: z.iso.date().optional().describe('Последний локальный день события включительно.'),
-    locale: z.enum(['ru', 'en']).optional().default('ru').describe('Локаль отображаемого текста.'),
 })

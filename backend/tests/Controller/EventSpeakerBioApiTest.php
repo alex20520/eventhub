@@ -14,7 +14,7 @@ final class EventSpeakerBioApiTest extends WebTestCase
 {
     #[DataProvider('locales')]
     #[TestDox('Биография каждого спикера локализуется без изменения порядка и исходных полей')]
-    public function testLocalizesEachSpeakerWithoutChangingOriginalFields(string $query, array $bios): void
+    public function testLocalizesEachSpeakerWithoutChangingOriginalFields(string $locale, array $bios): void
     {
         $client = self::createClient();
         $db = self::getContainer()->get(Connection::class);
@@ -32,7 +32,7 @@ final class EventSpeakerBioApiTest extends WebTestCase
                 $db->insert('speaker', ['source_id' => $id, 'source_version' => 1, 'name' => $name, 'bio_ru' => $ru, 'bio_en' => $en]);
                 $db->insert('event_speaker', ['event_id' => 'speaker-bio-test', 'speaker_id' => $id, 'position' => $position]);
             }
-            $client->request('GET', '/api/v1/events/speaker-bio-test'.$query);
+            $client->request('GET', '/api/v1/'.$locale.'/events/speaker-bio-test');
             self::assertResponseStatusCodeSame(200);
             $actual = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['event']['speakers'];
             self::assertCount(count($speakers), $actual);
@@ -52,7 +52,7 @@ final class EventSpeakerBioApiTest extends WebTestCase
 
     public static function locales(): iterable
     {
-        yield 'Russian default' => ['', ['Русская биография', 'Только русский', 'Не подставлять', null]];
-        yield 'English with fallback' => ['?locale=en', ['English bio', 'Только русский', '', null]];
+        yield 'Russian' => ['ru', ['Русская биография', 'Только русский', 'Не подставлять', null]];
+        yield 'English with fallback' => ['en', ['English bio', 'Только русский', '', null]];
     }
 }

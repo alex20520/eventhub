@@ -23,12 +23,12 @@ export default defineConfig({
     projects: [
         {
             name: 'chromium',
-            testIgnore: '**/catalog.spec.ts',
+            testIgnore: ['**/catalog.spec.ts', '**/routing.spec.ts'],
             use: { ...devices['Desktop Chrome'] },
         },
         {
             name: 'catalog',
-            testMatch: '**/catalog.spec.ts',
+            testMatch: ['**/catalog.spec.ts', '**/routing.spec.ts'],
             use: { ...devices['Desktop Chrome'], baseURL: catalogBaseURL },
         },
     ],
@@ -59,6 +59,7 @@ export default defineConfig({
                 BACK_INTERNAL_URL: 'http://127.0.0.1:4101',
                 HOSTNAME: '127.0.0.1',
                 NEXT_DIST_DIR: '.next/catalog',
+                NEXT_PUBLIC_FRONT_URL: catalogBaseURL,
                 PORT: '3101',
             },
             reuseExistingServer: false,

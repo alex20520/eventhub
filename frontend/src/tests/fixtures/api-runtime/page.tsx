@@ -10,7 +10,7 @@ async function ServerEvent() {
     await connection()
     const { data, response } = await getEvent({
         headers: { cookie: 'mock-mode=true' },
-        path: { sourceId: 'server' },
+        path: { locale: 'ru', sourceId: 'server' },
         throwOnError: true,
     })
     const event = zEventResponse.parse(data)

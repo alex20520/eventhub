@@ -10,6 +10,15 @@ export const ListEventsLocale = {
 
 export type ListEventsLocale = (typeof ListEventsLocale)[keyof typeof ListEventsLocale]
 
+export type ListEventsPath = {
+    /**
+     * Локаль отображаемого текста. Допустимы только `ru` и `en`.
+     *
+     * @type string
+     */
+    locale: ListEventsLocale
+}
+
 export type ListEventsQuery = {
     /**
      * Буквальная подстрока в отображаемом названии или описании, без учёта регистра.
@@ -70,13 +79,6 @@ export type ListEventsQuery = {
      * @type string | undefined
      */
     date_to?: string
-    /**
-     * Локаль отображаемого текста.
-     *
-     * @default 'ru'
-     * @type string | undefined
-     */
-    locale?: ListEventsLocale
 }
 
 export type ListEventsStatus200 = EventCatalogResponse
@@ -85,7 +87,7 @@ export type ListEventsStatus422 = ErrorResponse
 
 export type ListEventsOptions = {
     body?: never
-    path?: never
+    path: ListEventsPath
     query?: ListEventsQuery
     headers?: never
 }

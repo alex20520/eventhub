@@ -6,6 +6,8 @@ import { useEffect } from 'react'
 import { ErrorFallback } from '#/components/utilities/error-boundary'
 import logger from '#/observability/logger'
 
+import '#/styles/globals.css'
+
 interface GlobalErrorProps {
     error: Error & { digest?: string }
     reset: () => void

@@ -26,18 +26,15 @@ export { fakeEventCatalogItem } from './createEventCatalogItem'
 export { fakeEventCatalogPagination } from './createEventCatalogPagination'
 export { fakeEventCatalogResponse } from './createEventCatalogResponse'
 export { fakeEventClassification } from './createEventClassification'
-export { fakeEventDetailsInputDto } from './createEventDetailsInputDTO'
 export { fakeEventResponse } from './createEventResponse'
 export { fakeEventSpeakerView } from './createEventSpeakerView'
 export { fakeEventVenueView } from './createEventVenueView'
 export { fakeEventView } from './createEventView'
 export {
     fakeGetEventPath,
-    fakeGetEventQuery,
     fakeGetEventResponse,
     fakeGetEventStatus200,
     fakeGetEventStatus404,
-    fakeGetEventStatus422,
 } from './createGetEvent'
 export {
     fakeGetSessionResponse,
@@ -47,6 +44,7 @@ export {
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
 export {
+    fakeListEventsPath,
     fakeListEventsQuery,
     fakeListEventsResponse,
     fakeListEventsStatus200,

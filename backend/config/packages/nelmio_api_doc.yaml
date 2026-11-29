@@ -43,7 +43,7 @@ nelmio_api_doc:
             securitySchemes:
                 bearerAuth: { type: http, scheme: bearer }
         servers:
-            - url: /
+            - url: '%env(DEFAULT_URI)%'
         info:
             title: EventHub API
             description: Реализованные продуктовые HTTP-операции EventHub.

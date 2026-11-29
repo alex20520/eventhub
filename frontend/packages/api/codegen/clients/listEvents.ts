@@ -7,20 +7,22 @@ import { client } from '../../client'
 import { listEventsResponseSchema, listEventsStatus422Schema } from '../schemas/listEventsSchema'
 
 /**
- * `GET /api/v1/events`
+ * `GET /api/v1/{locale}/events`
  *
- * События отсортированы по времени начала и идентификатору источника.
+ * События отсортированы по времени начала и идентификатору источника. Локаль отображаемого текста
+ * задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не маршрутизируется и
+ * возвращает 404.
  *
  * @summary Получить каталог опубликованных событий
  */
 export function listEvents<ThrowOnError extends boolean = false>(
-    options: Options<ListEventsOptions, ThrowOnError> = {},
+    options: Options<ListEventsOptions, ThrowOnError>,
 ): Promise<RequestResult<ListEventsResponses, ThrowOnError>> {
     const { client: apiClient = client, ...config } = options
 
     return apiClient<ListEventsResponses, ThrowOnError>({
         method: 'GET',
-        url: '/api/v1/events',
+        url: '/api/v1/{locale}/events',
         ...config,
         validator: {
             response: listEventsResponseSchema,

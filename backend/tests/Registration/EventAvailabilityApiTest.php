@@ -72,7 +72,7 @@ final class EventAvailabilityApiTest extends WebTestCase
         $this->db->executeStatement("UPDATE event_content SET capacity = 10, sync_status = 'synced', starts_at = clock_timestamp() - interval '1 second' WHERE source_id = ?", [$this->sourceId]);
         self::assertSame('registration_closed', $this->read()['event']['availability']['reason']);
         $this->db->executeStatement('UPDATE event_content SET published = false WHERE source_id = ?', [$this->sourceId]);
-        $this->client->request('GET', '/api/v1/events/'.$this->sourceId);
+        $this->client->request('GET', '/api/v1/ru/events/'.$this->sourceId);
         $this->assertJsonResponse($this->client->getResponse(), 404, 'LegacyEventNotFound');
     }
 
@@ -138,7 +138,7 @@ final class EventAvailabilityApiTest extends WebTestCase
 
     private function read(): array
     {
-        $this->client->request('GET', '/api/v1/events/'.$this->sourceId);
+        $this->client->request('GET', '/api/v1/ru/events/'.$this->sourceId);
         $this->assertJsonResponse($this->client->getResponse(), 200, 'EventResponse');
 
         return json_decode($this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
