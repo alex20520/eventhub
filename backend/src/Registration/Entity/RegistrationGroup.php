@@ -38,4 +38,9 @@ class RegistrationGroup
     {
         return $this->event;
     }
+
+    public function getCreatedBy(): string
+    {
+        return $this->createdBy;
+    }
 }

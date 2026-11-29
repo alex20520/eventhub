@@ -45,6 +45,32 @@ export {
     getEventStatus404Schema,
 } from './getEventSchema'
 export {
+    getMyRegistrationGroupErrorSchema,
+    getMyRegistrationGroupPathGroupIdSchema,
+    getMyRegistrationGroupPathLocaleSchema,
+    getMyRegistrationGroupPathSchema,
+    getMyRegistrationGroupResponseSchema,
+    getMyRegistrationGroupStatus200HeadersSchema,
+    getMyRegistrationGroupStatus200Schema,
+    getMyRegistrationGroupStatus401HeadersSchema,
+    getMyRegistrationGroupStatus401Schema,
+    getMyRegistrationGroupStatus404HeadersSchema,
+    getMyRegistrationGroupStatus404Schema,
+} from './getMyRegistrationGroupSchema'
+export {
+    getMyRegistrationErrorSchema,
+    getMyRegistrationPathLocaleSchema,
+    getMyRegistrationPathRegistrationIdSchema,
+    getMyRegistrationPathSchema,
+    getMyRegistrationResponseSchema,
+    getMyRegistrationStatus200HeadersSchema,
+    getMyRegistrationStatus200Schema,
+    getMyRegistrationStatus401HeadersSchema,
+    getMyRegistrationStatus401Schema,
+    getMyRegistrationStatus404HeadersSchema,
+    getMyRegistrationStatus404Schema,
+} from './getMyRegistrationSchema'
+export {
     getSessionErrorSchema,
     getSessionResponseSchema,
     getSessionStatus200HeadersSchema,
@@ -70,6 +96,32 @@ export {
     listEventsStatus200Schema,
     listEventsStatus422Schema,
 } from './listEventsSchema'
+export {
+    listMyRegistrationsErrorSchema,
+    listMyRegistrationsPathLocaleSchema,
+    listMyRegistrationsPathSchema,
+    listMyRegistrationsQueryPageSchema,
+    listMyRegistrationsQueryPageSizeSchema,
+    listMyRegistrationsQueryPeriodSchema,
+    listMyRegistrationsQuerySchema,
+    listMyRegistrationsResponseSchema,
+    listMyRegistrationsStatus200HeadersSchema,
+    listMyRegistrationsStatus200Schema,
+    listMyRegistrationsStatus401HeadersSchema,
+    listMyRegistrationsStatus401Schema,
+    listMyRegistrationsStatus422HeadersSchema,
+    listMyRegistrationsStatus422Schema,
+} from './listMyRegistrationsSchema'
+export { myRegistrationEventSchema } from './myRegistrationEventSchema'
+export { myRegistrationGroupResponseSchema } from './myRegistrationGroupResponseSchema'
+export { myRegistrationGroupSchema } from './myRegistrationGroupSchema'
+export { myRegistrationGroupSeatSchema } from './myRegistrationGroupSeatSchema'
+export { myRegistrationItemSchema } from './myRegistrationItemSchema'
+export { myRegistrationParticipantSchema } from './myRegistrationParticipantSchema'
+export { myRegistrationResponseSchema } from './myRegistrationResponseSchema'
+export { myRegistrationsInputDTOSchema } from './myRegistrationsInputDTOSchema'
+export { myRegistrationsPaginationSchema } from './myRegistrationsPaginationSchema'
+export { myRegistrationsResponseSchema } from './myRegistrationsResponseSchema'
 export { programmeItemSchema } from './programmeItemSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'

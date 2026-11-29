@@ -75,11 +75,12 @@ trait RegistrationFixtures
     /**
      * Место, созданное не проверяемым кодом: только для настройки сценария.
      *
-     * @param array{status?: string, holdExpiresAt?: null|string} $overrides
+     * @param array{status?: string, holdCreatedAt?: null|string, holdExpiresAt?: null|string, groupId?: string} $overrides
      */
     protected function seedSeat(string $sourceId, string $email, string $createdBy, array $overrides = []): string
     {
         $status = $overrides['status'] ?? 'confirmed';
+        $holdCreatedAt = $overrides['holdCreatedAt'] ?? null;
         $holdExpiresAt = $overrides['holdExpiresAt'] ?? null;
 
         return (string) $this->db->fetchOne(
@@ -88,17 +89,18 @@ trait RegistrationFixtures
                  participant_name_snapshot, status, price_amount_minor, hold_created_at, hold_expires_at, confirmed_at
              ) VALUES (
                  gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 0,
-                 CASE WHEN ? THEN NULL ELSE now() END, ?, ?
+                 CASE WHEN ? THEN NULL ELSE CAST(? AS timestamptz) END, ?, ?
              ) RETURNING id',
             [
                 $sourceId,
-                $this->seedGroup($sourceId, $createdBy),
+                $overrides['groupId'] ?? $this->seedGroup($sourceId, $createdBy),
                 $createdBy,
                 strtolower(trim($email)),
                 $email,
                 'Участник',
                 $status,
                 null === $holdExpiresAt ? 'true' : 'false',
+                $holdCreatedAt ?? date('Y-m-d H:i:sP'),
                 $holdExpiresAt,
                 'confirmed' === $status ? date('Y-m-d H:i:sP') : null,
             ],

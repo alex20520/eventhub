@@ -73,6 +73,21 @@ class Registration
         return $this->id;
     }
 
+    public function getGroup(): RegistrationGroup
+    {
+        return $this->group;
+    }
+
+    public function getNormalizedEmail(): string
+    {
+        return $this->normalizedEmail;
+    }
+
+    public function getStatus(): RegistrationStatus
+    {
+        return $this->status;
+    }
+
     public function expire(\DateTimeImmutable $at): void
     {
         if (RegistrationStatus::PendingPayment !== $this->status || $this->holdExpiresAt > $at) {

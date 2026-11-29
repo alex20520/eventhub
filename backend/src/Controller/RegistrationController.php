@@ -4,20 +4,30 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Error\ErrorResponse;
 use App\Identity\Participant;
 use App\Registration\CreateRegistration;
 use App\Registration\Documentation\CreateRegistrationDocumentation;
+use App\Registration\Documentation\GetMyRegistrationDocumentation;
+use App\Registration\Documentation\GetMyRegistrationGroupDocumentation;
+use App\Registration\Documentation\ListMyRegistrationsDocumentation;
 use App\Registration\DTO\Input\CreateRegistrationInputDTO;
+use App\Registration\DTO\Input\MyRegistrationsInputDTO;
 use App\Registration\DTO\Input\RegistrationParticipantInputDTO;
 use App\Registration\DTO\Output\RegistrationOutputDTO;
 use App\Registration\Exception\RegistrationRejected;
+use App\Registration\GetMyRegistration;
+use App\Registration\GetMyRegistrationGroup;
+use App\Registration\ListMyRegistrations;
 use App\Registration\SeatParticipant;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
@@ -45,6 +55,69 @@ final class RegistrationController extends AbstractController
             null === $key || '' === trim($key) ? null : $key,
         );
         $response = $this->json(RegistrationOutputDTO::fromResult($result), $result->replayed ? 200 : 201);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
+    #[Route('/api/v1/{locale}/me/registrations', name: 'listMyRegistrations', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[ListMyRegistrationsDocumentation]
+    public function list(
+        string $locale,
+        #[CurrentUser] Participant $user,
+        ListMyRegistrations $list,
+        #[MapQueryString(validationFailedStatusCode: 422)] MyRegistrationsInputDTO $query = new MyRegistrationsInputDTO(),
+    ): JsonResponse {
+        $response = $this->json($list->list($user, $query, $locale));
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
+    #[Route('/api/v1/{locale}/me/registrations/{registrationId}', name: 'getMyRegistration', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[GetMyRegistrationDocumentation]
+    public function show(
+        string $locale,
+        string $registrationId,
+        #[CurrentUser] Participant $user,
+        GetMyRegistration $get,
+    ): JsonResponse {
+        $registration = $get->find($user, $registrationId, $locale);
+        if (null === $registration) {
+            // Чужой, неизвестный и синтаксически неверный идентификаторы
+            // неразличимы: ответ не раскрывает существование места.
+            $response = ErrorResponse::json('registration_not_found', 'Запись не найдена.', status: 404);
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $response;
+        }
+        $response = $this->json($registration);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
+    #[Route('/api/v1/{locale}/me/registration-groups/{groupId}', name: 'getMyRegistrationGroup', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[GetMyRegistrationGroupDocumentation]
+    public function showGroup(
+        string $locale,
+        string $groupId,
+        #[CurrentUser] Participant $user,
+        GetMyRegistrationGroup $get,
+    ): JsonResponse {
+        $group = $get->find($user, $groupId, $locale);
+        if (null === $group) {
+            // Чужая, неизвестная и синтаксически неверная группа неразличимы:
+            // ответ не раскрывает ни существование, ни состав группы.
+            $response = ErrorResponse::json('registration_group_not_found', 'Группа заявок не найдена.', status: 404);
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $response;
+        }
+        $response = $this->json($group);
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;

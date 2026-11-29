@@ -95,6 +95,36 @@ RU при отсутствии/`null` EN; собственное `""` остаё
 в URL. Фильтрация по-прежнему использует код, а не локализованную подпись.
 Правила доступа к снятым событиям этой поставкой не меняются.
 
+## Личный кабинет участника
+
+Три операции чтения требуют действительную Bearer-сессию и обязательный сегмент
+языка `/api/v1/{locale}/…`, где `locale` — `ru` или `en` без значения по умолчанию:
+
+- `GET /api/v1/{locale}/me/registrations` — `listMyRegistrations`, страница
+  собственных и созданных мест; query только `page`, `page_size`, `period`
+  (`current|past|all`), неподходящие значения — HTTP 422 `invalid_registration_query`.
+- `GET /api/v1/{locale}/me/registrations/{registrationId}` — `getMyRegistration`,
+  детали доступного места; query-параметров нет.
+- `GET /api/v1/{locale}/me/registration-groups/{groupId}` — `getMyRegistrationGroup`,
+  полный состав созданной группы для её автора; query-параметров тоже нет.
+
+Отсутствующая, пустая или неподдерживаемая локаль пути, включая прежние пути
+`/api/v1/me/…`, не маршрутизируется: HTTP 404 до аутентификации, без выбора языка
+по умолчанию и без перенаправления. Query `locale` в контракт не входит и язык
+пути не переопределяет. Успешные ответы и отказы доступных маршрутов запрещают
+кеширование (`Cache-Control: no-store`); неизвестный, чужой или синтаксически
+неверный идентификатор даёт одинаковый HTTP 404 (`registration_not_found` или
+`registration_group_not_found`), а без действующей сессии — HTTP 401
+`unauthorized`.
+
+```bash
+curl -H 'Authorization: Bearer <token>' \
+  'http://localhost:8000/api/v1/en/me/registrations?page=1&page_size=20&period=current'
+```
+
+В сгенерированном SDK (`frontend/packages/api`) локаль — обязательный аргумент
+пути этих трёх методов.
+
 ## Откат Контента
 
 Откат программы и разделённых текстов выполняется без удаления колонок и

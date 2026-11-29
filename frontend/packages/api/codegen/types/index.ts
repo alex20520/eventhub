@@ -45,6 +45,30 @@ export type {
     GetEventStatus404,
 } from './GetEvent'
 export type {
+    GetMyRegistrationOptions,
+    GetMyRegistrationPath,
+    GetMyRegistrationResponse,
+    GetMyRegistrationResponses,
+    GetMyRegistrationStatus200,
+    GetMyRegistrationStatus200Headers,
+    GetMyRegistrationStatus401,
+    GetMyRegistrationStatus401Headers,
+    GetMyRegistrationStatus404,
+    GetMyRegistrationStatus404Headers,
+} from './GetMyRegistration'
+export type {
+    GetMyRegistrationGroupOptions,
+    GetMyRegistrationGroupPath,
+    GetMyRegistrationGroupResponse,
+    GetMyRegistrationGroupResponses,
+    GetMyRegistrationGroupStatus200,
+    GetMyRegistrationGroupStatus200Headers,
+    GetMyRegistrationGroupStatus401,
+    GetMyRegistrationGroupStatus401Headers,
+    GetMyRegistrationGroupStatus404,
+    GetMyRegistrationGroupStatus404Headers,
+} from './GetMyRegistrationGroup'
+export type {
     GetSessionOptions,
     GetSessionResponse,
     GetSessionResponses,
@@ -63,6 +87,29 @@ export type {
     ListEventsStatus200,
     ListEventsStatus422,
 } from './ListEvents'
+export type {
+    ListMyRegistrationsOptions,
+    ListMyRegistrationsPath,
+    ListMyRegistrationsQuery,
+    ListMyRegistrationsResponse,
+    ListMyRegistrationsResponses,
+    ListMyRegistrationsStatus200,
+    ListMyRegistrationsStatus200Headers,
+    ListMyRegistrationsStatus401,
+    ListMyRegistrationsStatus401Headers,
+    ListMyRegistrationsStatus422,
+    ListMyRegistrationsStatus422Headers,
+} from './ListMyRegistrations'
+export type { MyRegistrationEvent } from './MyRegistrationEvent'
+export type { MyRegistrationGroup } from './MyRegistrationGroup'
+export type { MyRegistrationGroupResponse } from './MyRegistrationGroupResponse'
+export type { MyRegistrationGroupSeat } from './MyRegistrationGroupSeat'
+export type { MyRegistrationItem } from './MyRegistrationItem'
+export type { MyRegistrationParticipant } from './MyRegistrationParticipant'
+export type { MyRegistrationResponse } from './MyRegistrationResponse'
+export type { MyRegistrationsInputDTO } from './MyRegistrationsInputDTO'
+export type { MyRegistrationsPagination } from './MyRegistrationsPagination'
+export type { MyRegistrationsResponse } from './MyRegistrationsResponse'
 export type { ProgrammeItem } from './ProgrammeItem'
 export type { RegistrationCreateRequest } from './RegistrationCreateRequest'
 export type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
@@ -86,5 +133,11 @@ export type {
 } from './RevokeSession'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'
+export { GetMyRegistrationLocale } from './GetMyRegistration'
+export { GetMyRegistrationGroupLocale } from './GetMyRegistrationGroup'
 export { ListEventsLocale } from './ListEvents'
+export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
+export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'
+export { MyRegistrationItemStatusEnum } from './MyRegistrationItem'
+export { MyRegistrationsInputDTOPeriodEnum } from './MyRegistrationsInputDTO'
 export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

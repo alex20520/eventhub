@@ -37,6 +37,20 @@ export {
     fakeGetEventStatus404,
 } from './createGetEvent'
 export {
+    fakeGetMyRegistrationPath,
+    fakeGetMyRegistrationResponse,
+    fakeGetMyRegistrationStatus200,
+    fakeGetMyRegistrationStatus401,
+    fakeGetMyRegistrationStatus404,
+} from './createGetMyRegistration'
+export {
+    fakeGetMyRegistrationGroupPath,
+    fakeGetMyRegistrationGroupResponse,
+    fakeGetMyRegistrationGroupStatus200,
+    fakeGetMyRegistrationGroupStatus401,
+    fakeGetMyRegistrationGroupStatus404,
+} from './createGetMyRegistrationGroup'
+export {
     fakeGetSessionResponse,
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
@@ -50,6 +64,24 @@ export {
     fakeListEventsStatus200,
     fakeListEventsStatus422,
 } from './createListEvents'
+export {
+    fakeListMyRegistrationsPath,
+    fakeListMyRegistrationsQuery,
+    fakeListMyRegistrationsResponse,
+    fakeListMyRegistrationsStatus200,
+    fakeListMyRegistrationsStatus401,
+    fakeListMyRegistrationsStatus422,
+} from './createListMyRegistrations'
+export { fakeMyRegistrationEvent } from './createMyRegistrationEvent'
+export { fakeMyRegistrationGroup } from './createMyRegistrationGroup'
+export { fakeMyRegistrationGroupResponse } from './createMyRegistrationGroupResponse'
+export { fakeMyRegistrationGroupSeat } from './createMyRegistrationGroupSeat'
+export { fakeMyRegistrationItem } from './createMyRegistrationItem'
+export { fakeMyRegistrationParticipant } from './createMyRegistrationParticipant'
+export { fakeMyRegistrationResponse } from './createMyRegistrationResponse'
+export { fakeMyRegistrationsInputDto } from './createMyRegistrationsInputDTO'
+export { fakeMyRegistrationsPagination } from './createMyRegistrationsPagination'
+export { fakeMyRegistrationsResponse } from './createMyRegistrationsResponse'
 export { fakeProgrammeItem } from './createProgrammeItem'
 export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
 export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'

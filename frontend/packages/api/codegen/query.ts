@@ -196,3 +196,90 @@ export const createRegistrationGroupMutation = (
     mutationFn: async (variables) =>
         (await createRegistrationGroup({ ...options, ...variables, throwOnError: true })).data,
 })
+import type {
+    ListMyRegistrationsOptions,
+    ListMyRegistrationsResponses,
+} from './types/ListMyRegistrations'
+
+import { listMyRegistrations } from './clients/listMyRegistrations'
+type ListMyRegistrationsError = Exclude<
+    RequestResult<ListMyRegistrationsResponses>['error'],
+    undefined
+>
+export const listMyRegistrationsQueryKey = (options: Options<ListMyRegistrationsOptions>) =>
+    createQueryKey('listMyRegistrations', options, ['Registrations'])
+export const listMyRegistrationsOptions = (options: Options<ListMyRegistrationsOptions>) =>
+    queryOptions<
+        RequestResult<ListMyRegistrationsResponses, true>['data'],
+        ListMyRegistrationsError,
+        RequestResult<ListMyRegistrationsResponses, true>['data'],
+        ReturnType<typeof listMyRegistrationsQueryKey>
+    >({
+        queryKey: listMyRegistrationsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listMyRegistrations({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
+    GetMyRegistrationOptions,
+    GetMyRegistrationResponses,
+} from './types/GetMyRegistration'
+
+import { getMyRegistration } from './clients/getMyRegistration'
+type GetMyRegistrationError = Exclude<RequestResult<GetMyRegistrationResponses>['error'], undefined>
+export const getMyRegistrationQueryKey = (options: Options<GetMyRegistrationOptions>) =>
+    createQueryKey('getMyRegistration', options, ['Registrations'])
+export const getMyRegistrationOptions = (options: Options<GetMyRegistrationOptions>) =>
+    queryOptions<
+        RequestResult<GetMyRegistrationResponses, true>['data'],
+        GetMyRegistrationError,
+        RequestResult<GetMyRegistrationResponses, true>['data'],
+        ReturnType<typeof getMyRegistrationQueryKey>
+    >({
+        queryKey: getMyRegistrationQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getMyRegistration({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
+    GetMyRegistrationGroupOptions,
+    GetMyRegistrationGroupResponses,
+} from './types/GetMyRegistrationGroup'
+
+import { getMyRegistrationGroup } from './clients/getMyRegistrationGroup'
+type GetMyRegistrationGroupError = Exclude<
+    RequestResult<GetMyRegistrationGroupResponses>['error'],
+    undefined
+>
+export const getMyRegistrationGroupQueryKey = (options: Options<GetMyRegistrationGroupOptions>) =>
+    createQueryKey('getMyRegistrationGroup', options, ['Registrations'])
+export const getMyRegistrationGroupOptions = (options: Options<GetMyRegistrationGroupOptions>) =>
+    queryOptions<
+        RequestResult<GetMyRegistrationGroupResponses, true>['data'],
+        GetMyRegistrationGroupError,
+        RequestResult<GetMyRegistrationGroupResponses, true>['data'],
+        ReturnType<typeof getMyRegistrationGroupQueryKey>
+    >({
+        queryKey: getMyRegistrationGroupQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getMyRegistrationGroup({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })

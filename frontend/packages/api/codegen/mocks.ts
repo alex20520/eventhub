@@ -31,6 +31,14 @@ export {
     fakeGetEventPath,
     fakeGetEventStatus200,
     fakeGetEventStatus404,
+    fakeGetMyRegistrationGroupPath,
+    fakeGetMyRegistrationGroupStatus200,
+    fakeGetMyRegistrationGroupStatus401,
+    fakeGetMyRegistrationGroupStatus404,
+    fakeGetMyRegistrationPath,
+    fakeGetMyRegistrationStatus200,
+    fakeGetMyRegistrationStatus401,
+    fakeGetMyRegistrationStatus404,
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
     fakeIdentityError,
@@ -39,6 +47,21 @@ export {
     fakeListEventsQuery,
     fakeListEventsStatus200,
     fakeListEventsStatus422,
+    fakeListMyRegistrationsPath,
+    fakeListMyRegistrationsQuery,
+    fakeListMyRegistrationsStatus200,
+    fakeListMyRegistrationsStatus401,
+    fakeListMyRegistrationsStatus422,
+    fakeMyRegistrationEvent,
+    fakeMyRegistrationGroup,
+    fakeMyRegistrationGroupResponse,
+    fakeMyRegistrationGroupSeat,
+    fakeMyRegistrationItem,
+    fakeMyRegistrationParticipant,
+    fakeMyRegistrationResponse,
+    fakeMyRegistrationsInputDto,
+    fakeMyRegistrationsPagination,
+    fakeMyRegistrationsResponse,
     fakeProgrammeItem,
     fakeRegistrationCreateRequest,
     fakeRegistrationParticipantRequest,
@@ -97,3 +120,27 @@ export { fakeCreateRegistrationGroupStatus404 as fakeCreateRegistrationGroupResp
 export { fakeCreateRegistrationGroupStatus409 as fakeCreateRegistrationGroupResponse409 } from './faker'
 export { fakeCreateRegistrationGroupStatus422 as fakeCreateRegistrationGroupResponse422 } from './faker'
 export { fakeCreateRegistrationGroupStatus429 as fakeCreateRegistrationGroupResponse429 } from './faker'
+import { fakeListMyRegistrationsPath, fakeListMyRegistrationsQuery } from './faker'
+export function fakeListMyRegistrationsRequest(options: FactoryOptions = {}) {
+    return {
+        path: fakeListMyRegistrationsPath(options),
+        query: fakeListMyRegistrationsQuery(options),
+    }
+}
+export { fakeListMyRegistrationsStatus200 as fakeListMyRegistrationsResponse200 } from './faker'
+export { fakeListMyRegistrationsStatus401 as fakeListMyRegistrationsResponse401 } from './faker'
+export { fakeListMyRegistrationsStatus422 as fakeListMyRegistrationsResponse422 } from './faker'
+import { fakeGetMyRegistrationPath } from './faker'
+export function fakeGetMyRegistrationRequest(options: FactoryOptions = {}) {
+    return { path: fakeGetMyRegistrationPath(options) }
+}
+export { fakeGetMyRegistrationStatus200 as fakeGetMyRegistrationResponse200 } from './faker'
+export { fakeGetMyRegistrationStatus401 as fakeGetMyRegistrationResponse401 } from './faker'
+export { fakeGetMyRegistrationStatus404 as fakeGetMyRegistrationResponse404 } from './faker'
+import { fakeGetMyRegistrationGroupPath } from './faker'
+export function fakeGetMyRegistrationGroupRequest(options: FactoryOptions = {}) {
+    return { path: fakeGetMyRegistrationGroupPath(options) }
+}
+export { fakeGetMyRegistrationGroupStatus200 as fakeGetMyRegistrationGroupResponse200 } from './faker'
+export { fakeGetMyRegistrationGroupStatus401 as fakeGetMyRegistrationGroupResponse401 } from './faker'
+export { fakeGetMyRegistrationGroupStatus404 as fakeGetMyRegistrationGroupResponse404 } from './faker'
