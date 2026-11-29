@@ -11,6 +11,13 @@ export type MyRegistrationGroup = {
      */
     groupId: string
     eventId: string
+    /**
+     * Текущий пользователь — автор этой группы: сервер сравнивает его с created_by группы. Значение
+     * не зависит от email мест, participantId, роли или состояния оплаты.
+     *
+     * @type boolean
+     */
+    isGroupAuthor: boolean
     event: MyRegistrationEvent
     seats: MyRegistrationGroupSeat[]
     /**

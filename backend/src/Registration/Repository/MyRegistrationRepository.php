@@ -58,6 +58,10 @@ final readonly class MyRegistrationRepository
      * `past` включает точное совпадение с моментом чтения, `current` — строго
      * более позднюю границу, `all` не ограничивает период.
      *
+     * Последний принятый перенос присоединяется к событию одним LATERAL с
+     * `ORDER BY source_version DESC LIMIT 1`: одна строка на событие не
+     * размножает места, а `totalItems` считается по местам до пагинации.
+     *
      * @return list<array<string, mixed>>
      */
     public function page(Participant $user, string $period, string $locale, int $limit, int $offset): array
@@ -77,7 +81,12 @@ final readonly class MyRegistrationRepository
                     seat.participant_email_snapshot, seat.participant_name_snapshot,
                     seat.status, seat.price_amount_minor, seat.price_currency, seat.hold_expires_at, seat.created_at,
                     projection.starts_at, projection.ends_at, projection.timezone, projection.published,
+                    last_reschedule.old_starts_at AS reschedule_old_starts_at,
+                    last_reschedule.new_starts_at AS reschedule_new_starts_at,
+                    last_reschedule.old_timezone AS reschedule_old_timezone,
+                    last_reschedule.new_timezone AS reschedule_new_timezone,
                     $title AS title,
+                    (seat_group.created_by = ?) AS is_group_author,
                     COALESCE(projection.ends_at, projection.starts_at) AS boundary,
                     instant.read_at,
                     CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
@@ -88,6 +97,13 @@ final readonly class MyRegistrationRepository
                 CROSS JOIN instant
                 LEFT JOIN event_translation ru ON ru.event_id = projection.source_id AND ru.locale = 'ru'
                 LEFT JOIN event_translation en ON en.event_id = projection.source_id AND en.locale = 'en'
+                LEFT JOIN LATERAL (
+                    SELECT fact.old_starts_at, fact.new_starts_at, fact.old_timezone, fact.new_timezone
+                    FROM event_reschedule fact
+                    WHERE fact.event_id = seat.event_id
+                    ORDER BY fact.source_version DESC
+                    LIMIT 1
+                ) last_reschedule ON true
                 WHERE seat.normalized_email = ? OR seat_group.created_by = ?
              ),
              matches AS (SELECT * FROM accessible WHERE $periodFilter)
@@ -99,8 +115,8 @@ final readonly class MyRegistrationRepository
                 LIMIT ? OFFSET ?
              ) items ON true
              ORDER BY items.starts_at $direction, items.created_at $direction, items.registration_id ASC",
-            [EmailAddress::normalize($user->email), $user->id, $limit, $offset],
-            [ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER],
+            [$user->id, EmailAddress::normalize($user->email), $user->id, $limit, $offset],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER],
         );
     }
 
@@ -145,16 +161,19 @@ final readonly class MyRegistrationRepository
     /**
      * Детали одного места по той же проекции, что и список: актуальное событие
      * (включая снятое с публикации), сохранённые цена и срок брони, действенность
-     * резерва на фактический момент чтения. Право на место проверяет вызывающая
-     * сторона через `RegistrationAccess`.
+     * резерва на фактический момент чтения и авторство группы для текущего
+     * пользователя. Право на место проверяет вызывающая сторона через
+     * `RegistrationAccess`.
      *
      * Как и страница списка, проекция использует один момент чтения,
      * материализованный из `clock_timestamp()`, а не время начала транзакции.
-     * Чтение не меняет сохранённое состояние места.
+     * Чтение не меняет сохранённое состояние места. Последний принятый перенос
+     * начала присоединяется одной строкой по максимальной `source_version`
+     * события, поэтому детали и список показывают один и тот же факт.
      *
      * @return array<string, mixed>|null
      */
-    public function details(string $registrationId, string $locale): ?array
+    public function details(Participant $user, string $registrationId, string $locale): ?array
     {
         $title = $this->titleExpression($locale);
         $row = $this->entityManager->getConnection()->fetchAssociative(
@@ -163,17 +182,30 @@ final readonly class MyRegistrationRepository
                 seat.participant_email_snapshot, seat.participant_name_snapshot,
                 seat.status, seat.price_amount_minor, seat.price_currency, seat.hold_expires_at, seat.created_at,
                 projection.starts_at, projection.ends_at, projection.timezone, projection.published,
+                last_reschedule.old_starts_at AS reschedule_old_starts_at,
+                last_reschedule.new_starts_at AS reschedule_new_starts_at,
+                last_reschedule.old_timezone AS reschedule_old_timezone,
+                last_reschedule.new_timezone AS reschedule_new_timezone,
                 $title AS title,
+                (seat_group.created_by = ?) AS is_group_author,
                 CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                     THEN 'expired' ELSE seat.status END AS effective_status
              FROM registration seat
+             JOIN registration_group seat_group ON seat_group.id = seat.group_id
              JOIN event_content projection ON projection.source_id = seat.event_id
              CROSS JOIN instant
              LEFT JOIN event_translation ru ON ru.event_id = projection.source_id AND ru.locale = 'ru'
              LEFT JOIN event_translation en ON en.event_id = projection.source_id AND en.locale = 'en'
+             LEFT JOIN LATERAL (
+                SELECT fact.old_starts_at, fact.new_starts_at, fact.old_timezone, fact.new_timezone
+                FROM event_reschedule fact
+                WHERE fact.event_id = seat.event_id
+                ORDER BY fact.source_version DESC
+                LIMIT 1
+             ) last_reschedule ON true
              WHERE seat.id = ?",
-            [$registrationId],
-            [ParameterType::STRING],
+            [$user->id, $registrationId],
+            [ParameterType::STRING, ParameterType::STRING],
         );
 
         return false === $row ? null : $row;
@@ -188,10 +220,14 @@ final readonly class MyRegistrationRepository
      * Отменённые и истёкшие места остаются в составе, но в сумму не входят;
      * просроченная на момент чтения бронь не считается оставшимся местом.
      * `min(price_currency)` — валюта сохранённых мест группы (NULL у бесплатной).
+     * Признак авторства сравнивает `created_by` группы с текущим пользователем
+     * в той же проекции, без отдельного запроса на каждое место. Последний
+     * принятый перенос присоединяется один раз на событие группы, поэтому
+     * состав не размножается.
      *
      * @return list<array<string, mixed>>
      */
-    public function groupDetails(string $groupId, string $locale): array
+    public function groupDetails(Participant $user, string $groupId, string $locale): array
     {
         $title = $this->titleExpression($locale);
 
@@ -219,7 +255,12 @@ final readonly class MyRegistrationRepository
                 seats.effective_status,
                 seat_group.hold_expires_at AS group_hold_expires_at,
                 remaining.amount_minor AS group_amount_minor, group_currency.currency AS group_currency,
+                (seat_group.created_by = ?) AS is_group_author,
                 projection.starts_at, projection.ends_at, projection.timezone, projection.published,
+                last_reschedule.old_starts_at AS reschedule_old_starts_at,
+                last_reschedule.new_starts_at AS reschedule_new_starts_at,
+                last_reschedule.old_timezone AS reschedule_old_timezone,
+                last_reschedule.new_timezone AS reschedule_new_timezone,
                 $title AS title
              FROM group_seats seats
              JOIN registration_group seat_group ON seat_group.id = seats.group_id
@@ -228,9 +269,16 @@ final readonly class MyRegistrationRepository
              CROSS JOIN group_currency
              LEFT JOIN event_translation ru ON ru.event_id = projection.source_id AND ru.locale = 'ru'
              LEFT JOIN event_translation en ON en.event_id = projection.source_id AND en.locale = 'en'
+             LEFT JOIN LATERAL (
+                SELECT fact.old_starts_at, fact.new_starts_at, fact.old_timezone, fact.new_timezone
+                FROM event_reschedule fact
+                WHERE fact.event_id = seat_group.event_id
+                ORDER BY fact.source_version DESC
+                LIMIT 1
+             ) last_reschedule ON true
              ORDER BY seats.created_at ASC, seats.registration_id ASC",
-            [$groupId],
-            [ParameterType::STRING],
+            [$groupId, $user->id],
+            [ParameterType::STRING, ParameterType::STRING],
         );
     }
 

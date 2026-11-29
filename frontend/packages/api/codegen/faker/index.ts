@@ -78,6 +78,7 @@ export { fakeMyRegistrationGroupResponse } from './createMyRegistrationGroupResp
 export { fakeMyRegistrationGroupSeat } from './createMyRegistrationGroupSeat'
 export { fakeMyRegistrationItem } from './createMyRegistrationItem'
 export { fakeMyRegistrationParticipant } from './createMyRegistrationParticipant'
+export { fakeMyRegistrationReschedule } from './createMyRegistrationReschedule'
 export { fakeMyRegistrationResponse } from './createMyRegistrationResponse'
 export { fakeMyRegistrationsInputDto } from './createMyRegistrationsInputDTO'
 export { fakeMyRegistrationsPagination } from './createMyRegistrationsPagination'

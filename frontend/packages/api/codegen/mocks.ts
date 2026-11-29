@@ -58,6 +58,7 @@ export {
     fakeMyRegistrationGroupSeat,
     fakeMyRegistrationItem,
     fakeMyRegistrationParticipant,
+    fakeMyRegistrationReschedule,
     fakeMyRegistrationResponse,
     fakeMyRegistrationsInputDto,
     fakeMyRegistrationsPagination,

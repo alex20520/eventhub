@@ -12,7 +12,7 @@ use OpenApi\Attributes as OA;
  * вместе с общим числом доступных мест, поэтому фактическое состояние брони
  * (`effective_status`) уже учитывает момент чтения.
  */
-#[OA\Schema(required: ['registrationId', 'groupId', 'eventId', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency'])]
+#[OA\Schema(required: ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency'])]
 final readonly class MyRegistrationItemOutputDTO
 {
     public function __construct(
@@ -21,6 +21,8 @@ final readonly class MyRegistrationItemOutputDTO
         #[OA\Property(format: 'uuid')]
         public string $groupId,
         public string $eventId,
+        #[OA\Property(description: 'Текущий пользователь — автор группы этого места: сервер сравнивает его с created_by группы. Значение не выводится из email места, participantId, роли или состояния оплаты.')]
+        public bool $isGroupAuthor,
         #[OA\Property(ref: new Model(type: MyRegistrationParticipantOutputDTO::class, name: 'MyRegistrationParticipant'))]
         public MyRegistrationParticipantOutputDTO $participant,
         #[OA\Property(ref: new Model(type: MyRegistrationEventOutputDTO::class, name: 'MyRegistrationEvent'))]
@@ -53,6 +55,9 @@ final readonly class MyRegistrationItemOutputDTO
             registrationId: (string) $row['registration_id'],
             groupId: (string) $row['group_id'],
             eventId: (string) $row['event_id'],
+            // PostgreSQL отдаёт булев тип как bool или 't'/'f'; авторство уже
+            // посчитано проекцией по created_by группы.
+            isGroupAuthor: in_array($row['is_group_author'], [true, 1, '1', 't'], true),
             participant: new MyRegistrationParticipantOutputDTO(
                 (string) $row['participant_name_snapshot'],
                 (string) $row['participant_email_snapshot'],

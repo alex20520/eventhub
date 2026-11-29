@@ -1184,6 +1184,28 @@ components:
           type: string
           format: email
       type: object
+    MyRegistrationReschedule:
+      required:
+        - oldStartsAt
+        - newStartsAt
+        - oldTimezone
+        - newTimezone
+      properties:
+        oldStartsAt:
+          description: 'Прежнее начало в поясе oldTimezone.'
+          type: string
+          format: date-time
+        newStartsAt:
+          description: 'Новое начало в поясе newTimezone.'
+          type: string
+          format: date-time
+        oldTimezone:
+          description: 'IANA-пояс принятого снимка до переноса.'
+          type: string
+        newTimezone:
+          description: 'IANA-пояс принятого снимка после переноса.'
+          type: string
+      type: object
     MyRegistrationEvent:
       required:
         - title
@@ -1191,6 +1213,7 @@ components:
         - endsAt
         - timezone
         - published
+        - lastReschedule
       properties:
         title:
           type: string
@@ -1206,12 +1229,20 @@ components:
           type: string
         published:
           type: boolean
+        lastReschedule:
+          description: 'Последний принятый перенос начала по максимальной принятой версии источника этого события; null без записанного переноса, в том числе для событий до миграции.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/MyRegistrationReschedule'
+            -
+              type: 'null'
       type: object
     MyRegistrationItem:
       required:
         - registrationId
         - groupId
         - eventId
+        - isGroupAuthor
         - participant
         - event
         - status
@@ -1228,6 +1259,9 @@ components:
           format: uuid
         eventId:
           type: string
+        isGroupAuthor:
+          description: 'Текущий пользователь — автор группы этого места: сервер сравнивает его с created_by группы. Значение не выводится из email места, participantId, роли или состояния оплаты.'
+          type: boolean
         participant:
           $ref: '#/components/schemas/MyRegistrationParticipant'
         event:
@@ -1344,6 +1378,7 @@ components:
       required:
         - groupId
         - eventId
+        - isGroupAuthor
         - event
         - seats
         - amountMinor
@@ -1355,6 +1390,9 @@ components:
           format: uuid
         eventId:
           type: string
+        isGroupAuthor:
+          description: 'Текущий пользователь — автор этой группы: сервер сравнивает его с created_by группы. Значение не зависит от email мест, participantId, роли или состояния оплаты.'
+          type: boolean
         event:
           $ref: '#/components/schemas/MyRegistrationEvent'
         seats:

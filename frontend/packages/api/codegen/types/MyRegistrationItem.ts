@@ -27,6 +27,13 @@ export type MyRegistrationItem = {
      */
     groupId: string
     eventId: string
+    /**
+     * Текущий пользователь — автор группы этого места: сервер сравнивает его с created_by группы.
+     * Значение не выводится из email места, participantId, роли или состояния оплаты.
+     *
+     * @type boolean
+     */
+    isGroupAuthor: boolean
     participant: MyRegistrationParticipant
     event: MyRegistrationEvent
     status: MyRegistrationItemStatusEnum

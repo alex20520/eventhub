@@ -37,7 +37,7 @@ final readonly class GetMyRegistrationGroup
         if (null === $group || !$this->access->canViewGroup($user, $group)) {
             return null;
         }
-        $rows = $this->groups->groupDetails($groupId, $locale);
+        $rows = $this->groups->groupDetails($user, $groupId, $locale);
 
         return [] === $rows ? null : MyRegistrationGroupResponseOutputDTO::fromRows($rows);
     }

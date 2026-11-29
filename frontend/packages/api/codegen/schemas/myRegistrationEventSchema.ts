@@ -2,10 +2,17 @@
 
 import * as z from 'zod'
 
+import { myRegistrationRescheduleSchema } from './myRegistrationRescheduleSchema'
+
 export const myRegistrationEventSchema = z.object({
     title: z.string(),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }).nullable(),
     timezone: z.string(),
     published: z.boolean(),
+    lastReschedule: z
+        .union([myRegistrationRescheduleSchema, z.null().nullable()])
+        .describe(
+            'Последний принятый перенос начала по максимальной принятой версии источника этого события; null без записанного переноса, в том числе для событий до миграции.',
+        ),
 })

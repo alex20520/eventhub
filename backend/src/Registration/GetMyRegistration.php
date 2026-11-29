@@ -37,7 +37,7 @@ final readonly class GetMyRegistration
         if (null === $seat || !$this->access->canViewSeat($user, $seat)) {
             return null;
         }
-        $row = $this->seats->details($registrationId, $locale);
+        $row = $this->seats->details($user, $registrationId, $locale);
 
         return null === $row ? null : MyRegistrationResponseOutputDTO::fromRow($row);
     }

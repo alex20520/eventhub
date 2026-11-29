@@ -16,6 +16,7 @@ export function fakeMyRegistrationItem(
         registrationId: (options.faker ?? defaultFaker).string.uuid(),
         groupId: (options.faker ?? defaultFaker).string.uuid(),
         eventId: (options.faker ?? defaultFaker).string.alpha(),
+        isGroupAuthor: (options.faker ?? defaultFaker).datatype.boolean(),
         participant: fakeMyRegistrationParticipant(options),
         event: fakeMyRegistrationEvent(options),
         status: (options.faker ?? defaultFaker).helpers.arrayElement([

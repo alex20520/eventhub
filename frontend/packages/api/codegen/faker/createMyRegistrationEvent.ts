@@ -5,6 +5,8 @@ import type { MyRegistrationEvent } from '../types/MyRegistrationEvent'
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
+import { fakeMyRegistrationReschedule } from './createMyRegistrationReschedule'
+
 export function fakeMyRegistrationEvent(
     options: FactoryOptions = {},
     data?: Partial<MyRegistrationEvent>,
@@ -15,6 +17,10 @@ export function fakeMyRegistrationEvent(
         endsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         timezone: (options.faker ?? defaultFaker).string.alpha(),
         published: (options.faker ?? defaultFaker).datatype.boolean(),
+        lastReschedule: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeMyRegistrationReschedule(options),
+            null,
+        ]),
     }
     return {
         ...defaultFakeData,

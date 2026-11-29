@@ -15,6 +15,7 @@ export function fakeMyRegistrationGroup(
     const defaultFakeData = {
         groupId: (options.faker ?? defaultFaker).string.uuid(),
         eventId: (options.faker ?? defaultFaker).string.alpha(),
+        isGroupAuthor: (options.faker ?? defaultFaker).datatype.boolean(),
         event: fakeMyRegistrationEvent(options),
         seats: (options.faker ?? defaultFaker).helpers.multiple(
             () => fakeMyRegistrationGroupSeat(options),

@@ -9,6 +9,11 @@ export const myRegistrationItemSchema = z.object({
     registrationId: z.uuid(),
     groupId: z.uuid(),
     eventId: z.string(),
+    isGroupAuthor: z
+        .boolean()
+        .describe(
+            'Текущий пользователь — автор группы этого места: сервер сравнивает его с created_by группы. Значение не выводится из email места, participantId, роли или состояния оплаты.',
+        ),
     participant: myRegistrationParticipantSchema,
     event: myRegistrationEventSchema,
     status: z.enum(['pending_payment', 'confirmed', 'expired', 'cancelled']),

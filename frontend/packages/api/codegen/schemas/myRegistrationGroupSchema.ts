@@ -8,6 +8,11 @@ import { myRegistrationGroupSeatSchema } from './myRegistrationGroupSeatSchema'
 export const myRegistrationGroupSchema = z.object({
     groupId: z.uuid(),
     eventId: z.string(),
+    isGroupAuthor: z
+        .boolean()
+        .describe(
+            'Текущий пользователь — автор этой группы: сервер сравнивает его с created_by группы. Значение не зависит от email мест, participantId, роли или состояния оплаты.',
+        ),
     event: myRegistrationEventSchema,
     seats: z.array(myRegistrationGroupSeatSchema).min(1).max(5),
     amountMinor: z
