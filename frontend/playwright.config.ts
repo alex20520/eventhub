@@ -23,7 +23,11 @@ export default defineConfig({
     projects: [
         {
             name: 'chromium',
-            testIgnore: ['**/catalog.spec.ts', '**/routing.spec.ts'],
+            testIgnore: [
+                '**/catalog.spec.ts',
+                '**/routing.spec.ts',
+                '**/registration-real.*.spec.ts',
+            ],
             use: { ...devices['Desktop Chrome'] },
         },
         {

@@ -1,0 +1,33 @@
+# Dedicated real registration acceptance overlay.
+# It only adds host ports and a private application var volume to the
+# throwaway services from docker-compose.test.yml.
+services:
+  api:
+    ports:
+      - "127.0.0.1:${REGISTRATION_API_PORT:-38000}:8000"
+    volumes:
+      - registration-api-var:/app/var
+    healthcheck:
+      test: [CMD, php, -r, "exit(@file_get_contents('http://127.0.0.1:8000/ready') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    ports:
+      - "127.0.0.1:${REGISTRATION_MAILPIT_PORT:-38025}:8025"
+
+  email-worker:
+    volumes:
+      - registration-api-var:/app/var
+
+  frontend:
+    ports:
+      - "127.0.0.1:${REGISTRATION_FRONT_PORT:-3300}:3000"
+    environment:
+      BACK_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_FRONT_URL: http://127.0.0.1:${REGISTRATION_FRONT_PORT:-3300}
+      NEXT_PUBLIC_BACK_URL: http://127.0.0.1:${REGISTRATION_API_PORT:-38000}
+
+volumes:
+  registration-api-var:

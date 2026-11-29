@@ -20,6 +20,10 @@ node_modules/
 # Локальный кэш дистрибутива Битрикса
 /.cache/
 
+# Синтетические отчёты приёмки регистрации; authenticated storage state
+# остаётся временным и не должен попадать в Git или отчёты.
+/var/acceptance/registration-real-*
+
 # Локальные артефакты Playwright MCP
 /.playwright-mcp/
 
