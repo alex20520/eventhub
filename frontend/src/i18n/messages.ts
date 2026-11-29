@@ -11,6 +11,51 @@ export function isLocale(value: string | null | undefined): value is Locale {
 
 export const messages = {
     ru: {
+        auth: {
+            eyebrow: 'Вход без пароля',
+            title: 'Ваши события в одном месте',
+            intro: 'Укажите email, использованный при записи. Аккаунт заранее создавать не нужно.',
+            email: 'Электронная почта',
+            emailRequired: 'Укажите email.',
+            emailInvalid: 'Укажите корректный email длиной не более 254 символов.',
+            sendCode: 'Получить код',
+            submitting: 'Запрашиваем код…',
+            rateLimited: 'Слишком много запросов. Повторите отправку позже.',
+            retryAfter: 'Повторите запрос не раньше чем через {seconds} сек.',
+            networkError:
+                'Не удалось получить ответ сервера. Запрос мог быть принят. Если код уже пришёл, перейдите к его вводу или явно повторите запрос.',
+            continueWithCode: 'У меня уже есть код',
+            codeTitle: 'Введите код из письма',
+            accepted: 'Запрос кода принят в обработку. Доставка письма может занять время.',
+            codeHint: 'Для продолжения нужен шестизначный код для указанного email.',
+            notAuthenticated: 'Вход будет выполнен только после проверки кода.',
+            code: 'Шестизначный код',
+            codeRequired: 'Введите код из шести цифр.',
+            codeInvalid: 'Код должен состоять ровно из шести цифр.',
+            verifyCode: 'Войти',
+            verifying: 'Проверяем код…',
+            verificationError:
+                'Код неверен или больше не действует. Проверьте последний полученный код или запросите новый.',
+            verificationUnavailable:
+                'Не удалось подтвердить вход. Проверьте соединение и повторите попытку или запросите новый код.',
+            resendCode: 'Запросить новый код',
+            resending: 'Запрашиваем новый код…',
+            changeEmail: 'Изменить email',
+            signedInTitle: 'Вход выполнен',
+            signedIn: 'Сервер подтвердил ваш email. Можно продолжить работу.',
+            checkingSession: 'Проверяем сессию…',
+            sessionExpired:
+                'Для продолжения войдите снова. Незавершённые действия не отправлены автоматически.',
+            sessionUnavailable:
+                'Не удалось проверить сессию. Защищённые действия недоступны. Попробуйте войти снова.',
+            signOut: 'Выйти',
+            signedOut: 'Вы вышли. Для продолжения войдите снова.',
+            revokeUnconfirmed:
+                'Доступ в этой вкладке закрыт, сохранённые данные удалены. Не удалось подтвердить отзыв сессии на сервере. Для продолжения войдите снова.',
+            continue: 'Продолжить',
+            privacy:
+                'Подтверждение email даёт доступ только к связанным с ним записям. Представитель дополнительно видит созданные им записи коллег.',
+        },
         metadata: {
             siteDescription: 'EventHub.',
             eventTitle: 'Мероприятие',
@@ -138,6 +183,52 @@ export const messages = {
         },
     },
     en: {
+        auth: {
+            eyebrow: 'Passwordless sign in',
+            title: 'All your events in one place',
+            intro: 'Use the email from your registration. No account is needed in advance.',
+            email: 'Email address',
+            emailRequired: 'Enter your email address.',
+            emailInvalid: 'Enter a valid email address with no more than 254 characters.',
+            sendCode: 'Get a code',
+            submitting: 'Requesting a code…',
+            rateLimited: 'Too many requests. Try sending again later.',
+            retryAfter: 'Wait at least {seconds} seconds before requesting again.',
+            networkError:
+                'We could not get a server response. The request may have been accepted. If you already received a code, continue to the code step or explicitly request another code.',
+            continueWithCode: 'I already have a code',
+            codeTitle: 'Enter your email code',
+            accepted:
+                'Your code request was accepted for processing. Email delivery may take time.',
+            codeHint: 'Continue with the six-digit code for this email address.',
+            notAuthenticated: 'You will be signed in only after the code is verified.',
+            code: 'Six-digit code',
+            codeRequired: 'Enter the six-digit code.',
+            codeInvalid: 'The code must contain exactly six digits.',
+            verifyCode: 'Sign in',
+            verifying: 'Verifying code…',
+            verificationError:
+                'The code is incorrect or no longer valid. Check the latest code you received or request a new one.',
+            verificationUnavailable:
+                'We could not confirm sign in. Check your connection and try again or request a new code.',
+            resendCode: 'Request a new code',
+            resending: 'Requesting a new code…',
+            changeEmail: 'Change email',
+            signedInTitle: 'You are signed in',
+            signedIn: 'The server has verified your email. You can continue.',
+            checkingSession: 'Checking your session…',
+            sessionExpired:
+                'Sign in again to continue. Pending actions have not been submitted automatically.',
+            sessionUnavailable:
+                'We could not verify your session. Protected actions are unavailable. Try signing in again.',
+            signOut: 'Sign out',
+            signedOut: 'You are signed out. Sign in again to continue.',
+            revokeUnconfirmed:
+                'Access in this tab is closed and saved data has been removed. We could not confirm session revocation on the server. Sign in again to continue.',
+            continue: 'Continue',
+            privacy:
+                'Email verification only grants access to linked registrations. Representatives also see colleagues’ registrations they created.',
+        },
         metadata: {
             siteDescription: 'EventHub.',
             eventTitle: 'Event',
