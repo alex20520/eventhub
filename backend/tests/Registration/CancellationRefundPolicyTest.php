@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Registration;
+
+use App\Registration\CancellationRefundOutcome;
+use App\Registration\CancellationRefundPolicy;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\TestCase;
+
+#[TestDox('Правило возврата при отмене места после списания не позднее отмены')]
+final class CancellationRefundPolicyTest extends TestCase
+{
+    private const STARTS_AT = '2026-12-02T10:00:00+00:00';
+    private const WINDOW_CLOSES_AT = '2026-12-01T10:00:00+00:00';
+
+    /**
+     * @return iterable<string, array{\DateTimeImmutable, \DateTimeImmutable, int, CancellationRefundOutcome, int}>
+     */
+    public static function decisions(): iterable
+    {
+        yield 'more than twenty four hours before start' => [
+            new \DateTimeImmutable('2026-12-01T09:00:00+00:00'),
+            new \DateTimeImmutable('2026-12-01T09:59:59+00:00'),
+            9900,
+            CancellationRefundOutcome::FullRefund,
+            9900,
+        ];
+        yield 'exactly twenty four hours before start' => [
+            new \DateTimeImmutable('2026-12-01T09:00:00+00:00'),
+            new \DateTimeImmutable(self::WINDOW_CLOSES_AT),
+            9900,
+            CancellationRefundOutcome::FullRefund,
+            9900,
+        ];
+        yield 'one second later than the twenty four hour boundary' => [
+            new \DateTimeImmutable('2026-12-01T09:00:00+00:00'),
+            new \DateTimeImmutable('2026-12-01T10:00:01+00:00'),
+            9900,
+            CancellationRefundOutcome::NoRefund,
+            0,
+        ];
+        yield 'less than twenty four hours before start' => [
+            new \DateTimeImmutable('2026-12-01T09:00:00+00:00'),
+            new \DateTimeImmutable('2026-12-01T18:30:00+00:00'),
+            9900,
+            CancellationRefundOutcome::NoRefund,
+            0,
+        ];
+        yield 'capture equals cancellation exactly twenty four hours before start' => [
+            new \DateTimeImmutable(self::WINDOW_CLOSES_AT),
+            new \DateTimeImmutable(self::WINDOW_CLOSES_AT),
+            9900,
+            CancellationRefundOutcome::FullRefund,
+            9900,
+        ];
+        yield 'capture equals cancellation less than twenty four hours before start' => [
+            new \DateTimeImmutable('2026-12-01T18:30:00+00:00'),
+            new \DateTimeImmutable('2026-12-01T18:30:00+00:00'),
+            9900,
+            CancellationRefundOutcome::NoRefund,
+            0,
+        ];
+        yield 'free seat exactly twenty four hours before start' => [
+            new \DateTimeImmutable('2026-12-01T09:00:00+00:00'),
+            new \DateTimeImmutable(self::WINDOW_CLOSES_AT),
+            0,
+            CancellationRefundOutcome::NoRefund,
+            0,
+        ];
+        yield 'free seat earlier than twenty four hours before start' => [
+            new \DateTimeImmutable('2026-11-20T09:00:00+00:00'),
+            new \DateTimeImmutable('2026-11-20T09:00:00+00:00'),
+            0,
+            CancellationRefundOutcome::NoRefund,
+            0,
+        ];
+        yield 'refund follows the captured share, the event price is not an input' => [
+            new \DateTimeImmutable('2026-11-25T09:00:00+00:00'),
+            new \DateTimeImmutable('2026-11-25T09:00:00+00:00'),
+            9900,
+            CancellationRefundOutcome::FullRefund,
+            9900,
+        ];
+    }
+
+    #[DataProvider('decisions')]
+    #[TestDox('Списание не позднее отмены: возврат по сохранённому началу и фактически оплаченной доле')]
+    public function testDecidesFromCapturedShareAndSnapshotStart(
+        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $cancelledAt,
+        int $capturedShareAmountMinor,
+        CancellationRefundOutcome $expectedOutcome,
+        int $expectedRefundAmountMinor,
+    ): void {
+        $decision = CancellationRefundPolicy::decide(
+            $capturedAt,
+            $cancelledAt,
+            new \DateTimeImmutable(self::STARTS_AT),
+            $capturedShareAmountMinor,
+        );
+
+        self::assertSame($expectedOutcome, $decision->outcome);
+        self::assertSame($expectedRefundAmountMinor, $decision->refundAmountMinor);
+    }
+
+    #[TestDox('Большая оплаченная доля возвращается точно, целыми minor units без float')]
+    public function testLargeCapturedShareStaysExact(): void
+    {
+        $capturedShareAmountMinor = 9007199254740993;
+
+        $decision = CancellationRefundPolicy::decide(
+            new \DateTimeImmutable('2026-11-01T09:00:00+00:00'),
+            new \DateTimeImmutable('2026-11-01T09:00:00+00:00'),
+            new \DateTimeImmutable(self::STARTS_AT),
+            $capturedShareAmountMinor,
+        );
+
+        self::assertSame(CancellationRefundOutcome::FullRefund, $decision->outcome);
+        self::assertIsInt($decision->refundAmountMinor);
+        self::assertSame($capturedShareAmountMinor, $decision->refundAmountMinor);
+    }
+
+    #[TestDox('Списание после отмены не относится к этому правилу и не превращается в отказ от возврата')]
+    public function testCaptureAfterCancellationIsNotClassifiedHere(): void
+    {
+        $this->expectException(\DomainException::class);
+
+        CancellationRefundPolicy::decide(
+            new \DateTimeImmutable('2026-12-01T10:00:01+00:00'),
+            new \DateTimeImmutable('2026-12-01T10:00:00+00:00'),
+            new \DateTimeImmutable(self::STARTS_AT),
+            9900,
+        );
+    }
+}
