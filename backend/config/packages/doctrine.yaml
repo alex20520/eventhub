@@ -3,8 +3,11 @@ doctrine:
         # Identity and email delivery remain DBAL-owned.
         schema_filter: '~^(?!(identity_user|identity_session|email_verification_request|email_delivery)$)~'
         url: '%env(resolve:DATABASE_URL)%'
+        # The platform keeps timestamp fractional-second precision (cancellation facts).
+        wrapper_class: App\Doctrine\Connection
         types:
             bigint_int: App\Event\Type\BigIntIntType
+            datetimetz_immutable_micro: App\Registration\Type\DateTimeImmutableMicroType
     orm:
         mappings:
             Event:

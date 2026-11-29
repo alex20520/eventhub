@@ -7,6 +7,7 @@ namespace App\Registration\Entity;
 use App\Event\Entity\Event;
 use App\Event\Type\BigIntIntType;
 use App\Registration\RegistrationStatus;
+use App\Registration\Type\DateTimeImmutableMicroType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -18,7 +19,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_registration_participant', columns: ['participant_id', 'status'])]
 class Registration
 {
-    #[ORM\Column(name: 'cancelled_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    #[ORM\Column(name: 'cancelled_at', type: DateTimeImmutableMicroType::NAME, precision: 6, nullable: true)]
     private ?\DateTimeImmutable $cancelledAt = null;
 
     #[ORM\Column(name: 'expired_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
@@ -86,6 +87,11 @@ class Registration
     public function getStatus(): RegistrationStatus
     {
         return $this->status;
+    }
+
+    public function getCancelledAt(): ?\DateTimeImmutable
+    {
+        return $this->cancelledAt;
     }
 
     public function expire(\DateTimeImmutable $at): void

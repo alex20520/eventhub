@@ -24,6 +24,7 @@ final class RegistrationSchema
             ['registration', 'participant_id', 'fk_registration_participant', 'SET NULL'],
             ['registration_request_key', 'owner_id', 'fk_registration_request_key_owner', 'CASCADE'],
             ['registration_history', 'actor_id', 'fk_registration_history_actor', 'RESTRICT'],
+            ['registration_cancellation', 'actor_id', 'fk_registration_cancellation_actor', 'RESTRICT'],
         ] as [$table, $column, $name, $onDelete]) {
             if ($schema->hasTable($table)) {
                 $schema->getTable($table)->addForeignKeyConstraint('identity_user', [$column], ['id'], ['onDelete' => $onDelete], $name);
