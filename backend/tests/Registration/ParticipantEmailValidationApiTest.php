@@ -53,6 +53,19 @@ final class ParticipantEmailValidationApiTest extends WebTestCase
         yield 'consecutive dots in local part' => ['a..b@example.org'];
         yield 'leading dot in local part' => ['.a@example.org'];
         yield 'trailing dot in local part' => ['a.@example.org'];
+        yield 'empty quoted local part' => ['""@example.org'];
+        yield 'domain literal IPv6' => ['user@[IPv6:2001:db8::1]'];
+        yield 'quoted local part with space' => ['"team office"@example.org'];
+        yield 'non-ascii local part' => ['юзер@example.org'];
+        yield 'local part over 64 characters' => [str_repeat('a', 65).'@example.org'];
+        yield 'domain label over 63 characters' => ['a@'.str_repeat('b', 64).'.org'];
+        yield 'numeric TLD' => ['a@123.456'];
+        yield 'NBSP around email' => ["\u{00A0}member@example.org\u{00A0}"];
+        yield 'form feed around email' => ["\fmember@example.org\f"];
+        yield 'BOM around email' => ["\u{FEFF}member@example.org\u{FEFF}"];
+        yield 'null byte in local part' => ["team\0office@example.org"];
+        yield 'null byte in quoted local part' => ["\"team\0office\"@example.org"];
+        yield 'null byte in domain' => ["team@example.org\0"];
     }
 
     #[DataProvider('invalidParticipantEmails')]
@@ -96,6 +109,67 @@ final class ParticipantEmailValidationApiTest extends WebTestCase
               WHERE payload::text LIKE ? AND template = 'registration_confirmed' AND recipient_email = ?",
             ['%'.$this->eventId.'%', $normalized],
         ));
+    }
+
+    #[TestDox('Валидный email с кавычками в локальной части принимается и нормализуется')]
+    public function testQuotedAtLocalPartWithWhitespaceIsAccepted(): void
+    {
+        $email = '"Team@Office"@Example.ORG';
+        $normalized = strtolower($email);
+
+        $this->post('  '.$email.'  ', 'participant-email-'.$this->suffix);
+
+        $this->assertJsonResponse($this->client->getResponse(), 201, 'RegistrationResponse');
+        $response = $this->data();
+        $seat = $this->db->fetchAssociative(
+            'SELECT status, normalized_email, participant_email_snapshot FROM registration WHERE group_id = ?',
+            [$response['groupId']],
+        );
+        self::assertIsArray($seat);
+        self::assertSame('confirmed', $seat['status']);
+        self::assertSame($normalized, $seat['normalized_email']);
+        self::assertSame($normalized, $seat['participant_email_snapshot']);
+        self::assertSame(1, $this->countSeats($this->eventId, 'confirmed'));
+    }
+
+    #[TestDox('Валидный email с граничными PHP-пробелами принимается после trim')]
+    public function testValidEmailWithPhpTrimWhitespaceIsAccepted(): void
+    {
+        $email = 'edge-'.$this->suffix.'@example.org';
+        $normalized = strtolower($email);
+
+        $this->post(" \t\n\r\v".$email."\r\v\t ", 'participant-email-'.$this->suffix);
+
+        $this->assertJsonResponse($this->client->getResponse(), 201, 'RegistrationResponse');
+        $response = $this->data();
+        $seat = $this->db->fetchAssociative(
+            'SELECT status, normalized_email, participant_email_snapshot FROM registration WHERE group_id = ?',
+            [$response['groupId']],
+        );
+        self::assertIsArray($seat);
+        self::assertSame('confirmed', $seat['status']);
+        self::assertSame($normalized, $seat['normalized_email']);
+        self::assertSame($normalized, $seat['participant_email_snapshot']);
+        self::assertSame(1, $this->countSeats($this->eventId, 'confirmed'));
+    }
+
+    #[TestDox('Валидный email с внутренними дефисами и punycode-доменом принимается')]
+    public function testConsecutiveHyphensAndPunycodeDomainsAreAccepted(): void
+    {
+        foreach (['a@foo--bar.org', 'a@xn--e1afmkfd.xn--p1ai'] as $index => $email) {
+            $this->post($email, 'participant-email-'.$this->suffix.'-'.$index);
+
+            $this->assertJsonResponse($this->client->getResponse(), 201, 'RegistrationResponse');
+            $response = $this->data();
+            $seat = $this->db->fetchAssociative(
+                'SELECT status, normalized_email FROM registration WHERE group_id = ?',
+                [$response['groupId']],
+            );
+            self::assertIsArray($seat);
+            self::assertSame('confirmed', $seat['status']);
+            self::assertSame(strtolower($email), $seat['normalized_email']);
+        }
+        self::assertSame(2, $this->countSeats($this->eventId, 'confirmed'));
     }
 
     #[TestDox('Нулевой байт в идентификаторе события или имени не попадает в БД')]

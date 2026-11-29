@@ -387,9 +387,10 @@ components:
           maxLength: 200
           minLength: 1
         email:
-          description: 'Пробельные символы по краям удаляются перед проверкой email.'
+          description: 'Пробельные символы по краям удаляются перед проверкой email. Принимаются только ASCII-адреса: локальная часть — dot-atom до 64 символов либо непустая кавычковая строка без пробелов, домен — имя с точкой и метками до 63 символов, TLD начинается с буквы, без доменных литералов.'
           type: string
           format: email
+          pattern: '^[^\x00]*$'
           maxLength: 254
       type: object
       additionalProperties: false

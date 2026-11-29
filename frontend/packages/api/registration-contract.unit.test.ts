@@ -99,12 +99,29 @@ describe('Контракт регистрации в SDK', () => {
     it.each([
         { ...body, eventId: 'event\0suffix' },
         { ...body, participants: [{ ...participant, name: 'First\0Last' }] },
-    ])('отклоняет нулевой байт в идентификаторе события или имени', (request) => {
+        { ...body, participants: [{ ...participant, email: 'team\0office@example.org' }] },
+        { ...body, participants: [{ ...participant, email: '"team\0office"@example.org' }] },
+        { ...body, participants: [{ ...participant, email: 'team@example.org\0' }] },
+    ])('отклоняет нулевой байт в идентификаторе события, имени или email', (request) => {
         expect(registrationCreateRequestSchema.safeParse(request).success).toBe(false)
     })
 
     it.each([
         ['  "team@office"@example.org  ', true],
+        ['""@example.org', false],
+        ['user@[IPv6:2001:db8::1]', false],
+        ['"team office"@example.org', false],
+        ['юзер@example.org', false],
+        [`${'a'.repeat(65)}@example.org`, false],
+        [`a@${'b'.repeat(64)}.org`, false],
+        ['a@123.456', false],
+        ['a@foo--bar.org', true],
+        ['a@xn--e1afmkfd.xn--p1ai', true],
+        ['\u00A0member@example.org\u00A0', false],
+        ['\fmember@example.org\f', false],
+        ['\uFEFFmember@example.org\uFEFF', false],
+        ['\tmember@example.org\r\n', true],
+        ['\vmember@example.org\v', true],
         ['team..office@example.org', false],
         ['team@example', false],
     ])('согласует проверку адреса %s с сервером', (email, accepted) => {

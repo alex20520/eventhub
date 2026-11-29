@@ -12,8 +12,14 @@ export const registrationParticipantRequestSchema = z.strictObject({
     email: z
         .string()
         .max(254)
-        .refine(
-            (value) => z.email({ pattern: z.regexes.rfc5322Email }).safeParse(value.trim()).success,
+        .regex(/^[^\x00]*$/)
+        .refine((value) =>
+            new RegExp(
+                "^(?:(?!.{65,}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:[.][A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*|\"[A-Za-z0-9!#$%&'*+/=?^_`{|}~@.-]{1,64}\")@(?!.*[^.]{64,})[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*[.][A-Za-z](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
+                'i',
+            ).test(value.replace(/^[ \t\n\r\0\v]+|[ \t\n\r\0\v]+$/g, '')),
         )
-        .describe('Пробельные символы по краям удаляются перед проверкой email.'),
+        .describe(
+            'Пробельные символы по краям удаляются перед проверкой email. Принимаются только ASCII-адреса: локальная часть — dot-atom до 64 символов либо непустая кавычковая строка без пробелов, домен — имя с точкой и метками до 63 символов, TLD начинается с буквы, без доменных литералов.',
+        ),
 })

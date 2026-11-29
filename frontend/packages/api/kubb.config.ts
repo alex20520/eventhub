@@ -6,6 +6,13 @@ import { pluginZod } from '@kubb/plugin-zod'
 import { pascalCase } from 'change-case'
 import { defineConfig } from 'kubb/config'
 
+// Must stay in lockstep with backend RegistrationParticipantInputDTO::EMAIL_PATTERN.
+// ASCII-only, no domain literals; dot-atom (≤64) or a non-empty quoted local part without
+// whitespace; dotted domain labels (≤63) with a letter-starting TLD. Applied to the value
+// trimmed with PHP's bounded trim character list (space, tab, LF, CR, NUL, vertical tab).
+const PARTICIPANT_EMAIL_POLICY =
+    "^(?:(?!.{65,}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:[.][A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*|\"[A-Za-z0-9!#$%&'*+/=?^_`{|}~@.-]{1,64}\")@(?!.*[^.]{64,})[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*[.][A-Za-z](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
+
 export default defineConfig({
     plugins: [
         pluginTs({
@@ -21,8 +28,9 @@ export default defineConfig({
                             return this.base(node)
                         }
 
+                        // Kubb's email node drops the OpenAPI pattern.
                         const length = node.max === undefined ? '' : `.max(${node.max})`
-                        return `z.string()${length}.refine((value) => z.email({ pattern: z.regexes.rfc5322Email }).safeParse(value.trim()).success)`
+                        return `z.string()${length}.regex(/^[^\\x00]*$/).refine((value) => new RegExp(${JSON.stringify(PARTICIPANT_EMAIL_POLICY)}, 'i').test(value.replace(/^[ \\t\\n\\r\\0\\v]+|[ \\t\\n\\r\\0\\v]+$/g, '')))`
                     },
                     object(node) {
                         // A default does not make a required OpenAPI property optional.
