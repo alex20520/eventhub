@@ -1,6 +1,16 @@
-import type { CreateSessionBody, RequestEmailCodeBody } from '@repo/api'
+import type {
+    CreateRegistrationGroupBody,
+    CreateSessionBody,
+    RequestEmailCodeBody,
+} from '@repo/api'
 
-import { createSession, getSession, requestEmailCode, revokeSession } from '@repo/api'
+import {
+    createRegistrationGroup,
+    createSession,
+    getSession,
+    requestEmailCode,
+    revokeSession,
+} from '@repo/api'
 import { createClient } from '@repo/api/client'
 import { cookies } from 'next/headers'
 
@@ -57,4 +67,17 @@ export async function getParticipantSessionWithToken(token: string) {
 export async function revokeParticipantSession(store?: SessionCookies) {
     const token = readParticipantSessionToken(store ?? (await cookies()))
     return token === null ? null : revokeSession({ client: participantClient(token) })
+}
+
+/** Reuse the credential already captured and authenticated by the Route Handler. */
+export async function createParticipantRegistration(
+    body: CreateRegistrationGroupBody,
+    idempotencyKey: string,
+    token: string,
+) {
+    return createRegistrationGroup({
+        client: participantClient(token),
+        body,
+        headers: { 'Idempotency-Key': idempotencyKey },
+    })
 }

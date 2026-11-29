@@ -56,6 +56,89 @@ export const messages = {
             privacy:
                 'Подтверждение email даёт доступ только к связанным с ним записям. Представитель дополнительно видит созданные им записи коллег.',
         },
+        registration: {
+            title: 'Запись на мероприятие',
+            backToEvent: 'К мероприятию',
+            mode: 'Кого записываем',
+            self: 'Для себя',
+            group: 'Для коллег или группы',
+            groupHint:
+                'Укажите от 1 до 5 участников. Вам не обязательно занимать место. Коллегам не нужны предварительные аккаунты.',
+            selfHint: 'Для индивидуальной записи укажите имя и email одного участника.',
+            selfUnavailable: 'Чтобы выбрать «Для себя», оставьте одного участника.',
+            participant: 'Участник {number}',
+            count: 'Участников: {count} из 5',
+            name: 'Имя',
+            email: 'Email',
+            nameRequired: 'Введите имя участника.',
+            nameInvalid: 'Укажите имя длиной не более 200 символов без нулевых байтов.',
+            emailRequired: 'Введите email участника.',
+            emailInvalid: 'Укажите корректный email длиной не более 254 символов.',
+            emailDuplicate: 'Этот email уже указан в другой строке. Укажите другой адрес.',
+            add: 'Добавить участника',
+            remove: 'Удалить участника {number}',
+            limit: 'В одной заявке может быть не больше 5 участников.',
+            minimum: 'В заявке должен остаться хотя бы один участник.',
+            submit: 'Отправить заявку',
+            submitting: 'Отправляем заявку…',
+            storageUnavailable:
+                'Не удалось сохранить операцию в этой вкладке. Без сохранения восстановление после потери ответа не гарантируется.',
+            continueWithoutRecovery: 'Продолжить без восстановления',
+            recoveryPending:
+                'В этой вкладке есть незавершённая заявка. Восстановите её явно, чтобы повторить исходную отправку.',
+            recoverOperation: 'Восстановить исходную заявку',
+            recoveryOriginal:
+                'Показаны исходные данные незавершённой заявки. Повтор использует только этот снимок и прежний ключ.',
+            recoveryChanged:
+                'Данные изменены. Верните исходные значения, чтобы повторить именно эту операцию.',
+            recoveryRestore: 'Вернуть исходные значения',
+            recoveryOtherEvent:
+                'В этой вкладке сохранена заявка для другого мероприятия. Вернитесь к нему, чтобы восстановить операцию.',
+            recoveryAccepted:
+                'Эта заявка уже принята. Создание повторно не выполняется; сохранён только идентификатор заявки.',
+            startNewRegistration: 'Начать новую заявку',
+            acceptedStorageUnavailable:
+                'Идентификатор получен, но сохранить результат в этой вкладке не удалось. Он остаётся доступен только на этой странице.',
+            submissionUnavailable:
+                'Не удалось получить подтверждение заявки. Данные и ключ сохранены для повтора.',
+            ownerChanged:
+                'Сессия участника изменилась в другой вкладке. Заявка остановлена, а сохранённые данные удалены. Войдите снова перед началом новой заявки.',
+            submissionRejected: 'Сервер не принял заявку. Проверьте данные и повторите попытку.',
+            invalidRequest:
+                'Сервер не принял данные заявки. Проверьте список участников и исправьте его.',
+            duplicateParticipant:
+                'В заявке повторяется email. Исправьте повторяющиеся строки и отправьте заявку снова.',
+            alreadyRegistered: 'Некоторые указанные email уже занимают места на этом мероприятии.',
+            alreadyRegisteredField: 'Этот email уже занимает место на мероприятии.',
+            noSeats: 'Заявка отклонена целиком: свободно мест: {available}. Частичной записи нет.',
+            noSeatsGeneric: 'Заявка отклонена целиком: свободных мест недостаточно.',
+            representativeLimit:
+                'Лимит представителя: {limit} мест. Для новой заявки доступно только {remaining}.',
+            representativeLimitGeneric: 'Заявка превышает суммарный лимит мест представителя.',
+            registrationNotOpen: 'Запись ещё не открыта. Открытие: {time}.',
+            registrationNotOpenGeneric: 'Запись ещё не открыта.',
+            registrationClosed: 'Запись на это мероприятие закрыта. Введённые данные сохранены.',
+            capacityConflict:
+                'Запись временно закрыта из-за конфликта вместимости. Введённые данные сохранены.',
+            eventNotFound:
+                'Мероприятие не найдено или больше недоступно. Введённые данные сохранены.',
+            rateLimited: 'Слишком много заявок. Повторите отправку после задержки.',
+            retryAfter: 'Повторите отправку через {seconds} сек.',
+            retrySubmission: 'Повторить исходную заявку',
+            requestReference: 'ID запроса',
+            idempotencyConflict:
+                'Ключ уже связан с другой заявкой. Новая заявка не отправлялась автоматически.',
+            successTitle: 'Заявка принята',
+            freeConfirmed: 'Места подтверждены сервером. Доставка письма может занять время.',
+            paidPending: 'Заявка принята и ожидает оплаты. Ссылка на оплату появится позже.',
+            replayNotice:
+                'Получен неизменяемый результат повтора. Он не подтверждает текущее состояние платной брони.',
+            groupId: 'ID заявки',
+            seatId: 'ID места',
+            seatStatus: 'Состояние места',
+            pendingPayment: 'Ожидает оплаты',
+            confirmed: 'Подтверждено',
+        },
         metadata: {
             siteDescription: 'EventHub.',
             eventTitle: 'Мероприятие',
@@ -227,6 +310,96 @@ export const messages = {
             continue: 'Continue',
             privacy:
                 'Email verification only grants access to linked registrations. Representatives also see colleagues’ registrations they created.',
+        },
+        registration: {
+            title: 'Event registration',
+            backToEvent: 'Back to event',
+            mode: 'Who is attending',
+            self: 'For myself',
+            group: 'For colleagues or a group',
+            groupHint:
+                'Enter 1 to 5 participants. You do not have to take a seat yourself. Colleagues do not need accounts in advance.',
+            selfHint: 'For an individual registration, enter one participant’s name and email.',
+            selfUnavailable: 'Keep one participant to select “For myself”.',
+            participant: 'Participant {number}',
+            count: 'Participants: {count} of 5',
+            name: 'Name',
+            email: 'Email',
+            nameRequired: 'Enter the participant’s name.',
+            nameInvalid: 'Enter a name with no more than 200 characters and no null bytes.',
+            emailRequired: 'Enter the participant’s email.',
+            emailInvalid: 'Enter a valid email address with no more than 254 characters.',
+            emailDuplicate: 'This email is already used in another row. Enter a different address.',
+            add: 'Add participant',
+            remove: 'Remove participant {number}',
+            limit: 'A registration can include at most 5 participants.',
+            minimum: 'Keep at least one participant in the registration.',
+            submit: 'Send registration',
+            submitting: 'Sending registration…',
+            storageUnavailable:
+                'This tab could not save the operation. Recovery after a lost response is not guaranteed without that saved context.',
+            continueWithoutRecovery: 'Continue without recovery',
+            recoveryPending:
+                'This tab has an unfinished registration. Recover it explicitly before retrying the original request.',
+            recoverOperation: 'Recover the original registration',
+            recoveryOriginal:
+                'The original data is shown. A replay uses only this snapshot and the previous key.',
+            recoveryChanged:
+                'The visible data changed. Restore the original values before replaying this operation.',
+            recoveryRestore: 'Restore original values',
+            recoveryOtherEvent:
+                'This tab has a saved registration for another event. Return to that event to recover it.',
+            recoveryAccepted:
+                'This registration was already accepted. Creation will not be repeated; only its registration ID is kept.',
+            startNewRegistration: 'Start a new registration',
+            acceptedStorageUnavailable:
+                'The ID was received, but this tab could not save the accepted result. It remains available only on this page.',
+            submissionUnavailable:
+                'We could not confirm the registration. The original data and key are kept for retry.',
+            ownerChanged:
+                'The participant session changed in another tab. This registration was stopped and its saved data was removed. Sign in again before starting a new registration.',
+            submissionRejected:
+                'The server did not accept the registration. Check the data and try again.',
+            invalidRequest:
+                'The server rejected the registration data. Check the participant list and correct it.',
+            duplicateParticipant:
+                'The same email appears more than once in this registration. Correct the duplicate rows and send again.',
+            alreadyRegistered:
+                'Some of the supplied email addresses already have seats at this event.',
+            alreadyRegisteredField: 'This email already has a seat at the event.',
+            noSeats:
+                'The whole registration was rejected: {available} seats remain. No partial registration was created.',
+            noSeatsGeneric:
+                'The whole registration was rejected because there are not enough seats.',
+            representativeLimit:
+                'Representative limit: {limit} seats. Only {remaining} more seat is available for this registration.',
+            representativeLimitGeneric:
+                'This registration exceeds the representative’s total seat limit.',
+            registrationNotOpen: 'Registration is not open yet. It opens at {time}.',
+            registrationNotOpenGeneric: 'Registration is not open yet.',
+            registrationClosed:
+                'Registration for this event is closed. Your entered data was kept.',
+            capacityConflict:
+                'Registration is temporarily closed because event capacity is inconsistent. Your entered data was kept.',
+            eventNotFound:
+                'The event was not found or is no longer available. Your entered data was kept.',
+            rateLimited: 'Too many registration requests. Wait before trying again.',
+            retryAfter: 'Try again in {seconds} seconds.',
+            retrySubmission: 'Retry the original registration',
+            requestReference: 'Request ID',
+            idempotencyConflict:
+                'This key is already tied to another request. A new registration was not sent automatically.',
+            successTitle: 'Registration accepted',
+            freeConfirmed: 'The server confirmed the seats. Email delivery may take time.',
+            paidPending:
+                'The registration was accepted and is awaiting payment. A payment link will be available later.',
+            replayNotice:
+                'This is the immutable result of a replay. It does not confirm the current state of a paid reservation.',
+            groupId: 'Registration ID',
+            seatId: 'Seat ID',
+            seatStatus: 'Seat status',
+            pendingPayment: 'Awaiting payment',
+            confirmed: 'Confirmed',
         },
         metadata: {
             siteDescription: 'EventHub.',

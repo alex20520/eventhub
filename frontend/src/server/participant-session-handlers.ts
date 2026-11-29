@@ -1,13 +1,24 @@
 import type { NextRequest } from 'next/server'
 
-import { zCreateSessionBody, zRequestEmailCodeBody } from '@repo/api/schemas'
+import {
+    zCreateRegistrationGroupBody,
+    zCreateRegistrationGroupHeaderIdempotencyKey,
+    zCreateSessionBody,
+    zErrorResponse,
+    zRegistrationParticipantRequest,
+    zRequestEmailCodeBody,
+} from '@repo/api/schemas'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { clientEnvironment } from '#/env/client'
 import {
+    createParticipantRegistration,
     createParticipantSession,
     getParticipantSession,
+    getParticipantSessionWithToken,
     participantSessionCookie,
+    readParticipantSessionToken,
     requestParticipantEmailCode,
     revokeParticipantSession,
 } from '#/server/participant-session'
@@ -15,6 +26,7 @@ import {
 import 'server-only'
 
 const privateHeaders = { 'Cache-Control': 'no-store' }
+const participantOwnerPreconditionHeader = 'x-participant-owner-id'
 
 function emptyResponse(status: number) {
     return new NextResponse(null, { status, headers: privateHeaders })
@@ -24,6 +36,108 @@ function errorResponse(status: number, code: string) {
     // Never serialize upstream errors: messages, details and validation failures
     // may contain submitted emails, codes, credentials or other private data.
     return NextResponse.json({ error: { code } }, { status, headers: privateHeaders })
+}
+
+const registrationErrorDetailsSchema = zErrorResponse.shape.error.shape.details
+    .pick({
+        available: true,
+        emails: true,
+        limit: true,
+        remaining: true,
+        registration_opens_at: true,
+        retry_after: true,
+    })
+    .strip()
+
+const registrationErrorCodes = new Set([
+    'event_not_found',
+    'registration_closed',
+    'registration_not_open',
+    'capacity_conflict',
+    'no_seats',
+    'already_registered',
+    'duplicate_participant',
+    'representative_limit_exceeded',
+    'idempotency_key_conflict',
+    'invalid_registration_request',
+    'rate_limited',
+])
+const registrationRequestIdPattern = /^EH-REQ-[a-f0-9]{24}$/
+
+function sanitizeRegistrationDetails(details: unknown) {
+    const parsed = registrationErrorDetailsSchema.safeParse(details)
+
+    if (!parsed.success) {
+        return undefined
+    }
+
+    const safeDetails = parsed.data
+
+    if (
+        safeDetails.emails !== undefined &&
+        (safeDetails.emails.length > 5 ||
+            !safeDetails.emails.every(
+                (email) => zRegistrationParticipantRequest.shape.email.safeParse(email).success,
+            ))
+    ) {
+        delete safeDetails.emails
+    }
+
+    return Object.keys(safeDetails).length > 0 ? safeDetails : undefined
+}
+
+function registrationErrorResponse(result: unknown, status: number) {
+    const resultError =
+        typeof result === 'object' && result !== null && 'error' in result
+            ? result.error
+            : undefined
+    const error =
+        typeof resultError === 'object' &&
+        resultError !== null &&
+        'error' in resultError &&
+        typeof resultError.error === 'object'
+            ? resultError.error
+            : resultError
+    const code =
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        registrationErrorCodes.has(error.code)
+            ? error.code
+            : 'registration_unavailable'
+    const requestId =
+        typeof error === 'object' &&
+        error !== null &&
+        'requestId' in error &&
+        typeof error.requestId === 'string' &&
+        registrationRequestIdPattern.test(error.requestId)
+            ? error.requestId
+            : undefined
+    const responseBody: {
+        error: { code: string; details?: Record<string, unknown>; requestId?: string }
+    } = {
+        error: { code },
+    }
+
+    if (requestId !== undefined) {
+        responseBody.error.requestId = requestId
+    }
+
+    if (
+        code !== 'registration_unavailable' &&
+        typeof error === 'object' &&
+        error !== null &&
+        'details' in error
+    ) {
+        const safeDetails = sanitizeRegistrationDetails(error.details)
+
+        if (safeDetails !== undefined) {
+            responseBody.error.details = safeDetails
+        }
+    }
+
+    return NextResponse.json(responseBody, { status, headers: privateHeaders })
 }
 
 function cookieOptions() {
@@ -183,4 +297,88 @@ export async function handleRevokeSession(request: NextRequest) {
         // upstream revocation with an unknown outcome.
     }
     return clearSession(errorResponse(502, 'session_revoke_unconfirmed'))
+}
+
+export async function handleCreateRegistration(request: NextRequest) {
+    if (!isSameOrigin(request)) {
+        return errorResponse(403, 'invalid_origin')
+    }
+
+    const body = zCreateRegistrationGroupBody.safeParse(await readBody(request))
+    const rawKey = request.headers.get('idempotency-key')
+    const key = zCreateRegistrationGroupHeaderIdempotencyKey.safeParse(rawKey ?? undefined)
+    const rawOwner = request.headers.get(participantOwnerPreconditionHeader)
+    const owner = z.uuid().safeParse(rawOwner)
+
+    if (!body.success || !key.success || rawKey === null || rawKey.length === 0) {
+        return errorResponse(422, 'invalid_registration_request')
+    }
+
+    if (rawOwner === null || rawOwner.length === 0 || !owner.success) {
+        return errorResponse(428, 'participant_owner_precondition_required')
+    }
+
+    try {
+        // The browser identity is only a consistency precondition. Symfony
+        // authenticates this captured credential for both lookup and creation.
+        const token = readParticipantSessionToken(request.cookies)
+
+        if (token === null) {
+            return clearSession(errorResponse(401, 'unauthorized'))
+        }
+
+        const session = await getParticipantSessionWithToken(token)
+
+        if (session.response?.status === 401) {
+            return clearSession(errorResponse(401, 'unauthorized'))
+        }
+
+        if (session.response?.status !== 200 || session.error !== undefined) {
+            return errorResponse(502, 'identity_unavailable')
+        }
+
+        if (session.data.user.id !== rawOwner) {
+            return errorResponse(409, 'participant_owner_mismatch')
+        }
+
+        const result = await createParticipantRegistration(body.data, rawKey, token)
+
+        if (result.response?.status === 401) {
+            return clearSession(errorResponse(401, 'unauthorized'))
+        }
+
+        if (
+            (result.response?.status === 200 || result.response?.status === 201) &&
+            result.error === undefined &&
+            result.data !== undefined
+        ) {
+            return NextResponse.json(result.data, {
+                status: result.response.status,
+                headers: privateHeaders,
+            })
+        }
+
+        const status = result.response?.status
+
+        if (status === 404 || status === 409 || status === 422 || status === 429) {
+            const response = registrationErrorResponse(result, status)
+            const retryAfter = result.response?.headers.get('retry-after')
+
+            if (
+                status === 429 &&
+                retryAfter !== null &&
+                retryAfter !== undefined &&
+                /^\d+$/.test(retryAfter) &&
+                Number.isSafeInteger(Number(retryAfter)) &&
+                Number(retryAfter) >= 1
+            ) {
+                response.headers.set('Retry-After', retryAfter)
+            }
+            return response
+        }
+
+        return errorResponse(502, 'registration_unavailable')
+    } catch {
+        return errorResponse(502, 'registration_unavailable')
+    }
 }
