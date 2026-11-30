@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Payment;
 
+use App\Registration\CancellationRefundWindow;
 use App\Tests\Registration\RegistrationFixtures;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -259,8 +260,11 @@ final class LatePaymentRestorationTest extends WebTestCase
         ], $this->history());
         self::assertCount(2, $this->confirmedJobs());
         self::assertSame(['Борис', 'Вера'], $this->sortedSummaryNames(), 'Сводка перечисляет только подтверждённые места');
-        self::assertSame(0, $this->refundCount($paymentId), 'Деньги отменённой доли рассчитывает задача 3.3');
-        self::assertSame('restored_2_seats', $this->acceptedRow($notificationId)['result']);
+        // Списание после отмены возвращает сохранённую долю отменённого места целиком.
+        self::assertSame(1, $this->refundCount($paymentId), 'Доля отменённого места возвращается плательщику');
+        self::assertSame('cancelled_share', (string) $this->db->fetchOne('SELECT reason FROM refund WHERE payment_id = ?', [$paymentId]));
+        self::assertSame((string) self::SEAT_PRICE, (string) $this->db->fetchOne('SELECT amount_minor::text FROM refund WHERE payment_id = ?', [$paymentId]));
+        self::assertSame('restored_2_seats_and_1_cancelled_shares', $this->acceptedRow($notificationId)['result']);
         self::assertSame(array_column($before, 'price_amount_minor'), array_column($this->seatRows(), 'price_amount_minor'));
     }
 
@@ -716,6 +720,22 @@ final class LatePaymentRestorationTest extends WebTestCase
         $this->db->executeStatement(
             "UPDATE registration SET status = 'cancelled', cancelled_at = ?, hold_created_at = NULL, hold_expires_at = NULL WHERE id = ?",
             [$cancelledAt->format('Y-m-d H:i:s.uP'), $seatId],
+        );
+        // Снимок отмены: команда отмены сохраняет его атомарно с освобождением места.
+        $this->db->executeStatement(
+            'INSERT INTO registration_cancellation (cancellation_id, registration_id, actor_id, cancelled_at,
+                 starts_at_at_cancellation, event_source_version, refund_window)
+             VALUES (gen_random_uuid(), ?, ?, ?, (SELECT starts_at FROM event_content WHERE source_id = ?), 1, ?)',
+            [
+                $seatId,
+                $this->authorId,
+                $cancelledAt->format('Y-m-d H:i:s.uP'),
+                $this->eventId,
+                CancellationRefundWindow::between(
+                    $cancelledAt,
+                    new \DateTimeImmutable((string) $this->db->fetchOne('SELECT starts_at::text FROM event_content WHERE source_id = ?', [$this->eventId])),
+                )->value,
+            ],
         );
         $this->db->executeStatement('UPDATE registration_group SET payment_version = 2 WHERE id = ?', [$this->groupId]);
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Payment;
 
+use App\Registration\CancellationRefundWindow;
 use App\Tests\Contract\ApiAssertions;
 use App\Tests\Registration\RegistrationFixtures;
 use Doctrine\DBAL\Connection;
@@ -594,12 +595,37 @@ final class CompetingPaymentsTest extends WebTestCase
     private function twoCompetingAttempts(): array
     {
         $seats = $this->heldSeats(['Анна', 'Борис']);
+        // Мероприятие начинается меньше чем за 24 часа: отмена одного места внутри
+        // окна не даёт возврата, поэтому проверка сосредоточена на выборе
+        // единственного учитываемого списания, а не на деньгах отменённой доли.
+        $this->db->executeStatement(
+            "UPDATE event_content SET starts_at = now() + interval '1 hour' WHERE source_id = ?",
+            [$this->eventId],
+        );
         $this->postPayment(1, 'original-key');
         $this->assertJsonResponse($this->client->getResponse(), 201, 'GroupPaymentResponse');
         $original = $this->data();
         self::assertSame(2 * self::SEAT_PRICE, $original['amountMinor']);
 
-        $this->db->executeStatement("UPDATE registration SET status = 'cancelled', cancelled_at = now() WHERE id = ?", [$seats[1]]);
+        // Отмена фиксируется снимком так же, как её сохранит команда отмены:
+        // долю считает Payment по точным фактам и началу на момент отмены.
+        $cancelledAt = (new \DateTimeImmutable())->format('Y-m-d H:i:s.uP');
+        $this->db->executeStatement("UPDATE registration SET status = 'cancelled', cancelled_at = ? WHERE id = ?", [$cancelledAt, $seats[1]]);
+        $this->db->executeStatement(
+            'INSERT INTO registration_cancellation (cancellation_id, registration_id, actor_id, cancelled_at,
+                 starts_at_at_cancellation, event_source_version, refund_window)
+             VALUES (gen_random_uuid(), ?, ?, ?, (SELECT starts_at FROM event_content WHERE source_id = ?), 1, ?)',
+            [
+                $seats[1],
+                $this->authorId,
+                $cancelledAt,
+                $this->eventId,
+                CancellationRefundWindow::between(
+                    new \DateTimeImmutable($cancelledAt),
+                    new \DateTimeImmutable((string) $this->db->fetchOne('SELECT starts_at::text FROM event_content WHERE source_id = ?', [$this->eventId])),
+                )->value,
+            ],
+        );
         $this->db->executeStatement('UPDATE registration_group SET payment_version = 2 WHERE id = ?', [$this->groupId]);
 
         $this->postPayment(2, 'replacement-key');

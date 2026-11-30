@@ -35,6 +35,9 @@ final class PaymentApplicationRejected extends \RuntimeException
     /** The representative of the group has no address for the summary letter. */
     public const string REPRESENTATIVE_UNKNOWN = 'representative_unknown';
 
+    /** У отменённого места нет снимка отмены: решать возврат не по чему. */
+    public const string CANCELLATION_SNAPSHOT_MISSING = 'cancellation_snapshot_missing';
+
     private function __construct(public readonly string $reason, string $message)
     {
         parent::__construct($message);
@@ -73,5 +76,10 @@ final class PaymentApplicationRejected extends \RuntimeException
     public static function representativeUnknown(): self
     {
         return new self(self::REPRESENTATIVE_UNKNOWN, 'The representative of the group has no stored address.');
+    }
+
+    public static function cancellationSnapshotMissing(string $registrationId): self
+    {
+        return new self(self::CANCELLATION_SNAPSHOT_MISSING, 'The cancelled seat '.$registrationId.' has no stored cancellation snapshot.');
     }
 }

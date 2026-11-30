@@ -11,6 +11,8 @@ use App\Payment\Entity\Refund;
 use App\Payment\Repository\PaymentRepository;
 use App\Payment\Repository\PaymentWebhookInbox;
 use App\Payment\Repository\RefundRecoveryRepository;
+use App\Registration\CancellationRefundDecision;
+use App\Registration\CancellationRefundPolicy;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationHistory;
 use App\Registration\LockedEvent;
@@ -588,6 +590,7 @@ final class ApplyPaymentNotification
         $payment->applySignedSuccess($gatewayPaymentId, $capturedAt, $receivedAt, $now);
         $payment->markAccounted($now);
 
+        $cancelledShares = $this->reserveCancelledShareRefunds($payment, $seats, $capturedAt);
         $refunded = 0;
         foreach ($seats as $seat) {
             if (RegistrationStatus::Cancelled->value === $seat['status']) {
@@ -596,7 +599,61 @@ final class ApplyPaymentNotification
             $refunded += $this->reserveSeatRefund($payment, $seat);
         }
 
-        return $this->processed($row, 'refund_reserved_'.$refunded.'_seats_after_start', PaymentApplicationOutcome::Applied);
+        $result = 'refund_reserved_'.$refunded.'_seats_after_start';
+
+        return $this->processed($row, 0 === $cancelledShares ? $result : $result.'_and_'.$cancelledShares.'_cancelled_shares', PaymentApplicationOutcome::Applied);
+    }
+
+    /**
+     * Сохраняет возврат доли каждого отменённого места.
+     *
+     * Списание после отмены возвращается целиком, списание не позднее отмены
+     * решает общая политика по началу из снимка отмены.
+     *
+     * @param list<array{registration_id: string, status: string, snapshot_amount_minor: int}> $seats
+     *
+     * @return int число назначенных возвратов долей
+     */
+    private function reserveCancelledShareRefunds(Payment $payment, array $seats, \DateTimeImmutable $capturedAt): int
+    {
+        $cancelled = array_filter(
+            $seats,
+            static fn (array $seat): bool => RegistrationStatus::Cancelled->value === $seat['status'],
+        );
+        if ([] === $cancelled) {
+            return 0;
+        }
+
+        $snapshots = [];
+        foreach ($this->payments->cancellationSnapshots($payment->getId()) as $snapshot) {
+            $snapshots[$snapshot['registration_id']] = $snapshot;
+        }
+
+        $reserved = 0;
+        foreach ($cancelled as $seat) {
+            $snapshot = $snapshots[$seat['registration_id']] ?? throw PaymentApplicationRejected::cancellationSnapshotMissing($seat['registration_id']);
+            $cancelledAt = new \DateTimeImmutable($snapshot['cancelled_at']);
+            $decision = $capturedAt > $cancelledAt
+                ? CancellationRefundDecision::fullRefund($seat['snapshot_amount_minor'])
+                : CancellationRefundPolicy::decide(
+                    $capturedAt,
+                    $cancelledAt,
+                    new \DateTimeImmutable($snapshot['starts_at_at_cancellation']),
+                    $seat['snapshot_amount_minor'],
+                );
+            if ($decision->refundAmountMinor <= 0) {
+                continue;
+            }
+            $this->refunds->reserve(new RefundRequest(
+                $payment->getId(),
+                RefundReason::CancelledShare,
+                $seat['registration_id'],
+                $decision->refundAmountMinor,
+            ));
+            ++$reserved;
+        }
+
+        return $reserved;
     }
 
     /**
@@ -659,6 +716,7 @@ final class ApplyPaymentNotification
                 $refunded += $this->reserveSeatRefund($payment, $seat);
             }
         }
+        $cancelledShares = $this->reserveCancelledShareRefunds($payment, $seats, $capturedAt);
 
         $payload = [
             'group_id' => $groupId,
@@ -713,6 +771,9 @@ final class ApplyPaymentNotification
             [] === $confirmed => 'no_seats_confirmed',
             default => 'confirmed_'.count($confirmed).'_seats',
         };
+        if (0 < $cancelledShares) {
+            $result .= '_and_'.$cancelledShares.'_cancelled_shares';
+        }
 
         return $this->processed($row, $result, PaymentApplicationOutcome::Applied);
     }

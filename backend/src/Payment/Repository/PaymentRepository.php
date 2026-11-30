@@ -161,6 +161,30 @@ final readonly class PaymentRepository
     }
 
     /**
+     * Снимки отмены мест попытки для решения о возврате их долей.
+     *
+     * @return list<array{registration_id: string, cancelled_at: string, starts_at_at_cancellation: string}>
+     */
+    public function cancellationSnapshots(string $paymentId): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT c.registration_id::text AS registration_id,
+                    to_char(c.cancelled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS cancelled_at,
+                    to_char(c.starts_at_at_cancellation AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS starts_at_at_cancellation
+             FROM payment_breakdown b JOIN registration_cancellation c ON c.registration_id = b.registration_id
+             WHERE b.payment_id = ?
+             ORDER BY c.registration_id",
+            [$paymentId],
+        );
+
+        return array_map(static fn (array $row): array => [
+            'registration_id' => (string) $row['registration_id'],
+            'cancelled_at' => (string) $row['cancelled_at'],
+            'starts_at_at_cancellation' => (string) $row['starts_at_at_cancellation'],
+        ], $rows);
+    }
+
+    /**
      * The address the group summary is sent to: the author of the reservation.
      *
      * It is read from the same locked row set as the rest of the decision, so a
