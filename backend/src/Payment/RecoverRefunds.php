@@ -20,12 +20,13 @@ final class RecoverRefunds
 {
     private const string WAITING_GATEWAY = 'gateway_outcome_unknown';
     private const string WAITING_FINAL = 'refund_already_final';
-    private const string CONTRADICTION = 'refund_gateway_contradiction';
+    private const string CONTRADICTION = SettleRefund::CONTRADICTION;
 
     public function __construct(
         private readonly ManagerRegistry $registry,
         private readonly RefundRecoveryRepository $refunds,
         private readonly GatewayClient $gateway,
+        private readonly SettleRefund $settle,
     ) {
     }
 
@@ -114,6 +115,13 @@ final class RecoverRefunds
         return $stored ?? new RefundRecovery($refundId, RefundRecoveryOutcome::Recovered, 'gateway_refund_read');
     }
 
+    /**
+     * Связывает сохранённую операцию с внешним ID из ответа POST.
+     *
+     * Ответ приходит после ожидания шлюза, поэтому строку и платёж перечитываем под
+     * блокировкой: операцию мог завершить перекрывшийся исполнитель, и его итог не
+     * переоткрывается запоздавшим идемпотентным ответом.
+     */
     private function link(string $refundId, string $gatewayRefundId): ?RefundRecovery
     {
         return $this->withLockedRefund($refundId, function (Payment $payment, Refund $refund, \DateTimeImmutable $now) use ($gatewayRefundId, $refundId): ?RefundRecovery {
@@ -122,6 +130,9 @@ final class RecoverRefunds
                 $payment->requireRefundFollowUp(self::CONTRADICTION.': stored '.$known, $now);
 
                 return new RefundRecovery($refundId, RefundRecoveryOutcome::Review, self::CONTRADICTION);
+            }
+            if (!in_array($refund->getStatus(), [RefundStatus::Reserved, RefundStatus::Uncertain], true)) {
+                return new RefundRecovery($refundId, RefundRecoveryOutcome::Recovered, self::WAITING_FINAL);
             }
             $refund->linkGatewayRefundId($gatewayRefundId, $now);
             $payment->requireRefundFollowUp('refund_result_pending', $now);
@@ -133,21 +144,11 @@ final class RecoverRefunds
     private function storeSuccess(string $refundId, string $gatewayRefundId): ?RefundRecovery
     {
         return $this->withLockedRefund($refundId, function (Payment $payment, Refund $refund, \DateTimeImmutable $now) use ($gatewayRefundId, $refundId): ?RefundRecovery {
-            $known = $refund->getGatewayRefundId();
-            if (null !== $known && !hash_equals($known, $gatewayRefundId)) {
-                $payment->requireRefundFollowUp(self::CONTRADICTION.': stored '.$known, $now);
+            $settled = $this->settle->settle($payment, $refund, $gatewayRefundId, $now);
 
-                return new RefundRecovery($refundId, RefundRecoveryOutcome::Review, self::CONTRADICTION);
-            }
-            $refund->recordGatewaySucceeded($gatewayRefundId, $now);
-
-            if ($this->refunds->hasOtherUnsettledRefunds($payment->getId(), $refundId)) {
-                $payment->requireRefundFollowUp('refund_result_pending: another refund awaits its result', $now);
-            } else {
-                $payment->resolveRefunds('all_assigned_refunds_succeeded', $now);
-            }
-
-            return null;
+            return RefundSettlement::Contradiction === $settled
+                ? new RefundRecovery($refundId, RefundRecoveryOutcome::Review, self::CONTRADICTION)
+                : null;
         });
     }
 

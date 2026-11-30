@@ -1379,6 +1379,8 @@ components:
         - accountedAt
         - signedSuccessReceivedAt
         - reviewStatus
+        - refundedAmountMinor
+        - pendingRefundAmountMinor
       properties:
         paymentId:
           type: string
@@ -1447,6 +1449,28 @@ components:
             - refund_pending
             - resolved_refunded
             - resolved_by_decision
+        refundedAmountMinor:
+          description: 'Сумма подтверждённых возвратов этой попытки в копейках: число до 9007199254740991 включительно, выше точная десятичная строка. Сумма строк возвратов попытки, а не подбор по сумме, поэтому два равных возврата остаются двумя операциями; 0 — подтверждённых возвратов нет.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        pendingRefundAmountMinor:
+          description: 'Сумма назначенных и неопределённых возвратов этой попытки в копейках: деньги ещё не подтверждены шлюзом, поэтому в `refundedAmountMinor` не входят. 0 — таких возвратов нет.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
       type: object
     GroupPaymentStatusOffer:
       required:

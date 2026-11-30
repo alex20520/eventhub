@@ -29,8 +29,7 @@ use OpenApi\Attributes as OA;
  * `signedSuccessReceivedAt` reports a signed success already stored in the
  * notification inbox: the attempt is then known to be paid but the money and
  * seat transition has not been applied yet. Neither value is a completed
- * confirmation, attempt resolution or refund: refunds do not exist in this
- * delivery.
+ * confirmation, attempt resolution or refund.
  */
 #[OA\Schema(required: [
     'paymentId',
@@ -45,6 +44,8 @@ use OpenApi\Attributes as OA;
     'accountedAt',
     'signedSuccessReceivedAt',
     'reviewStatus',
+    'refundedAmountMinor',
+    'pendingRefundAmountMinor',
 ])]
 final readonly class GroupPaymentStatusPaymentOutputDTO
 {
@@ -85,6 +86,22 @@ final readonly class GroupPaymentStatusPaymentOutputDTO
             enum: ['not_required', 'open', 'refund_pending', 'resolved_refunded', 'resolved_by_decision'],
         )]
         public string $reviewStatus,
+        #[OA\Property(
+            description: 'Сумма подтверждённых возвратов этой попытки в копейках: число до 9007199254740991 включительно, выше точная десятичная строка. Сумма строк возвратов попытки, а не подбор по сумме, поэтому два равных возврата остаются двумя операциями; 0 — подтверждённых возвратов нет.',
+            oneOf: [
+                new OA\Schema(type: 'integer', minimum: 0, maximum: 9007199254740991),
+                new OA\Schema(type: 'string', pattern: '^[0-9]+$', maxLength: 19),
+            ],
+        )]
+        public int|string $refundedAmountMinor,
+        #[OA\Property(
+            description: 'Сумма назначенных и неопределённых возвратов этой попытки в копейках: деньги ещё не подтверждены шлюзом, поэтому в `refundedAmountMinor` не входят. 0 — таких возвратов нет.',
+            oneOf: [
+                new OA\Schema(type: 'integer', minimum: 0, maximum: 9007199254740991),
+                new OA\Schema(type: 'string', pattern: '^[0-9]+$', maxLength: 19),
+            ],
+        )]
+        public int|string $pendingRefundAmountMinor,
     ) {
     }
 
@@ -104,6 +121,8 @@ final readonly class GroupPaymentStatusPaymentOutputDTO
             accountedAt: self::secondMoment($row['fact_accounted_at']),
             signedSuccessReceivedAt: self::secondMoment($row['fact_signed_success_at']),
             reviewStatus: PaymentReviewStatus::from((string) $row['fact_review_status'])->value,
+            refundedAmountMinor: Money::wireNumeric((string) $row['fact_refunded_amount_minor']),
+            pendingRefundAmountMinor: Money::wireNumeric((string) $row['fact_pending_refund_amount_minor']),
         );
     }
 

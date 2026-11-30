@@ -109,4 +109,16 @@ export type GroupPaymentStatusPayment = {
      * @type string
      */
     reviewStatus: GroupPaymentStatusPaymentReviewStatusEnum
+    /**
+     * Сумма подтверждённых возвратов этой попытки в копейках: число до 9007199254740991
+     * включительно, выше точная десятичная строка. Сумма строк возвратов попытки, а не подбор по
+     * сумме, поэтому два равных возврата остаются двумя операциями; 0 — подтверждённых возвратов
+     * нет.
+     */
+    refundedAmountMinor: number | string
+    /**
+     * Сумма назначенных и неопределённых возвратов этой попытки в копейках: деньги ещё не
+     * подтверждены шлюзом, поэтому в `refundedAmountMinor` не входят. 0 — таких возвратов нет.
+     */
+    pendingRefundAmountMinor: number | string
 }

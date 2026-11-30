@@ -423,8 +423,8 @@ final class ActiveReservationPaymentTest extends WebTestCase
         self::assertSame($expected, $this->acceptedRow($dormantId)['result']);
     }
 
-    #[TestDox('Уведомление о возврате не применяется и остаётся durable для задачи возвратов')]
-    public function testRefundResultStaysPendingForTheRefundTask(): void
+    #[TestDox('Уведомление о возврате без сопоставленного внешнего refund.id остаётся durable и ждёт исполнителя')]
+    public function testRefundResultWaitsForTheExternalRefundId(): void
     {
         $seatIds = $this->seedReservation(['Анна', 'Борис']);
         [$paymentId, $gatewayPaymentId] = $this->seedAttempt($seatIds);
@@ -441,7 +441,7 @@ final class ActiveReservationPaymentTest extends WebTestCase
 
         $accepted = $this->acceptedRow($notificationId);
         self::assertSame('received', $accepted['processing_status']);
-        self::assertSame('deferred:refund_application_requires_task_2_7', $accepted['result']);
+        self::assertSame('deferred:refund_gateway_id_not_linked', $accepted['result']);
         self::assertSame($paymentId, $accepted['payment_id']);
         self::assertNull($accepted['processed_at']);
         self::assertSame('pending', $this->paymentSnapshot($paymentId)['status']);

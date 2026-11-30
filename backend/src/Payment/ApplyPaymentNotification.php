@@ -7,8 +7,10 @@ namespace App\Payment;
 use App\Notification\EmailQueue;
 use App\Payment\DTO\Input\GatewayNotificationInputDTO;
 use App\Payment\Entity\Payment;
+use App\Payment\Entity\Refund;
 use App\Payment\Repository\PaymentRepository;
 use App\Payment\Repository\PaymentWebhookInbox;
+use App\Payment\Repository\RefundRecoveryRepository;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationHistory;
 use App\Registration\LockedEvent;
@@ -22,6 +24,13 @@ use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
+/**
+ * Применяет принятое уведомление шлюза к сохранённым деньгам и местам.
+ *
+ * Результат возврата сопоставляется сохранённой операции только по внешнему
+ * `refund.id`: два возврата одного платежа могут совпадать по сумме, поэтому
+ * платёж и сумма операцию не определяют.
+ */
 final class ApplyPaymentNotification
 {
     public const string DEFERRED_COMPETING_ATTEMPT = 'competing_attempt_requires_task_3_2';
@@ -34,12 +43,18 @@ final class ApplyPaymentNotification
 
     public const string DEFERRED_COMPOSITION_CHANGED = 'composition_changed_requires_task_3_1';
 
-    public const string DEFERRED_REFUND = 'refund_application_requires_task_2_7';
+    /** Результат возврата, для внешнего `refund.id` которого ещё нет сохранённой строки возврата. */
+    public const string DEFERRED_REFUND_ID_NOT_MAPPED = 'refund_gateway_id_not_linked';
+
+    /** Причина того же ожидания до 2.7: строки, принятые раньше, должны быть переоценены. */
+    private const string LEGACY_DEFERRED_REFUND = 'refund_application_requires_task_2_7';
 
     public function __construct(
         private readonly ManagerRegistry $registry,
         private readonly PaymentRepository $payments,
         private readonly PaymentWebhookInbox $inbox,
+        private readonly RefundRecoveryRepository $refundRows,
+        private readonly SettleRefund $settleRefund,
         private readonly ReserveRefundIntent $refunds,
         private readonly EmailQueue $emails,
         private readonly SerializerInterface $serializer,
@@ -49,7 +64,7 @@ final class ApplyPaymentNotification
 
     public function applyNext(): ?PaymentApplication
     {
-        $candidate = $this->inbox->nextPending(self::legacyDeferrals());
+        $candidate = $this->inbox->nextPending(self::reprocessableDeferrals(), self::DEFERRED_REFUND_ID_NOT_MAPPED);
         if (null === $candidate) {
             return null;
         }
@@ -88,10 +103,7 @@ final class ApplyPaymentNotification
         }
 
         if (PaymentWebhookEventType::RefundSucceeded === $notification->eventType) {
-            // A refund result is applied by the refund task; here it is only kept
-            // as accepted and named pending, so it is neither lost nor reported
-            // as a completed refund.
-            return $this->deferred($candidate, self::DEFERRED_REFUND);
+            return $this->applyRefund($candidate, $notification, $manager);
         }
 
         // An early notification is matched by the attempt metadata it repeats,
@@ -118,6 +130,30 @@ final class ApplyPaymentNotification
         }
         $manager->refresh($payment, LockMode::PESSIMISTIC_WRITE);
 
+        $row = $this->lockNotification($candidate);
+        if ($row instanceof PaymentApplication) {
+            return $row;
+        }
+
+        $this->verifyAgainstLockedAttempt($payment, $context, $notification);
+        $this->inbox->associateAttempt($row['id'], $payment->getId());
+
+        return match ($notification->eventType) {
+            PaymentWebhookEventType::PaymentSucceeded => $this->applySuccess($row, $payment, $notification, $event, $context, $manager, $ledger),
+            PaymentWebhookEventType::PaymentCanceled => $this->applyCanceled($row, $payment, $notification, $event),
+            PaymentWebhookEventType::RefundSucceeded => throw new \LogicException('Refund results are applied on their own path.'),
+        };
+    }
+
+    /**
+     * Перечитывает строку уведомления под блокировкой уже применённой доставки.
+     *
+     * @param array{id: string, gateway_event_id: string} $candidate
+     *
+     * @return array{id: string, gateway_event_id: string, received_at: string}|PaymentApplication
+     */
+    private function lockNotification(array $candidate): array|PaymentApplication
+    {
         $row = $this->inbox->lockForApplication($candidate['id']);
         if (null === $row) {
             throw PaymentApplicationRejected::invalidDocument();
@@ -129,21 +165,104 @@ final class ApplyPaymentNotification
         }
         if (null !== $row['result'] && str_starts_with($row['result'], 'deferred:')) {
             $deferral = mb_substr($row['result'], strlen('deferred:'));
-            if (!in_array($deferral, self::legacyDeferrals(), true)) {
+            if (!in_array($deferral, self::reprocessableDeferrals(), true)) {
                 // Строка ждёт правило другой задачи: её решение не подменяется.
                 return new PaymentApplication($row['gateway_event_id'], PaymentApplicationOutcome::Deferred, $deferral);
             }
-            // Строка ждала правил 2.1: они поставлены, обрабатываем как обычную.
+            // Строка ждала правила, которое эта задача уже умеет: обрабатываем как обычную.
         }
 
-        $this->verifyAgainstLockedAttempt($payment, $context, $notification);
+        return $row;
+    }
+
+    /**
+     * Применяет результат возврата по его внешнему `refund.id`.
+     *
+     * Пока исполнитель возвратов не восстановил этот ID из сохранённого POST,
+     * сопоставлять нечего: уведомление остаётся принятым и ждёт, а не подбирается
+     * по платежу и сумме. Переход записывает {@see SettleRefund}, поэтому
+     * исполнитель и этот шаг не расходятся.
+     *
+     * @param array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string} $candidate
+     */
+    private function applyRefund(
+        array $candidate,
+        StoredGatewayNotification $notification,
+        EntityManagerInterface $manager,
+    ): PaymentApplication {
+        $gatewayRefundId = $notification->gatewayObjectId;
+        if (null === $candidate['gateway_refund_id'] || !hash_equals($candidate['gateway_refund_id'], $gatewayRefundId)) {
+            throw PaymentApplicationRejected::storedEventMismatch();
+        }
+
+        $snapshot = $this->refundRows->byGatewayRefundId($gatewayRefundId);
+        if (null === $snapshot) {
+            return $this->deferred($candidate, self::DEFERRED_REFUND_ID_NOT_MAPPED);
+        }
+
+        // Результат возврата меняет только деньги и итог платежа, поэтому места и
+        // мероприятие не блокируются. Порядок блокировок как при исполнении
+        // возврата: платёж, затем возврат, затем принятое уведомление.
+        $payment = $manager->find(Payment::class, $snapshot['payment_id']);
+        if (!$payment instanceof Payment) {
+            throw PaymentApplicationRejected::attemptNotFound();
+        }
+        $manager->refresh($payment, LockMode::PESSIMISTIC_WRITE);
+        $refund = $manager->find(Refund::class, $snapshot['id']);
+        if (!$refund instanceof Refund) {
+            throw PaymentApplicationRejected::attemptNotFound();
+        }
+        $manager->refresh($refund, LockMode::PESSIMISTIC_WRITE);
+
+        $row = $this->lockNotification($candidate);
+        if ($row instanceof PaymentApplication) {
+            return $row;
+        }
+
+        $now = (new SeatLedger($manager->getConnection(), $manager))->currentTime();
+        $conflict = $this->refundDocumentConflict($payment, $refund, $notification);
+        if (null !== $conflict) {
+            // Документ противоречит сохранённой операции: успех не записывается, а
+            // причина остаётся на разборе. Повторная доставка не меняет ничего.
+            $payment->requireRefundFollowUp(SettleRefund::CONTRADICTION.': '.$conflict, $now);
+
+            return $this->processed($row, 'refund_document_conflict_'.$conflict, PaymentApplicationOutcome::Ignored);
+        }
+
         $this->inbox->associateAttempt($row['id'], $payment->getId());
 
-        return match ($notification->eventType) {
-            PaymentWebhookEventType::PaymentSucceeded => $this->applySuccess($row, $payment, $notification, $event, $context, $manager, $ledger),
-            PaymentWebhookEventType::PaymentCanceled => $this->applyCanceled($row, $payment, $notification, $event),
-            PaymentWebhookEventType::RefundSucceeded => throw new \LogicException('Refund results are deferred before this point.'),
+        return match ($this->settleRefund->settle($payment, $refund, $gatewayRefundId, $now)) {
+            RefundSettlement::Recorded => $this->processed($row, 'refund_succeeded_applied', PaymentApplicationOutcome::Applied),
+            RefundSettlement::AlreadyRecorded => $this->processed($row, 'refund_already_succeeded', PaymentApplicationOutcome::Duplicate),
+            RefundSettlement::Contradiction => $this->processed($row, SettleRefund::CONTRADICTION, PaymentApplicationOutcome::Ignored),
         };
+    }
+
+    /**
+     * Перепроверяет под блокировкой, что уведомление описывает ту же операцию возврата:
+     * внешний ID платежа, сумму и валюту. Расхождение — стабильная причина, а не деньги.
+     */
+    private function refundDocumentConflict(Payment $payment, Refund $refund, StoredGatewayNotification $notification): ?string
+    {
+        if ($refund->getPayment()->getId() !== $payment->getId()) {
+            return 'refund_payment_mismatch';
+        }
+        $gatewayPaymentId = $payment->getGatewayPaymentId();
+        if (null === $gatewayPaymentId || null === $notification->gatewayPaymentId
+            || !hash_equals($gatewayPaymentId, $notification->gatewayPaymentId)
+        ) {
+            return 'refund_payment_id';
+        }
+        if ($refund->getAmountMinor() !== $notification->amountMinor) {
+            return 'refund_amount';
+        }
+        if (!hash_equals($refund->getCurrency(), $notification->currency)
+            || !hash_equals($payment->getCurrency(), $notification->currency)
+        ) {
+            return 'refund_currency';
+        }
+
+        return null;
     }
 
     /**
@@ -432,13 +551,17 @@ final class ApplyPaymentNotification
         return 1;
     }
 
-    /** Причины 2.1, ожидавшие поставки этой задачи; чужие deferral не подхватываются. */
-    private static function legacyDeferrals(): array
+    /** Причины, которые эта задача уже умеет разрешать; чужие deferral не подхватываются. */
+    private static function reprocessableDeferrals(): array
     {
         return [
             self::DEFERRED_LATE_CAPTURE,
             self::DEFERRED_EXPIRED_HOLD,
             self::DEFERRED_RELEASED_SEAT,
+            self::DEFERRED_REFUND_ID_NOT_MAPPED,
+            // Строки, принятые до 2.7, ждали эту же задачу: они переоцениваются
+            // и остаются ожиданием сопоставления, пока внешнего ID нет.
+            self::LEGACY_DEFERRED_REFUND,
         ];
     }
 

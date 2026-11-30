@@ -38,6 +38,14 @@ export function fakeGroupPaymentStatusPayment(
             'resolved_refunded',
             'resolved_by_decision',
         ] as Array<NonNullable<GroupPaymentStatusPayment>['reviewStatus']>),
+        refundedAmountMinor: (options.faker ?? defaultFaker).helpers.arrayElement([
+            (options.faker ?? defaultFaker).number.int({ min: 0, max: 9007199254740991 }),
+            (options.faker ?? defaultFaker).helpers.fromRegExp(/^[0-9]+$/),
+        ]),
+        pendingRefundAmountMinor: (options.faker ?? defaultFaker).helpers.arrayElement([
+            (options.faker ?? defaultFaker).number.int({ min: 0, max: 9007199254740991 }),
+            (options.faker ?? defaultFaker).helpers.fromRegExp(/^[0-9]+$/),
+        ]),
     }
     return {
         ...defaultFakeData,

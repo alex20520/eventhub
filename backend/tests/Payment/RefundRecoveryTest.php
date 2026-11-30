@@ -6,7 +6,9 @@ namespace App\Tests\Payment;
 
 use App\Payment\Entity\Payment;
 use App\Payment\Money;
+use App\Payment\RecoverRefunds;
 use App\Payment\RefundReason;
+use App\Payment\RefundRecoveryOutcome;
 use App\Payment\RefundRequest;
 use App\Payment\ReserveRefundIntent;
 use App\Registration\Entity\Registration;
@@ -206,6 +208,80 @@ final class RefundRecoveryTest extends KernelTestCase
         self::assertSame('resolved_refunded', $this->paymentRow($paymentId)['review_status']);
         self::assertSame($gatewayPaymentId, (string) $this->db->fetchOne('SELECT gateway_payment_id FROM payment WHERE id = ?', [$paymentId]));
         self::assertSame(['expired'], array_values(array_unique(array_column($this->seatStatuses($seatIds), 'status'))));
+    }
+
+    #[TestDox('Запоздавший ответ POST не переоткрывает возврат, завершённый перекрывшимся исполнением')]
+    public function testLatePostResponseDoesNotReopenARefundCompletedByOverlappingRun(): void
+    {
+        [$paymentId, , $seatIds, $refundIds] = $this->releasedSeatsWithRefunds([self::SEAT_PRICE]);
+        $refundId = $refundIds[0];
+        $gatewayRefundId = 'gw-refund-overlap-'.bin2hex(random_bytes(4));
+        $executor = self::getContainer()->get(RecoverRefunds::class);
+        $postCount = 0;
+        $completedInsidePost = null;
+        $nested = null;
+
+        // Первое исполнение ждёт ответ POST. Пока оно ждёт, второе читает ту же
+        // сохранённую операцию, получает её результат и доводит возврат до конца.
+        $this->postResponder = function (string $url, array $options) use (&$postCount, &$completedInsidePost, &$nested, $executor, $refundId, $paymentId, $gatewayRefundId): MockResponse {
+            ++$postCount;
+            $document = $this->refundView($this->requestBody($options), $gatewayRefundId);
+            $this->gatewayDocuments[$gatewayRefundId] = $document;
+            if (1 === $postCount) {
+                $nested = $executor->recover(1);
+                $completedInsidePost = $this->overlappingRecoveryState($refundId, $paymentId);
+            }
+
+            return $this->response($document);
+        };
+        $this->getResponder = fn (string $id): MockResponse => $this->response($this->gatewayDocuments[$id]);
+
+        $result = $executor->recover(1);
+
+        self::assertSame(2, $postCount, 'Перекрытие произошло внутри первого POST');
+        self::assertIsArray($nested, 'Второй исполнитель запустился до ответа первому');
+        self::assertCount(1, $nested);
+        self::assertSame(RefundRecoveryOutcome::Recovered, $nested[0]->outcome, 'Второй исполнитель завершил возврат');
+
+        self::assertIsArray($completedInsidePost, 'Возврат завершён до ответа первому исполнителю');
+        $completed = $completedInsidePost;
+        self::assertSame('succeeded', $completed['refund']['status']);
+        self::assertSame('resolved_refunded', $completed['payment']['review_status']);
+        self::assertSame('all_assigned_refunds_succeeded', $completed['payment']['review_resolution']);
+        self::assertNotNull($completed['payment']['review_resolved_at']);
+
+        self::assertSame($completed, $this->overlappingRecoveryState($refundId, $paymentId), 'Готовая операция и её итог не меняются запоздавшим ответом');
+        self::assertSame(1, $completed['refunds'], 'Второй возврат не создан');
+        self::assertCount(1, $result);
+        self::assertSame(RefundRecoveryOutcome::Recovered, $result[0]->outcome, 'Запоздавший исполнитель видит готовую операцию');
+        self::assertSame(['POST', 'POST', 'GET'], array_column($this->gatewayRequests, 'method'), 'Второй исполнитель повторяет ту же операцию и читает её результат');
+        self::assertSame($this->gatewayRequests[0]['key'], $this->gatewayRequests[1]['key'], 'Оба исполнения идут одной сохранённой операцией');
+        self::assertSame($this->gatewayRequests[0]['body'], $this->gatewayRequests[1]['body']);
+        self::assertSame(['expired'], array_values(array_unique(array_column($this->seatStatuses($seatIds), 'status'))));
+    }
+
+    /** @return array{refund: array<string, mixed>, payment: array<string, mixed>, refunds: int} */
+    private function overlappingRecoveryState(string $refundId, string $paymentId): array
+    {
+        $refund = $this->db->fetchAssociative(
+            "SELECT id::text AS id, status, gateway_refund_id, idempotency_key,
+                    to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') AS created_at,
+                    to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') AS updated_at
+             FROM refund WHERE id = ?",
+            [$refundId],
+        );
+        self::assertIsArray($refund);
+        $payment = $this->paymentRow($paymentId);
+        $payment['updated_at'] = (string) $this->db->fetchOne(
+            "SELECT to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US') FROM payment WHERE id = ?",
+            [$paymentId],
+        );
+
+        return [
+            'refund' => $refund,
+            'payment' => $payment,
+            'refunds' => (int) $this->db->fetchOne('SELECT count(*) FROM refund WHERE payment_id = ?', [$paymentId]),
+        ];
     }
 
     #[TestDox('Недоступность шлюза оставляет ожидание и не меняет уже освобождённые места и деньги')]

@@ -8,6 +8,7 @@ use App\Payment\PaymentWebhookEventType;
 use App\Payment\PaymentWebhookReceipt;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 
 /**
  * The durable notification inbox and the attempt facts ingestion compares to.
@@ -31,26 +32,34 @@ final readonly class PaymentWebhookInbox
      *
      * Строки, отложенные по причине, которую вызывающий уже умеет разрешать,
      * выбираются снова; чужие deferral ждут дальше и очередь не голодят.
+     * Ожидание результата возврата выбирается только после того, как сохранённая
+     * строка возврата получила внешний `refund.id`.
      *
      * @param list<string> $reprocessableDeferrals причины, которые вызывающий уже умеет разрешать
+     * @param string|null  $awaitingRefundId       причина ожидания внешнего `refund.id`
      *
      * @return array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string}|null
      */
-    public function nextPending(array $reprocessableDeferrals): ?array
+    public function nextPending(array $reprocessableDeferrals, ?string $awaitingRefundId = null): ?array
     {
         $waiting = array_map(static fn (string $reason): string => 'deferred:'.$reason, $reprocessableDeferrals);
-        $row = $this->connection->fetchAssociative(
-            "SELECT id::text AS id, gateway_event_id, event_type, payment_id::text AS payment_id,
-                    gateway_payment_id, gateway_refund_id, encode(raw_body, 'hex') AS raw_body_hex,
-                    received_at::text AS received_at
-             FROM payment_webhook
-             WHERE processing_status = 'received'
-               AND (result IS NULL OR result IN (?))
-             ORDER BY received_at, id
-             LIMIT 1",
-            [$waiting],
-            [ArrayParameterType::STRING],
-        );
+        $sql = "SELECT w.id::text AS id, w.gateway_event_id, w.event_type, w.payment_id::text AS payment_id,
+                    w.gateway_payment_id, w.gateway_refund_id, encode(w.raw_body, 'hex') AS raw_body_hex,
+                    w.received_at::text AS received_at
+             FROM payment_webhook w
+             WHERE w.processing_status = 'received'
+               AND (w.result IS NULL OR w.result IN (:reprocessable))";
+        $parameters = ['reprocessable' => $waiting];
+        $types = ['reprocessable' => ArrayParameterType::STRING];
+        if (null !== $awaitingRefundId) {
+            $sql .= "
+               AND (w.event_type <> 'refund.succeeded'
+                    OR w.result IS DISTINCT FROM :awaiting
+                    OR EXISTS (SELECT 1 FROM refund r WHERE r.gateway_refund_id = w.gateway_refund_id))";
+            $parameters['awaiting'] = 'deferred:'.$awaitingRefundId;
+            $types['awaiting'] = ParameterType::STRING;
+        }
+        $row = $this->connection->fetchAssociative($sql.' ORDER BY w.received_at, w.id LIMIT 1', $parameters, $types);
 
         return false === $row ? null : $this->applicationRow($row);
     }

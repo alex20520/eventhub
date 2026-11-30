@@ -44,6 +44,8 @@ function statusResponse(overrides: Record<string, unknown> = {}) {
             accountedAt: null,
             signedSuccessReceivedAt: null,
             reviewStatus: 'not_required',
+            refundedAmountMinor: 0,
+            pendingRefundAmountMinor: 0,
         },
         offer: {
             paymentId: '7b2f4f3e-0d5a-4c66-9f70-3a9f7d5e1b22',
@@ -77,6 +79,18 @@ describe('Контракт чтения состояния оплаты заяв
                     signedSuccessReceivedAt: '2026-11-30T12:05:01+00:00',
                 },
                 offer: null,
+            }),
+        },
+        {
+            label: 'подтверждённый и назначенный возврат',
+            value: statusResponse({
+                payment: {
+                    ...statusResponse().payment,
+                    status: 'succeeded',
+                    reviewStatus: 'refund_pending',
+                    refundedAmountMinor: 9900,
+                    pendingRefundAmountMinor: 9900,
+                },
             }),
         },
         {

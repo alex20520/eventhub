@@ -119,6 +119,8 @@ final class GroupPaymentStatusApiTest extends WebTestCase
             'accountedAt',
             'signedSuccessReceivedAt',
             'reviewStatus',
+            'refundedAmountMinor',
+            'pendingRefundAmountMinor',
         ], array_keys($payment));
         self::assertSame($paymentId, $payment['paymentId']);
         self::assertSame(1, $payment['paymentVersion']);
@@ -130,6 +132,8 @@ final class GroupPaymentStatusApiTest extends WebTestCase
         self::assertNull($payment['accountedAt']);
         self::assertNull($payment['signedSuccessReceivedAt']);
         self::assertSame('not_required', $payment['reviewStatus']);
+        self::assertSame(0, $payment['refundedAmountMinor'], 'Подтверждённых возвратов нет');
+        self::assertSame(0, $payment['pendingRefundAmountMinor'], 'Назначенных возвратов нет');
 
         self::assertSame(['paymentId', 'redirectUrl'], array_keys((array) $body['offer']));
         self::assertSame($paymentId, $body['offer']['paymentId']);

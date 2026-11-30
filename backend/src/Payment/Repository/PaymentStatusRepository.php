@@ -80,6 +80,10 @@ final readonly class PaymentStatusRepository
                     p.captured_at,
                     p.accounted_at,
                     p.review_status,
+                    COALESCE((SELECT sum(r.amount_minor) FROM refund r
+                              WHERE r.payment_id = p.id AND r.status = 'succeeded'), 0)::text AS refunded_amount_minor,
+                    COALESCE((SELECT sum(r.amount_minor) FROM refund r
+                              WHERE r.payment_id = p.id AND r.status IN ('reserved', 'uncertain')), 0)::text AS pending_refund_amount_minor,
                     (p.payment_version = grp.payment_version AND p.offered) AS is_offered_now,
                     (SELECT min(w.received_at) FROM payment_webhook w
                      WHERE w.event_type = 'payment.succeeded'
@@ -148,6 +152,8 @@ final readonly class PaymentStatusRepository
                 selected.accounted_at AS fact_accounted_at,
                 selected.review_status AS fact_review_status,
                 selected.signed_success_at AS fact_signed_success_at,
+                selected.refunded_amount_minor AS fact_refunded_amount_minor,
+                selected.pending_refund_amount_minor AS fact_pending_refund_amount_minor,
                 (selected.hold_expires_at > instant.read_at) AS fact_hold_active,
                 offered.payment_id AS offered_payment_id,
                 offered.status AS offered_status,

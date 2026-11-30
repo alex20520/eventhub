@@ -9,6 +9,13 @@ use Doctrine\DBAL\ParameterType;
 
 final readonly class RefundRecoveryRepository
 {
+    private const string SELECT = "SELECT r.id::text AS id, r.payment_id::text AS payment_id, p.status AS payment_status,
+                    p.gateway_payment_id, p.amount_minor::text AS payment_amount_minor, p.currency AS payment_currency,
+                    r.amount_minor::text AS amount_minor, r.currency, r.idempotency_key,
+                    encode(r.request_body, 'hex') AS request_body_hex,
+                    r.gateway_refund_id, r.status
+             FROM refund r JOIN payment p ON p.id = r.payment_id ";
+
     public function __construct(private Connection $connection)
     {
     }
@@ -42,20 +49,37 @@ final readonly class RefundRecoveryRepository
      */
     public function refund(string $refundId): ?array
     {
-        $row = $this->connection->fetchAssociative(
-            "SELECT r.id::text AS id, r.payment_id::text AS payment_id, p.status AS payment_status,
-                    p.gateway_payment_id, p.amount_minor::text AS payment_amount_minor, p.currency AS payment_currency,
-                    r.amount_minor::text AS amount_minor, r.currency, r.idempotency_key,
-                    encode(r.request_body, 'hex') AS request_body_hex,
-                    r.gateway_refund_id, r.status
-             FROM refund r JOIN payment p ON p.id = r.payment_id
-             WHERE r.id = ?",
-            [$refundId],
-        );
-        if (false === $row) {
-            return null;
-        }
+        $row = $this->connection->fetchAssociative(self::SELECT.'WHERE r.id = ?', [$refundId]);
 
+        return false === $row ? null : $this->snapshot($row);
+    }
+
+    /**
+     * Сохранённая операция возврата по её внешнему `refund.id`.
+     *
+     * Пока исполнитель возвратов не восстановил ID, строка здесь не находится:
+     * две операции равной суммы одного платежа различаются только им.
+     *
+     * @return array{id: string, payment_id: string, payment_status: string, gateway_payment_id: ?string,
+     *               payment_amount_minor: int, payment_currency: string, amount_minor: int, currency: string,
+     *               idempotency_key: string, request_body: string, gateway_refund_id: ?string, status: string}|null
+     */
+    public function byGatewayRefundId(string $gatewayRefundId): ?array
+    {
+        $row = $this->connection->fetchAssociative(self::SELECT.'WHERE r.gateway_refund_id = ?', [$gatewayRefundId]);
+
+        return false === $row ? null : $this->snapshot($row);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array{id: string, payment_id: string, payment_status: string, gateway_payment_id: ?string,
+     *               payment_amount_minor: int, payment_currency: string, amount_minor: int, currency: string,
+     *               idempotency_key: string, request_body: string, gateway_refund_id: ?string, status: string}
+     */
+    private function snapshot(array $row): array
+    {
         $requestBody = hex2bin((string) $row['request_body_hex']);
         if (false === $requestBody) {
             throw new \LogicException('The stored refund request body is not readable.');
