@@ -301,6 +301,92 @@ class Payment
     }
 
     /**
+     * Stores a capture reported by an authenticated signed notification.
+     *
+     * The instant is the gateway's own capture time with its fractional second
+     * precision kept exactly, and it is never confused with the moment the
+     * notification is processed. It replaces nothing: a stored instant of this
+     * same gateway payment is a fact of that payment, so a contradicting report
+     * is refused instead of being merged into an invented value (choosing the
+     * earliest charge belongs to the competing-attempt rules, not here).
+     * Counting the group's single success and confirming seats are separate
+     * decisions of the application step.
+     */
+    public function applySignedSuccess(
+        string $gatewayPaymentId,
+        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $receivedAt,
+        \DateTimeImmutable $at,
+    ): void {
+        $this->linkGatewayPayment($gatewayPaymentId);
+        if (null !== $this->capturedAt && !self::sameInstant($this->capturedAt, $capturedAt)) {
+            // Never rewrite the capture of one gateway payment; the caller
+            // diagnoses the contradiction before reaching this point.
+            throw new \LogicException('A contradicting capture instant cannot replace the stored one.');
+        }
+
+        $this->status = PaymentStatus::Succeeded;
+        $this->capturedAt = $capturedAt;
+        $this->webhookReceivedAt ??= $receivedAt;
+        $this->succeededAt ??= $at;
+        $this->failureCode = null;
+        $this->failureMessage = null;
+        $this->failedAt = null;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Whether the stored capture instant is exactly this one.
+     *
+     * The comparison is by instant only, so the same moment written in another
+     * timezone is equal, while a microsecond difference is not.
+     */
+    public function capturedAtIs(\DateTimeImmutable $capturedAt): bool
+    {
+        return null !== $this->capturedAt && self::sameInstant($this->capturedAt, $capturedAt);
+    }
+
+    /**
+     * Marks this attempt as the single success counted for its group.
+     *
+     * The unique partial index on `accounted_at` is the database guard: two
+     * attempts of one group can never both be accounted. Accounting also stops
+     * offering the attempt, because a counted payment needs no link.
+     */
+    public function markAccounted(\DateTimeImmutable $at): void
+    {
+        if (PaymentStatus::Succeeded !== $this->status) {
+            throw new \LogicException('Only a captured success can be accounted.');
+        }
+        if (null !== $this->accountedAt) {
+            throw new \LogicException('The attempt is already accounted.');
+        }
+
+        $this->accountedAt = $at;
+        $this->offered = false;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Stores a final refused/cancelled fact reported by a signed notification.
+     *
+     * Only the attempt is closed: the original hold of the group and its seats
+     * are untouched, so a deliberate new attempt may begin while that hold is
+     * still live. A captured success is never downgraded by a late refusal, and
+     * the caller checks that before reaching this method.
+     */
+    public function applySignedDecline(
+        string $gatewayPaymentId,
+        string $failureCode,
+        string $failureMessage,
+        \DateTimeImmutable $receivedAt,
+        \DateTimeImmutable $at,
+    ): void {
+        $this->recordGatewayDeclined($gatewayPaymentId, $failureCode, $failureMessage, false, $at);
+        $this->webhookReceivedAt ??= $receivedAt;
+    }
+
+    /**
      * Keeps an unambiguous diagnostic trail for an outcome that cannot be
      * trusted automatically. The first reason wins; later recovery may add a
      * resolution without erasing it.
@@ -326,6 +412,14 @@ class Payment
         }
 
         $this->gatewayPaymentId = $gatewayPaymentId;
+    }
+
+    /** Two capture facts are the same moment when they agree in UTC to the microsecond. */
+    private static function sameInstant(\DateTimeImmutable $left, \DateTimeImmutable $right): bool
+    {
+        $utc = new \DateTimeZone('UTC');
+
+        return $left->setTimezone($utc)->format('Y-m-d H:i:s.u') === $right->setTimezone($utc)->format('Y-m-d H:i:s.u');
     }
 
     public function getId(): string

@@ -26,6 +26,145 @@ final readonly class PaymentWebhookInbox
     }
 
     /**
+     * The next notification the application worker may apply.
+     *
+     * Accepted rows are taken in arrival order and a deferred row is skipped
+     * until the task that owns its rule starts handling it, so one notification
+     * waiting for a later feature cannot starve unrelated reservations. Nothing
+     * is locked here: the row is claimed under the shared event lock below, and
+     * a delivery another worker already applied is recognised there.
+     *
+     * @return array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string}|null
+     */
+    public function nextPending(): ?array
+    {
+        $row = $this->connection->fetchAssociative(
+            "SELECT id::text AS id, gateway_event_id, event_type, payment_id::text AS payment_id,
+                    gateway_payment_id, gateway_refund_id, encode(raw_body, 'hex') AS raw_body_hex,
+                    received_at::text AS received_at
+             FROM payment_webhook
+             WHERE processing_status = 'received'
+               AND (result IS NULL OR result NOT LIKE 'deferred:%')
+             ORDER BY received_at, id
+             LIMIT 1",
+        );
+
+        return false === $row ? null : $this->applicationRow($row);
+    }
+
+    /**
+     * Locks one accepted notification for the application transaction.
+     *
+     * The row is locked after the shared event row and the payment attempt, so
+     * every path keeps the same order: event, then attempt, then notification.
+     * The caller re-reads `processing_status` and `result` from this row, which
+     * is how a concurrent worker that already applied the delivery is noticed
+     * instead of applying it twice.
+     *
+     * @return array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string, processing_status: string, result: ?string}|null
+     */
+    public function lockForApplication(string $id): ?array
+    {
+        $row = $this->connection->fetchAssociative(
+            "SELECT id::text AS id, gateway_event_id, event_type, payment_id::text AS payment_id,
+                    gateway_payment_id, gateway_refund_id, encode(raw_body, 'hex') AS raw_body_hex,
+                    received_at::text AS received_at, processing_status, result
+             FROM payment_webhook
+             WHERE id = ?
+             FOR UPDATE",
+            [$id],
+        );
+
+        if (false === $row) {
+            return null;
+        }
+
+        return $this->applicationRow($row) + [
+            'processing_status' => (string) $row['processing_status'],
+            'result' => null === $row['result'] ? null : (string) $row['result'],
+        ];
+    }
+
+    /**
+     * Records one applied or intentionally ignored result.
+     *
+     * The stored result is a short stable code, never the signed body, the
+     * signature or participant data, so the inbox stays a safe diagnostic. It
+     * is written in the same transaction as the money and seat transition.
+     */
+    public function markProcessed(string $id, string $result): void
+    {
+        $this->connection->executeStatement(
+            "UPDATE payment_webhook
+             SET processing_status = 'processed', result = ?, last_error = NULL, processed_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND processing_status = 'received'",
+            [mb_substr($result, 0, 500), $id],
+        );
+    }
+
+    /**
+     * Keeps an accepted notification pending for the task that owns its rule.
+     *
+     * The row stays `received` with the dependency in `result`, so it is not
+     * reported as applied, refunded or confirmed and it is not deleted. The
+     * worker skips such rows until that task starts handling the prefix.
+     */
+    public function markDeferred(string $id, string $reason): void
+    {
+        $this->connection->executeStatement(
+            "UPDATE payment_webhook
+             SET result = ?, last_error = NULL
+             WHERE id = ? AND processing_status = 'received'",
+            [mb_substr('deferred:'.$reason, 0, 500), $id],
+        );
+    }
+
+    /**
+     * Reports a notification that could not be applied at all.
+     *
+     * Only a stable reason code is stored, so a database error message with
+     * statement values never reaches the inbox. The row is not deleted and no
+     * money, seat or email transition survives the rolled-back attempt.
+     */
+    public function markFailed(string $id, string $reason): void
+    {
+        $this->connection->executeStatement(
+            "UPDATE payment_webhook
+             SET processing_status = 'failed', last_error = ?, processed_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND processing_status = 'received'",
+            [mb_substr($reason, 0, 500), $id],
+        );
+    }
+
+    /** Associates an early notification with the attempt it was verified against. */
+    public function associateAttempt(string $id, string $paymentId): void
+    {
+        $this->connection->executeStatement(
+            'UPDATE payment_webhook SET payment_id = ? WHERE id = ? AND payment_id IS NULL',
+            [$paymentId, $id],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string}
+     */
+    private function applicationRow(array $row): array
+    {
+        return [
+            'id' => (string) $row['id'],
+            'gateway_event_id' => (string) $row['gateway_event_id'],
+            'event_type' => (string) $row['event_type'],
+            'payment_id' => null === $row['payment_id'] ? null : (string) $row['payment_id'],
+            'gateway_payment_id' => (string) $row['gateway_payment_id'],
+            'gateway_refund_id' => null === $row['gateway_refund_id'] ? null : (string) $row['gateway_refund_id'],
+            'raw_body_hex' => (string) $row['raw_body_hex'],
+            'received_at' => (string) $row['received_at'],
+        ];
+    }
+
+    /**
      * The local attempt a signed notification points at through its metadata.
      *
      * @return array{id: string, group_id: string, payment_version: int, amount_minor: int, currency: string, gateway_payment_id: ?string}|null

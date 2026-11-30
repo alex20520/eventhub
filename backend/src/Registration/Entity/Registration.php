@@ -94,6 +94,37 @@ class Registration
         return $this->cancelledAt;
     }
 
+    public function getParticipantEmailSnapshot(): string
+    {
+        return $this->participantEmailSnapshot;
+    }
+
+    public function getParticipantNameSnapshot(): string
+    {
+        return $this->participantNameSnapshot;
+    }
+
+    /**
+     * Confirms a seat that was already reserved for the captured payment.
+     *
+     * The reservation already holds the place, so no new occupancy, no email
+     * uniqueness slot and no new hold is taken: the saved price, the original
+     * hold facts and the deadline stay exactly as they were. Only a still
+     * pending paid reservation can be confirmed; a cancelled or released seat
+     * belongs to the late-capture rules instead of quietly coming back here.
+     */
+    public function confirm(\DateTimeImmutable $at): void
+    {
+        if (RegistrationStatus::PendingPayment !== $this->status) {
+            throw new \LogicException('Only a pending paid reservation can be confirmed by a captured payment.');
+        }
+
+        $this->status = RegistrationStatus::Confirmed;
+        $this->confirmedAt = $at;
+        $this->updatedAt = $at;
+        ++$this->version;
+    }
+
     public function expire(\DateTimeImmutable $at): void
     {
         if (RegistrationStatus::PendingPayment !== $this->status || $this->holdExpiresAt > $at) {

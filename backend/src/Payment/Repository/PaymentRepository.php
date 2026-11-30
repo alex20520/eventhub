@@ -36,6 +36,89 @@ final readonly class PaymentRepository
         );
     }
 
+    /** The attempt already counted for the group, if any. */
+    public function accountedPaymentId(string $groupId): ?string
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT id::text FROM payment WHERE group_id = ? AND accounted_at IS NOT NULL LIMIT 1',
+            [$groupId],
+        );
+
+        return false === $id ? null : (string) $id;
+    }
+
+    /**
+     * Reports whether another attempt of the group may still charge the payer.
+     *
+     * `created` counts as unresolved because the process may die after the
+     * gateway committed the POST and before the outcome was stored; `uncertain`
+     * is an answered-but-unknown POST, `pending` is a live link and `succeeded`
+     * is a recorded charge. While one of them exists next to the attempt whose
+     * success is being applied, more than one charge is possible, and choosing
+     * the counted success belongs to the competing-payment rules, not here.
+     */
+    public function anotherAttemptMayHaveCharged(string $groupId, string $paymentId): bool
+    {
+        return false !== $this->connection->fetchOne(
+            "SELECT 1 FROM payment
+             WHERE group_id = ? AND id <> ?
+               AND (accounted_at IS NOT NULL OR status IN ('created', 'uncertain', 'pending', 'succeeded'))
+             LIMIT 1",
+            [$groupId, $paymentId],
+        );
+    }
+
+    /**
+     * The immutable seat snapshot of one attempt together with the seat state.
+     *
+     * Both the offered price and the stored seat price are returned so the
+     * application can prove they still agree instead of trusting either alone.
+     * The group, the event and the original deadline of each seat are returned
+     * too: membership and an actually active reservation are verified against
+     * locked rows, not inferred from a price or a status alone.
+     *
+     * @return list<array{registration_id: string, group_id: string, event_id: string, status: string, hold_expires_at: ?string, seat_amount_minor: int, seat_currency: ?string, snapshot_amount_minor: int}>
+     */
+    public function attemptSeats(string $paymentId): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT r.id::text AS registration_id, r.group_id::text AS group_id, r.event_id, r.status,
+                    r.hold_expires_at::text AS hold_expires_at, r.price_amount_minor::text AS seat_amount_minor,
+                    r.price_currency AS seat_currency, b.price_amount_minor::text AS snapshot_amount_minor
+             FROM payment_breakdown b JOIN registration r ON r.id = b.registration_id
+             WHERE b.payment_id = ?
+             ORDER BY r.created_at, r.id',
+            [$paymentId],
+        );
+
+        return array_map(static fn (array $row): array => [
+            'registration_id' => (string) $row['registration_id'],
+            'group_id' => (string) $row['group_id'],
+            'event_id' => (string) $row['event_id'],
+            'status' => (string) $row['status'],
+            'hold_expires_at' => null === $row['hold_expires_at'] ? null : (string) $row['hold_expires_at'],
+            'seat_amount_minor' => (int) $row['seat_amount_minor'],
+            'seat_currency' => null === $row['seat_currency'] ? null : (string) $row['seat_currency'],
+            'snapshot_amount_minor' => (int) $row['snapshot_amount_minor'],
+        ], $rows);
+    }
+
+    /**
+     * The address the group summary is sent to: the author of the reservation.
+     *
+     * It is read from the same locked row set as the rest of the decision, so a
+     * confirmation letter never needs a second lookup outside the transaction.
+     */
+    public function representativeEmail(string $groupId): ?string
+    {
+        $email = $this->connection->fetchOne(
+            'SELECT u.normalized_email FROM registration_group g JOIN identity_user u ON u.id = g.created_by WHERE g.id = ?',
+            [$groupId],
+        );
+
+        return false === $email ? null : (string) $email;
+    }
+
     public function offeredAttemptId(string $groupId, int $paymentVersion): ?string
     {
         $id = $this->connection->fetchOne(

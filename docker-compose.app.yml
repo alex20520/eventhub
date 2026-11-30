@@ -149,6 +149,25 @@ services:
       postgres:
         condition: service_healthy
 
+  # Applies accepted signed gateway notifications to active reservations. It
+  # never calls the gateway: the api service receives the callback into the
+  # durable inbox, and queued letters are sent by email-worker.
+  payment-worker:
+    image: eventhub-api-dev
+    build: ./backend
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
+    command: [php, bin/console, app:payment:apply, "--interval=${PAYMENT_APPLY_INTERVAL:-5}"]
+    restart: "on-failure:3"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build: ./backend
     image: eventhub-api-dev
