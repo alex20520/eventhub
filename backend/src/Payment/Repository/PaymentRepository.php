@@ -100,24 +100,35 @@ final readonly class PaymentRepository
     }
 
     /**
-     * Reports whether another attempt of the group may still charge the payer.
+     * Попытки группы с фактическими снимками списания для выбора единственного
+     * учитываемого успеха. Порядок номеров разрешает равные времена списания.
      *
-     * `created` counts as unresolved because the process may die after the
-     * gateway committed the POST and before the outcome was stored; `uncertain`
-     * is an answered-but-unknown POST, `pending` is a live link and `succeeded`
-     * is a recorded charge. While one of them exists next to the attempt whose
-     * success is being applied, more than one charge is possible, and choosing
-     * the counted success belongs to the competing-payment rules, not here.
+     * @return list<array{id: string, attempt_number: int, payment_version: int, status: string, gateway_payment_id: ?string, captured_at: ?string, accounted_at: ?string}>
      */
-    public function anotherAttemptMayHaveCharged(string $groupId, string $paymentId): bool
+    public function competingAttempts(string $groupId): array
     {
-        return false !== $this->connection->fetchOne(
-            "SELECT 1 FROM payment
-             WHERE group_id = ? AND id <> ?
-               AND (accounted_at IS NOT NULL OR status IN ('created', 'uncertain', 'pending', 'succeeded'))
-             LIMIT 1",
-            [$groupId, $paymentId],
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT id::text AS id, attempt_number, payment_version, status, gateway_payment_id,
+                    captured_at::text AS captured_at, accounted_at::text AS accounted_at
+             FROM payment WHERE group_id = ? ORDER BY attempt_number',
+            [$groupId],
         );
+
+        return array_map(static fn (array $row): array => [
+            'id' => (string) $row['id'],
+            'attempt_number' => (int) $row['attempt_number'],
+            'payment_version' => (int) $row['payment_version'],
+            'status' => (string) $row['status'],
+            'gateway_payment_id' => null === $row['gateway_payment_id'] ? null : (string) $row['gateway_payment_id'],
+            'captured_at' => null === $row['captured_at'] ? null : (string) $row['captured_at'],
+            'accounted_at' => null === $row['accounted_at'] ? null : (string) $row['accounted_at'],
+        ], $rows);
+    }
+
+    /** Текущий момент базы с микросекундами: граница достоверности внешней сверки. */
+    public function clockNow(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable((string) $this->connection->fetchOne('SELECT clock_timestamp()::text'));
     }
 
     /**

@@ -30,10 +30,11 @@ final readonly class PaymentWebhookInbox
     /**
      * Следующее уведомление, которое воркер может применить.
      *
-     * Строки, отложенные по причине, которую вызывающий уже умеет разрешать,
-     * выбираются снова; чужие deferral ждут дальше и очередь не голодят.
-     * Ожидание результата возврата выбирается только после того, как сохранённая
-     * строка возврата получила внешний `refund.id`.
+     * Свежие доставки идут первыми. Отложенные, причину которых вызывающий уже
+     * умеет разрешать, выбираются по времени последней попытки: каждая получает
+     * свой ход, и долгое ожидание одной строки не задерживает остальные. Чужие
+     * deferral ждут дальше. Ожидание результата возврата выбирается только после
+     * того, как сохранённая строка возврата получила внешний `refund.id`.
      *
      * @param list<string> $reprocessableDeferrals причины, которые вызывающий уже умеет разрешать
      * @param string|null  $awaitingRefundId       причина ожидания внешнего `refund.id`
@@ -59,7 +60,13 @@ final readonly class PaymentWebhookInbox
             $parameters['awaiting'] = 'deferred:'.$awaitingRefundId;
             $types['awaiting'] = ParameterType::STRING;
         }
-        $row = $this->connection->fetchAssociative($sql.' ORDER BY w.received_at, w.id LIMIT 1', $parameters, $types);
+        $row = $this->connection->fetchAssociative(
+            // Строка без отметки считается проверенной при доставке: иначе
+            // NULLS LAST отодвинул бы её в конец навсегда.
+            $sql.' ORDER BY (w.result IS NOT NULL), COALESCE(w.deferred_at, w.received_at), w.received_at, w.id LIMIT 1',
+            $parameters,
+            $types,
+        );
 
         return false === $row ? null : $this->applicationRow($row);
     }
@@ -115,17 +122,14 @@ final readonly class PaymentWebhookInbox
     }
 
     /**
-     * Keeps an accepted notification pending for the task that owns its rule.
-     *
-     * The row stays `received` with the dependency in `result`, so it is not
-     * reported as applied, refunded or confirmed and it is not deleted. The
-     * worker skips such rows until that task starts handling the prefix.
+     * Сохраняет ожидание и момент проверки, чтобы строка получила следующий ход
+     * после остальных отложенных уведомлений.
      */
     public function markDeferred(string $id, string $reason): void
     {
         $this->connection->executeStatement(
             "UPDATE payment_webhook
-             SET result = ?, last_error = NULL
+             SET result = ?, last_error = NULL, deferred_at = clock_timestamp()
              WHERE id = ? AND processing_status = 'received'",
             [mb_substr('deferred:'.$reason, 0, 500), $id],
         );

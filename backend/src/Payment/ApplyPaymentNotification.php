@@ -27,13 +27,20 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * Применяет принятое уведомление шлюза к сохранённым деньгам и местам.
  *
+ * Успех группы учитывается один: выбирается наименьшее время списания, остальные
+ * успешные платежи возвращаются целиком.
+ *
  * Результат возврата сопоставляется сохранённой операции только по внешнему
  * `refund.id`: два возврата одного платежа могут совпадать по сумме, поэтому
  * платёж и сумма операцию не определяют.
  */
 final class ApplyPaymentNotification
 {
+    /** Исход конкурента ещё не доказан; этим же кодом отложены строки до 3.2. */
     public const string DEFERRED_COMPETING_ATTEMPT = 'competing_attempt_requires_task_3_2';
+
+    /** Победитель известен: места подтвердит только его подписанное уведомление. */
+    public const string DEFERRED_COMPETING_WINNER = 'competing_winner_notification_pending';
 
     public const string DEFERRED_LATE_CAPTURE = 'late_capture_requires_task_2_1';
 
@@ -56,6 +63,7 @@ final class ApplyPaymentNotification
         private readonly RefundRecoveryRepository $refundRows,
         private readonly SettleRefund $settleRefund,
         private readonly ReserveRefundIntent $refunds,
+        private readonly ReconcilePaymentAttempts $reconcile,
         private readonly EmailQueue $emails,
         private readonly SerializerInterface $serializer,
         private readonly ValidatorInterface $validator,
@@ -69,12 +77,22 @@ final class ApplyPaymentNotification
             return null;
         }
 
+        // Ответ шлюза читается до транзакции применения: внешние вызовы под
+        // общей блокировкой мероприятия запрещены.
+        try {
+            $competitorCheck = $this->reconcileCompetitors($candidate);
+        } catch (\Throwable $error) {
+            $this->registry->resetManager();
+
+            return $this->recordFailure($candidate, $error);
+        }
+
         $manager = $this->manager();
         $connection = $manager->getConnection();
         $connection->beginTransaction();
 
         try {
-            $application = $this->apply($candidate, $manager);
+            $application = $this->apply($candidate, $manager, $competitorCheck);
             $manager->flush();
             $connection->commit();
 
@@ -92,9 +110,48 @@ final class ApplyPaymentNotification
     }
 
     /**
+     * Сверяет прочие попытки группы, исход которых ещё не доказан.
+     *
      * @param array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string} $candidate
+     *
+     * @return array{started_at: \DateTimeImmutable, verified: list<string>}|null null, если сверки не было
      */
-    private function apply(array $candidate, EntityManagerInterface $manager): PaymentApplication
+    private function reconcileCompetitors(array $candidate): ?array
+    {
+        if (PaymentWebhookEventType::PaymentSucceeded->value !== $candidate['event_type'] || null === $candidate['payment_id']) {
+            return null;
+        }
+        $context = $this->payments->attemptContext($candidate['payment_id']);
+        if (null === $context || $this->payments->hasAccountedSuccess((string) $context['group_id'])) {
+            return null;
+        }
+        $attempts = [];
+        foreach ($this->payments->competingAttempts((string) $context['group_id']) as $attempt) {
+            if ($attempt['id'] !== $candidate['payment_id'] && self::outcomeIsOpen($attempt)) {
+                $attempts[] = $attempt['id'];
+            }
+        }
+        if ([] === $attempts) {
+            return null;
+        }
+        $startedAt = $this->payments->clockNow();
+        $verified = [];
+        foreach ($attempts as $attemptId) {
+            // Доказанным считается только ответ шлюза: без него исход остаётся
+            // неизвестным, даже если сверка не удалась.
+            if ($this->reconcile->isResolved($this->reconcile->reconcileAttempt($attemptId))) {
+                $verified[] = $attemptId;
+            }
+        }
+
+        return ['started_at' => $startedAt, 'verified' => $verified];
+    }
+
+    /**
+     * @param array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string} $candidate
+     * @param array{started_at: \DateTimeImmutable, verified: list<string>}|null                                                                                                                  $competitorCheck
+     */
+    private function apply(array $candidate, EntityManagerInterface $manager, ?array $competitorCheck): PaymentApplication
     {
         $notification = $this->readSignedDocument($candidate['raw_body_hex']);
         $storedEventType = PaymentWebhookEventType::tryFrom($candidate['event_type']);
@@ -139,7 +196,7 @@ final class ApplyPaymentNotification
         $this->inbox->associateAttempt($row['id'], $payment->getId());
 
         return match ($notification->eventType) {
-            PaymentWebhookEventType::PaymentSucceeded => $this->applySuccess($row, $payment, $notification, $event, $context, $manager, $ledger),
+            PaymentWebhookEventType::PaymentSucceeded => $this->applySuccess($row, $payment, $notification, $event, $context, $manager, $ledger, $competitorCheck),
             PaymentWebhookEventType::PaymentCanceled => $this->applyCanceled($row, $payment, $notification, $event),
             PaymentWebhookEventType::RefundSucceeded => throw new \LogicException('Refund results are applied on their own path.'),
         };
@@ -266,8 +323,9 @@ final class ApplyPaymentNotification
     }
 
     /**
-     * @param array{id: string, gateway_event_id: string, received_at: string} $row
-     * @param array{group_id: string, event_id: string}                     $context
+     * @param array{id: string, gateway_event_id: string, received_at: string}   $row
+     * @param array{group_id: string, event_id: string}                          $context
+     * @param array{started_at: \DateTimeImmutable, verified: list<string>}|null $competitorCheck
      */
     private function applySuccess(
         array $row,
@@ -277,26 +335,34 @@ final class ApplyPaymentNotification
         array $context,
         EntityManagerInterface $manager,
         SeatLedger $ledger,
+        ?array $competitorCheck,
     ): PaymentApplication {
         $groupId = (string) $context['group_id'];
         $capturedAt = $notification->capturedAt ?? throw PaymentApplicationRejected::invalidDocument();
         $gatewayPaymentId = $notification->gatewayPaymentId ?? throw PaymentApplicationRejected::invalidDocument();
         $now = $event->now;
+        $receivedAt = new \DateTimeImmutable($row['received_at']);
 
-        $accounted = $this->payments->accountedPaymentId($groupId);
-        if (null !== $accounted && $accounted !== $payment->getId()) {
-            return $this->deferred($row, self::DEFERRED_COMPETING_ATTEMPT);
-        }
         if (null !== $payment->getCapturedAt() && !$payment->capturedAtIs($capturedAt)) {
             // Противоречащее время списания не усредняется, а остаётся на разбор.
             return $this->conflicted($row, $payment, $now);
         }
+
+        $accounted = $this->payments->accountedPaymentId($groupId);
+        if (null !== $accounted && $accounted !== $payment->getId()) {
+            // Другое списание уже учтено: это избыточно и возвращается целиком.
+            return $this->refundExcessPayment($row, $payment, $capturedAt, $receivedAt, $now, $gatewayPaymentId);
+        }
         if (null !== $accounted) {
             return $this->processed($row, 'already_accounted', PaymentApplicationOutcome::Duplicate);
         }
-        if ($this->payments->anotherAttemptMayHaveCharged($groupId, $payment->getId())) {
-            // Выбор единственного учитываемого списания — задача 3.2.
+
+        $choice = $this->chooseAccountedAttempt($this->payments->competingAttempts($groupId), $payment->getId(), $capturedAt);
+        if ([] !== $choice['unsequenced'] || !$this->competitorsAreResolved($choice, $competitorCheck)) {
             return $this->deferred($row, self::DEFERRED_COMPETING_ATTEMPT);
+        }
+        if ($choice['id'] !== $payment->getId()) {
+            return $this->deferred($row, self::DEFERRED_COMPETING_WINNER);
         }
 
         $group = $this->payments->group($groupId);
@@ -318,7 +384,8 @@ final class ApplyPaymentNotification
             return $this->deferred($row, self::DEFERRED_COMPOSITION_CHANGED);
         }
 
-        $receivedAt = new \DateTimeImmutable($row['received_at']);
+        $this->refundOtherSuccesses($manager, $choice, $payment->getId());
+
         if ($capturedAt >= $event->startsAt) {
             return $this->refundWholePayment($row, $payment, $capturedAt, $receivedAt, $now, $gatewayPaymentId);
         }
@@ -340,6 +407,148 @@ final class ApplyPaymentNotification
             $now,
             $gatewayPaymentId,
         );
+    }
+
+    /**
+     * Выбирает единственное фактически успешное списание группы: наименьшее время
+     * списания, при равенстве — меньший номер попытки.
+     *
+     * `open` — попытки, списание которых ещё не исключено сверкой;
+     * `unsequenced` — успехи без известного времени, которые нельзя упорядочить.
+     *
+     * @param list<array{id: string, attempt_number: int, status: string, captured_at: ?string}> $attempts
+     *
+     * @return array{id: string, captured_at: \DateTimeImmutable, successes: list<array{id: string, attempt_number: int, captured_at: \DateTimeImmutable}>, open: list<string>, unsequenced: list<string>}
+     */
+    private function chooseAccountedAttempt(array $attempts, string $currentId, \DateTimeImmutable $currentCapturedAt): array
+    {
+        $successes = [];
+        $open = [];
+        $unsequenced = [];
+        foreach ($attempts as $attempt) {
+            if ($attempt['id'] === $currentId) {
+                $successes[] = [
+                    'id' => $currentId,
+                    'attempt_number' => $attempt['attempt_number'],
+                    'captured_at' => $currentCapturedAt,
+                ];
+                continue;
+            }
+            if ('succeeded' === $attempt['status']) {
+                if (null === $attempt['captured_at']) {
+                    $unsequenced[] = $attempt['id'];
+                    continue;
+                }
+                $successes[] = [
+                    'id' => $attempt['id'],
+                    'attempt_number' => $attempt['attempt_number'],
+                    'captured_at' => new \DateTimeImmutable($attempt['captured_at']),
+                ];
+                continue;
+            }
+            if (self::outcomeIsOpen($attempt)) {
+                $open[] = $attempt['id'];
+            }
+        }
+        usort($successes, static fn (array $left, array $right): int => ($left['captured_at'] <=> $right['captured_at']) ?: ($left['attempt_number'] <=> $right['attempt_number']));
+        $winner = $successes[0] ?? throw new \LogicException('The applied success is not part of its payment group.');
+
+        return [
+            'id' => $winner['id'],
+            'captured_at' => $winner['captured_at'],
+            'successes' => $successes,
+            'open' => $open,
+            'unsequenced' => $unsequenced,
+        ];
+    }
+
+    /**
+     * Доказывает ли сверка, что оставшиеся попытки не изменят выбор победителя.
+     *
+     * Ответ шлюза, полученный до конца миллисекунды победителя, ещё не исключает
+     * списание конкурента в ту же миллисекунду: тогда решает номер попытки.
+     *
+     * @param array{open: list<string>, captured_at: \DateTimeImmutable}        $choice
+     * @param array{started_at: \DateTimeImmutable, verified: list<string>}|null $competitorCheck
+     */
+    private function competitorsAreResolved(array $choice, ?array $competitorCheck): bool
+    {
+        if ([] === $choice['open']) {
+            return true;
+        }
+        if (null === $competitorCheck || [] !== array_diff($choice['open'], $competitorCheck['verified'])) {
+            return false;
+        }
+
+        return $competitorCheck['started_at'] >= self::millisecondEnd($choice['captured_at']);
+    }
+
+    /**
+     * Исход попытки ещё не доказан: `created` не доказывает, что POST не ушёл,
+     * `uncertain` — что не было commit, `pending` — что оплата не пришла позже.
+     *
+     * @param array{status: string} $attempt
+     */
+    private static function outcomeIsOpen(array $attempt): bool
+    {
+        return in_array($attempt['status'], ['created', 'uncertain', 'pending'], true);
+    }
+
+    /** Конец миллисекунды шлюза, в которую попало время списания. */
+    private static function millisecondEnd(\DateTimeImmutable $capturedAt): \DateTimeImmutable
+    {
+        $utc = $capturedAt->setTimezone(new \DateTimeZone('UTC'));
+        $microseconds = intdiv((int) $utc->format('u'), 1000) * 1000;
+
+        return $utc
+            ->setTime((int) $utc->format('H'), (int) $utc->format('i'), (int) $utc->format('s'))
+            ->modify(sprintf('+%d microseconds', $microseconds + 1000));
+    }
+
+    /** @param array{id: string, gateway_event_id: string, received_at: string} $row */
+    private function refundExcessPayment(
+        array $row,
+        Payment $payment,
+        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $receivedAt,
+        \DateTimeImmutable $now,
+        string $gatewayPaymentId,
+    ): PaymentApplication {
+        $payment->applySignedSuccess($gatewayPaymentId, $capturedAt, $receivedAt, $now);
+        $this->refunds->reserve(new RefundRequest(
+            $payment->getId(),
+            RefundReason::ExcessPayment,
+            null,
+            $payment->getAmountMinor(),
+        ));
+
+        return $this->processed($row, 'refund_reserved_excess_payment', PaymentApplicationOutcome::Applied);
+    }
+
+    /**
+     * Возвращает целую сумму каждого другого успеха: возвраты его долей сложились
+     * бы с полным возвратом и превысили списанное.
+     *
+     * @param array{successes: list<array{id: string, attempt_number: int, captured_at: \DateTimeImmutable}>} $choice
+     */
+    private function refundOtherSuccesses(EntityManagerInterface $manager, array $choice, string $accountedId): void
+    {
+        foreach ($choice['successes'] as $success) {
+            if ($success['id'] === $accountedId) {
+                continue;
+            }
+            $excess = $manager->find(Payment::class, $success['id']);
+            if (!$excess instanceof Payment) {
+                throw new \LogicException('The excess success of the payment group disappeared.');
+            }
+            $manager->refresh($excess, LockMode::PESSIMISTIC_WRITE);
+            $this->refunds->reserve(new RefundRequest(
+                $excess->getId(),
+                RefundReason::ExcessPayment,
+                null,
+                $excess->getAmountMinor(),
+            ));
+        }
     }
 
     /** @param array{id: string, gateway_event_id: string, received_at: string} $row */
@@ -559,6 +768,9 @@ final class ApplyPaymentNotification
             self::DEFERRED_EXPIRED_HOLD,
             self::DEFERRED_RELEASED_SEAT,
             self::DEFERRED_REFUND_ID_NOT_MAPPED,
+            // Строки, отложенные до 3.2, ждут того же исхода и переоцениваются.
+            self::DEFERRED_COMPETING_ATTEMPT,
+            self::DEFERRED_COMPETING_WINNER,
             // Строки, принятые до 2.7, ждали эту же задачу: они переоцениваются
             // и остаются ожиданием сопоставления, пока внешнего ID нет.
             self::LEGACY_DEFERRED_REFUND,

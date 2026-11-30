@@ -6,6 +6,7 @@ namespace App\Payment\Entity;
 
 use App\Payment\PaymentWebhookEventType;
 use App\Payment\PaymentWebhookStatus;
+use App\Registration\Type\DateTimeImmutableMicroType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -38,6 +39,9 @@ class PaymentWebhook
 
     #[ORM\Column(name: 'processed_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $processedAt = null;
+
+    #[ORM\Column(name: 'deferred_at', type: DateTimeImmutableMicroType::NAME, precision: 6, nullable: true)]
+    private ?\DateTimeImmutable $deferredAt = null;
 
     public function __construct(
         #[ORM\Id]

@@ -61,7 +61,7 @@ final readonly class ApplyPaymentNotificationsCommand
     }
 
     /**
-     * @return array{bool, int} whether anything was processed and the status of the batch
+     * @return array{bool, int}
      */
     private function batch(OutputInterface $output, int $limit): array
     {
@@ -73,7 +73,11 @@ final readonly class ApplyPaymentNotificationsCommand
             if (null === $application) {
                 break;
             }
-            $worked = true;
+            if (PaymentApplicationOutcome::Deferred !== $application->outcome) {
+                // Повторное ожидание не считается работой: иначе воркер без паузы
+                // снова и снова спрашивал бы шлюз.
+                $worked = true;
+            }
             ++$counts[$application->outcome->value];
             if (PaymentApplicationOutcome::Applied !== $application->outcome) {
                 // Deferred, duplicate, ignored and failed deliveries are named so
