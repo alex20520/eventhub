@@ -41,7 +41,7 @@ docker compose up -d --build
 
 ## Как подключить ваш сервис
 
-**Вариант 1. Сервис запущен на хосте** (`symfony serve`, `npm run dev`). Обращайтесь к двойникам через `localhost`. Уведомления шлюз шлёт на адрес из `GATEWAY_WEBHOOK_URL` в `.env`, например `http://host.docker.internal:8000/webhooks/gateway`. После правки `.env` выполните `docker compose up -d`.
+**Вариант 1. Сервис запущен на хосте** (`symfony serve`, `npm run dev`). Обращайтесь к двойникам через `localhost`. Уведомления шлюз шлёт на адрес из `GATEWAY_WEBHOOK_URL` в `.env`, например `http://host.docker.internal:8000/_internal/payment/notifications`. После правки `.env` выполните `docker compose up -d`.
 
 **Вариант 2. Сервис в своём docker compose.** Подключите его к сети двойников (сначала поднимите двойники — сеть создаётся ими):
 
@@ -57,7 +57,7 @@ networks:
     name: eventhub-doubles
 ```
 
-Тогда адреса — из правой колонки таблицы, а `GATEWAY_WEBHOOK_URL` указывает на ваш сервис внутри сети, например `http://api:8000/webhooks/gateway`.
+Тогда адреса — из правой колонки таблицы, а `GATEWAY_WEBHOOK_URL` указывает на ваш сервис внутри сети, например `http://api:8000/_internal/payment/notifications`.
 
 Почта в Symfony: `MAILER_DSN=smtp://localhost:1025` (вариант 1) или `MAILER_DSN=smtp://smtp:1025` (вариант 2).
 
@@ -77,7 +77,7 @@ curl -u eventhub-shop:test_secret_change_me \
         "description": "Конференция, 1 место",
         "metadata": {"order_id": "42"},
         "return_url": "http://localhost:3000/orders/42",
-        "notification_url": "http://host.docker.internal:8000/webhooks/gateway"
+        "notification_url": "http://host.docker.internal:8000/_internal/payment/notifications"
       }' \
   http://localhost:8081/v1/payments
 ```
