@@ -157,4 +157,18 @@ final readonly class PaymentRepository
             [$paymentId, $groupId],
         );
     }
+
+    /**
+     * Блокирует строку попытки для записи, не меняя управляемую сущность.
+     *
+     * Блокировка берётся после строки мероприятия, поэтому решения по одному
+     * платежу выстраиваются в общую очередь. Возвращает false, если попытки нет.
+     */
+    public function lockAttempt(string $paymentId): bool
+    {
+        return false !== $this->connection->fetchOne(
+            'SELECT id FROM payment WHERE id = ? FOR UPDATE',
+            [$paymentId],
+        );
+    }
 }

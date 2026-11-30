@@ -31,5 +31,11 @@ services:
     App\:
         resource: '../src/'
 
+    # Сценарий сохранения намерения возврата — точка входа для решений 2.1 и 3.x.
+    # Потребителя в контейнере пока нет, поэтому без явно публичного сервиса
+    # компилятор удалил бы его как неиспользуемый.
+    App\Payment\ReserveRefundIntent:
+        public: true
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
