@@ -294,6 +294,82 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/registration-groups/{groupId}/payments':
+    post:
+      tags:
+        - Payments
+      summary: 'Создать общую попытку оплаты заявки'
+      description: 'Доступна только автору заявки по Bearer-сессии; роль администратора или организатора права оплаты не добавляет. Чужая, неизвестная и синтаксически неверная группа дают одинаковый 404. Сумма и валюта берутся из сохранённых цен текущих оплачиваемых мест, а не из текущей цены Битрикса; новый срок брони не создаётся. Попытка, точное тело POST и ключ шлюза сохраняются до внешнего вызова. Шлюз вызывается вне транзакции и вне блокировки мероприятия. Для одной актуальной версии состава предлагается не более одной попытки, в том числе при параллельных запросах с разными Idempotency-Key. Повтор с тем же Idempotency-Key относится к исходной попытке даже после отказа или смены состава и не начинает другую оплату; другое тело под тем же ключом даёт 409 idempotency_key_conflict. Неизвестный результат сохраняется как uncertain: повтор исходного запроса восстанавливает тот же внешний ID по сохранённым ключу и телу, а не создаёт второе списание. Успешный ответ не подтверждает места: подписанные уведомления применяются отдельной операцией. Все ответы и ошибки запрещают кеширование (Cache-Control: no-store).'
+      operationId: createGroupPayment
+      parameters:
+        -
+          name: groupId
+          in: path
+          description: 'Идентификатор группы заявок. Чужой, неизвестный и некорректный ID неразличимы и дают 404.'
+          required: true
+          schema:
+            type: string
+            format: uuid
+        -
+          name: Idempotency-Key
+          in: header
+          description: 'Ключ повтора в области автора и операции createGroupPayment. То же тело возвращает исходную попытку (200), другое тело — 409. Ключ клиента не заменяет сохранённый ключ шлюза.'
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupPaymentRequest'
+      responses:
+        '201':
+          description: 'Новая попытка сохранена и вызван шлюз. `redirectUrl` присутствует только для оплачиваемого предложения текущей версии с действующим исходным сроком; null означает, что платить по этой попытке нельзя. `status` — внешний факт, а не подтверждение мест.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPaymentResponse'
+        '200':
+          description: 'Существующая попытка возвращена: повтор с тем же Idempotency-Key или уже предлагаемая попытка текущей версии. Состояние и `redirectUrl` актуальны на момент ответа; исходная операция не заменяется новой.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPaymentResponse'
+        '202':
+          description: 'Попытка сохранена, но результат шлюза неизвестен (`status` = created или uncertain) или требует сверки: таймаут, 5xx, нечитаемый или противоречивый ответ, а также HTTP 4xx на создание или повтор, который не доказывает отсутствие более раннего платежа. `redirectUrl` = null; попытка, сохранённые ключ и тело остаются, повтор безопасен и не создаёт второе списание.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPaymentResponse'
+        '401':
+          description: 'Требуется действующая Bearer-сессия: `unauthorized`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Группа недоступна автору, неизвестна или имеет некорректный ID: `registration_group_not_found`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Команда не создала попытку: `payment_version_conflict` с `details.requestedVersion` и `details.currentVersion`; `payment_not_available` с `details.reason` (`free`, `hold_expired`, `no_pending_seats`); `payment_already_accounted`; `idempotency_key_conflict` для другого тела под тем же ключом.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Некорректное тело или ключ: `invalid_payment_request`. Тело принимает только целочисленную `paymentVersion` ≥ 1 без лишних полей.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   /api/v1/registrations:
     post:
       tags:
@@ -744,6 +820,17 @@ components:
           pattern: '^[0-9]+$'
           default: '20'
       type: object
+    CreateGroupPaymentInputDTO:
+      required:
+        - paymentVersion
+      properties:
+        paymentVersion:
+          description: 'Версия оплачиваемого состава группы, прочитанная клиентом. Старая версия не начинает оплату новой.'
+          type: integer
+          example: 1
+          exclusiveMinimum: 0
+      type: object
+      additionalProperties: false
     CreateRegistrationInputDTO:
       required:
         - eventId
@@ -1098,6 +1185,84 @@ components:
           type: string
           default: event_not_found
       type: object
+    GroupPaymentRequest:
+      required:
+        - paymentVersion
+      properties:
+        paymentVersion:
+          description: 'Версия оплачиваемого состава группы, прочитанная клиентом. Старая версия не начинает оплату новой.'
+          type: integer
+          example: 1
+          exclusiveMinimum: 0
+      type: object
+      additionalProperties: false
+    GroupPaymentResponse:
+      required:
+        - groupId
+        - paymentId
+        - paymentVersion
+        - currentPaymentVersion
+        - attemptNumber
+        - status
+        - amountMinor
+        - currency
+        - holdExpiresAt
+        - redirectUrl
+        - createdAt
+      properties:
+        groupId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        paymentVersion:
+          description: 'Версия состава, для которой сохранена эта попытка.'
+          type: integer
+        currentPaymentVersion:
+          description: 'Текущая версия оплачиваемого состава группы на момент ответа.'
+          type: integer
+        attemptNumber:
+          description: 'Порядковый номер попытки внутри группы, начиная с 1.'
+          type: integer
+        status:
+          description: 'Внешний факт попытки: created — POST ещё не отправлен, uncertain — результат неизвестен, pending — шлюз ждёт оплаты, succeeded — оплачено, failed/expired — окончательный отказ. Статус не подтверждает места.'
+          type: string
+          enum:
+            - created
+            - uncertain
+            - pending
+            - succeeded
+            - failed
+            - expired
+        amountMinor:
+          description: 'Сумма сохранённого снимка мест в копейках: число до 9007199254740991 включительно, выше точная десятичная строка.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 1
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        currency:
+          description: 'Буквенный код валюты сохранённого снимка мест.'
+          type: string
+        holdExpiresAt:
+          description: 'Исходный срок брони группы, для которого сохранена попытка. Новый срок не создаётся.'
+          type: string
+          format: date-time
+        redirectUrl:
+          description: 'Ссылка на страницу оплаты шлюза. Присутствует только для предлагаемой попытки актуальной версии с действующим исходным сроком и без учтённой оплаты; null означает, что платить по этой попытке сейчас нельзя.'
+          type:
+            - string
+            - 'null'
+          format: uri
+        createdAt:
+          type: string
+          format: date-time
+      type: object
     RegistrationSeatView:
       required:
         - registrationId
@@ -1442,6 +1607,9 @@ tags:
   -
     name: Identity
     description: Identity
+  -
+    name: Payments
+    description: Payments
   -
     name: Registrations
     description: Registrations

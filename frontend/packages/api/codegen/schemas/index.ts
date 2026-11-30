@@ -1,3 +1,20 @@
+export { createGroupPaymentInputDTOSchema } from './createGroupPaymentInputDTOSchema'
+export {
+    createGroupPaymentBodySchema,
+    createGroupPaymentErrorSchema,
+    createGroupPaymentHeaderIdempotencyKeySchema,
+    createGroupPaymentHeadersSchema,
+    createGroupPaymentPathGroupIdSchema,
+    createGroupPaymentPathSchema,
+    createGroupPaymentResponseSchema,
+    createGroupPaymentStatus200Schema,
+    createGroupPaymentStatus201Schema,
+    createGroupPaymentStatus202Schema,
+    createGroupPaymentStatus401Schema,
+    createGroupPaymentStatus404Schema,
+    createGroupPaymentStatus409Schema,
+    createGroupPaymentStatus422Schema,
+} from './createGroupPaymentSchema'
 export {
     createRegistrationGroupBodySchema,
     createRegistrationGroupErrorSchema,
@@ -77,6 +94,8 @@ export {
     getSessionStatus200Schema,
     getSessionStatus401Schema,
 } from './getSessionSchema'
+export { groupPaymentRequestSchema } from './groupPaymentRequestSchema'
+export { groupPaymentResponseSchema } from './groupPaymentResponseSchema'
 export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
 export {

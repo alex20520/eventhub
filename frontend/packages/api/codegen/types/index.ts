@@ -1,4 +1,20 @@
 export type {
+    CreateGroupPaymentBody,
+    CreateGroupPaymentHeaders,
+    CreateGroupPaymentOptions,
+    CreateGroupPaymentPath,
+    CreateGroupPaymentResponse,
+    CreateGroupPaymentResponses,
+    CreateGroupPaymentStatus200,
+    CreateGroupPaymentStatus201,
+    CreateGroupPaymentStatus202,
+    CreateGroupPaymentStatus401,
+    CreateGroupPaymentStatus404,
+    CreateGroupPaymentStatus409,
+    CreateGroupPaymentStatus422,
+} from './CreateGroupPayment'
+export type { CreateGroupPaymentInputDTO } from './CreateGroupPaymentInputDTO'
+export type {
     CreateRegistrationGroupBody,
     CreateRegistrationGroupHeaders,
     CreateRegistrationGroupOptions,
@@ -76,6 +92,8 @@ export type {
     GetSessionStatus200Headers,
     GetSessionStatus401,
 } from './GetSession'
+export type { GroupPaymentRequest } from './GroupPaymentRequest'
+export type { GroupPaymentResponse } from './GroupPaymentResponse'
 export type { IdentityError } from './IdentityError'
 export type { LegacyEventNotFound } from './LegacyEventNotFound'
 export type {
@@ -136,6 +154,7 @@ export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'
 export { GetMyRegistrationLocale } from './GetMyRegistration'
 export { GetMyRegistrationGroupLocale } from './GetMyRegistrationGroup'
+export { GroupPaymentResponseStatusEnum } from './GroupPaymentResponse'
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'

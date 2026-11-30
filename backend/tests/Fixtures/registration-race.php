@@ -9,6 +9,7 @@ declare(strict_types=1);
  *   seat <sourceId> <email>                       — заявка на своё место
  *   group <sourceId> <authorEmail> <email>        — заявка от имени представителя
  *   capacity <sourceId> <capacity>                — импорт с объявленной вместимостью
+ *   payment <groupId> <clientKey> <authorId>      — попытка оплаты с отдельным клиентским ключом
  *
  * Процесс печатает READY, ждёт строку GO из stdin (общий барьер) и печатает
  * итог: OK, IMPORTED:<capacity> или REJECTED:<причина>.
@@ -17,11 +18,13 @@ declare(strict_types=1);
 use App\Event\ImportEvent;
 use App\Event\Integration\Bitrix\BitrixEventSource;
 use App\Event\SyncEvents;
+use App\Identity\Participant;
+use App\Kernel;
+use App\Payment\CreateGroupPayment;
 use App\Registration\CreateRegistration;
 use App\Registration\Exception\RegistrationRejected;
 use App\Registration\SeatParticipant;
 use Doctrine\DBAL\Connection;
-use App\Kernel;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -35,8 +38,12 @@ $sourceId = $argv[2] ?? '';
 $value = $argv[3] ?? '';
 $participantEmail = $argv[4] ?? $value;
 
-if ('' === $mode || '' === $sourceId || '' === $value || !in_array($mode, ['seat', 'group', 'capacity'], true)) {
-    fwrite(STDERR, "Usage: registration-race.php <seat|group|capacity> <sourceId> <email|capacity> [participantEmail]\n");
+if ('' === $mode || '' === $sourceId || '' === $value || !in_array($mode, ['seat', 'group', 'capacity', 'payment'], true)) {
+    fwrite(STDERR, "Usage: registration-race.php <seat|group|capacity|payment> <sourceId|groupId> <email|capacity|clientKey> [participantEmail|authorId] [idempotencyKey]\n");
+    exit(2);
+}
+if ('payment' === $mode && '' === ($argv[4] ?? '')) {
+    fwrite(STDERR, "Usage: registration-race.php payment <groupId> <clientKey> <authorId>\n");
     exit(2);
 }
 
@@ -56,7 +63,61 @@ if ("GO\n" !== fgets(STDIN)) {
 }
 
 try {
-    if ('seat' === $mode || 'group' === $mode) {
+    if ('payment' === $mode) {
+        $gatewayCalls = 0;
+        $gateway = new MockHttpClient(function (string $method, string $url, array $options) use ($connection, &$gatewayCalls): MockResponse {
+            if ($connection->isTransactionActive()) {
+                throw new RuntimeException('gateway call inside a database transaction');
+            }
+            $locked = (int) $connection->fetchOne(
+                "SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+                 WHERE c.relname = 'event_content' AND l.pid = pg_backend_pid() AND l.mode = 'RowShareLock'",
+            );
+            if (0 !== $locked) {
+                throw new RuntimeException('gateway call while holding the event row lock');
+            }
+            ++$gatewayCalls;
+            $body = json_decode((string) $options['body'], true, 512, JSON_THROW_ON_ERROR);
+            $id = 'gw-'.substr(hash('sha256', (string) $options['body']), 0, 12);
+
+            return new MockResponse(json_encode([
+                'id' => $id,
+                'status' => 'pending',
+                'paid' => false,
+                'amount' => $body['amount'],
+                'refunded_amount' => ['value' => '0.00', 'currency' => $body['amount']['currency']],
+                'description' => $body['description'],
+                'metadata' => $body['metadata'],
+                'confirmation' => ['type' => 'redirect', 'confirmation_url' => 'http://gateway.test/pay/'.$id],
+                'created_at' => '2026-11-30T09:00:00Z',
+                'expires_at' => '2026-11-30T10:00:00Z',
+                'test' => true,
+            ], JSON_THROW_ON_ERROR), ['http_code' => 200, 'response_headers' => ['content-type' => 'application/json']]);
+        });
+        $container->set('http_client', $gateway);
+        $payment = $container->get(CreateGroupPayment::class)->create(
+            new Participant((string) $argv[4], 'race-payment@example.org', ['ROLE_PARTICIPANT'], 'race', (new DateTimeImmutable('+1 hour'))->format(DATE_ATOM)),
+            $sourceId,
+            1,
+            $value,
+        );
+        $row = $connection->fetchAssociative(
+            "SELECT id::text AS payment_id, status, gateway_payment_id, idempotency_key, convert_from(request_body, 'UTF8') AS request_body
+             FROM payment WHERE group_id = ? ORDER BY attempt_number LIMIT 1",
+            [$sourceId],
+        );
+        fwrite(STDOUT, 'RESULT:'.json_encode([
+            'http' => $payment->statusCode,
+            'paymentId' => $payment->payment->paymentId,
+            'status' => $payment->payment->status,
+            'redirectUrl' => $payment->payment->redirectUrl,
+            'gatewayPaymentId' => $row['gateway_payment_id'] ?? null,
+            'gatewayKey' => $row['idempotency_key'] ?? null,
+            'requestBody' => $row['request_body'] ?? null,
+            'gatewayCalls' => $gatewayCalls,
+        ], JSON_THROW_ON_ERROR)."\n");
+        fwrite(STDOUT, 'OK:'.$payment->payment->paymentId."\n");
+    } elseif ('seat' === $mode || 'group' === $mode) {
         $authorEmail = strtolower($value);
         $authorId = $connection->fetchOne('SELECT id FROM identity_user WHERE normalized_email = ?', [$authorEmail]);
         $authorId = (string) ($authorId ?: $connection->fetchOne(

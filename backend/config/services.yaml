@@ -13,6 +13,12 @@ parameters:
     env(CODE_ATTEMPTS): "5"
     env(SESSION_TTL): "86400"
     env(DELIVERY_ATTEMPTS): "5"
+    env(PAYMENT_GATEWAY_URL): "http://gateway:8080"
+    env(PAYMENT_GATEWAY_SHOP_ID): "eventhub-shop"
+    env(PAYMENT_GATEWAY_SECRET): "test_secret_change_me"
+    env(PAYMENT_GATEWAY_TIMEOUT): "10"
+    env(PAYMENT_GATEWAY_RETURN_URL): ""
+    env(PAYMENT_GATEWAY_NOTIFICATION_URL): "http://api:8000/_internal/payment/notifications"
 
 services:
     # default configuration for services in *this* file

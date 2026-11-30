@@ -1,4 +1,18 @@
 export {
+    fakeCreateGroupPaymentBody,
+    fakeCreateGroupPaymentHeaders,
+    fakeCreateGroupPaymentPath,
+    fakeCreateGroupPaymentResponse,
+    fakeCreateGroupPaymentStatus200,
+    fakeCreateGroupPaymentStatus201,
+    fakeCreateGroupPaymentStatus202,
+    fakeCreateGroupPaymentStatus401,
+    fakeCreateGroupPaymentStatus404,
+    fakeCreateGroupPaymentStatus409,
+    fakeCreateGroupPaymentStatus422,
+} from './createCreateGroupPayment'
+export { fakeCreateGroupPaymentInputDto } from './createCreateGroupPaymentInputDTO'
+export {
     fakeCreateRegistrationGroupBody,
     fakeCreateRegistrationGroupHeaders,
     fakeCreateRegistrationGroupResponse,
@@ -55,6 +69,8 @@ export {
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
 } from './createGetSession'
+export { fakeGroupPaymentRequest } from './createGroupPaymentRequest'
+export { fakeGroupPaymentResponse } from './createGroupPaymentResponse'
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
 export {

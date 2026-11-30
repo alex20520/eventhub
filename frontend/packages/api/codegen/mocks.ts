@@ -2,6 +2,17 @@
 
 import type { FactoryOptions } from '../factory-options'
 export {
+    fakeCreateGroupPaymentBody,
+    fakeCreateGroupPaymentHeaders,
+    fakeCreateGroupPaymentInputDto,
+    fakeCreateGroupPaymentPath,
+    fakeCreateGroupPaymentStatus200,
+    fakeCreateGroupPaymentStatus201,
+    fakeCreateGroupPaymentStatus202,
+    fakeCreateGroupPaymentStatus401,
+    fakeCreateGroupPaymentStatus404,
+    fakeCreateGroupPaymentStatus409,
+    fakeCreateGroupPaymentStatus422,
     fakeCreateRegistrationGroupBody,
     fakeCreateRegistrationGroupHeaders,
     fakeCreateRegistrationGroupStatus200,
@@ -41,6 +52,8 @@ export {
     fakeGetMyRegistrationStatus404,
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
+    fakeGroupPaymentRequest,
+    fakeGroupPaymentResponse,
     fakeIdentityError,
     fakeLegacyEventNotFound,
     fakeListEventsPath,
@@ -110,6 +123,17 @@ export function fakeRevokeSessionRequest(_options: FactoryOptions = {}) {
     return {}
 }
 export { fakeRevokeSessionStatus401 as fakeRevokeSessionResponse401 } from './faker'
+import { fakeCreateGroupPaymentPath, fakeCreateGroupPaymentBody } from './faker'
+export function fakeCreateGroupPaymentRequest(options: FactoryOptions = {}) {
+    return { path: fakeCreateGroupPaymentPath(options), body: fakeCreateGroupPaymentBody(options) }
+}
+export { fakeCreateGroupPaymentStatus200 as fakeCreateGroupPaymentResponse200 } from './faker'
+export { fakeCreateGroupPaymentStatus201 as fakeCreateGroupPaymentResponse201 } from './faker'
+export { fakeCreateGroupPaymentStatus202 as fakeCreateGroupPaymentResponse202 } from './faker'
+export { fakeCreateGroupPaymentStatus401 as fakeCreateGroupPaymentResponse401 } from './faker'
+export { fakeCreateGroupPaymentStatus404 as fakeCreateGroupPaymentResponse404 } from './faker'
+export { fakeCreateGroupPaymentStatus409 as fakeCreateGroupPaymentResponse409 } from './faker'
+export { fakeCreateGroupPaymentStatus422 as fakeCreateGroupPaymentResponse422 } from './faker'
 import { fakeCreateRegistrationGroupBody } from './faker'
 export function fakeCreateRegistrationGroupRequest(options: FactoryOptions = {}) {
     return { body: fakeCreateRegistrationGroupBody(options) }

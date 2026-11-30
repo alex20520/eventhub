@@ -52,6 +52,9 @@ class Payment
     #[ORM\Column(name: 'gateway_payment_id', length: 64, nullable: true)]
     private ?string $gatewayPaymentId = null;
 
+    #[ORM\Column(name: 'redirect_url', length: 2048, nullable: true)]
+    private ?string $redirectUrl = null;
+
     #[ORM\Column(name: 'captured_at', type: DateTimeImmutableMicroType::NAME, precision: 6, nullable: true)]
     private ?\DateTimeImmutable $capturedAt = null;
 
@@ -192,11 +195,137 @@ class Payment
         );
     }
 
+    /**
+     * Records that the POST left EventHub without a usable answer.
+     *
+     * The stored key and body stay untouched: recovery replays them instead of
+     * starting an independent charge.
+     */
+    public function recordUncertainOutcome(\DateTimeImmutable $at): void
+    {
+        if (PaymentStatus::Created !== $this->status) {
+            throw new \LogicException('Only an attempt without an external outcome can become uncertain.');
+        }
+
+        $this->status = PaymentStatus::Uncertain;
+        $this->updatedAt = $at;
+    }
+
     /** Stops offering this attempt without changing its gateway facts. */
     public function releaseOffer(\DateTimeImmutable $at): void
     {
         $this->offered = false;
         $this->updatedAt = $at;
+    }
+
+    /**
+     * Stores a pending gateway payment and the link a payer may follow.
+     *
+     * The same external payment may be reported by a replay of the stored POST
+     * from another request, so an identical gateway id is accepted. A different
+     * id would mean two charges for one attempt and is rejected instead of
+     * overwriting the known payment.
+     */
+    public function recordGatewayPending(string $gatewayPaymentId, string $redirectUrl, \DateTimeImmutable $at): void
+    {
+        $this->linkGatewayPayment($gatewayPaymentId);
+        if (!in_array($this->status, [PaymentStatus::Created, PaymentStatus::Uncertain, PaymentStatus::Pending], true)) {
+            throw new \LogicException('Only an attempt without a final outcome can become pending.');
+        }
+
+        $this->status = PaymentStatus::Pending;
+        $this->redirectUrl = $redirectUrl;
+        $this->failureCode = null;
+        $this->failureMessage = null;
+        $this->failedAt = null;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Stores a success reported by the gateway creation call.
+     *
+     * This is only the external fact: accounting the single group success and
+     * confirming seats belong to the signed-notification and result-application
+     * steps. `accounted_at` therefore stays null here.
+     */
+    public function recordGatewaySucceeded(
+        string $gatewayPaymentId,
+        ?string $redirectUrl,
+        ?\DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $at,
+    ): void {
+        $this->linkGatewayPayment($gatewayPaymentId);
+        if (PaymentStatus::Failed === $this->status || PaymentStatus::Expired === $this->status) {
+            throw new \LogicException('A final refusal cannot become a success.');
+        }
+
+        $this->status = PaymentStatus::Succeeded;
+        $this->redirectUrl = $redirectUrl ?? $this->redirectUrl;
+        $this->capturedAt = $capturedAt ?? $this->capturedAt;
+        $this->succeededAt ??= $at;
+        $this->failureCode = null;
+        $this->failureMessage = null;
+        $this->failedAt = null;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Stores a definite cancellation fact of this attempt.
+     *
+     * A pending attempt may be canceled by the gateway; a captured success may
+     * not be downgraded by a repeated answer. The stored key and body stay
+     * untouched for diagnostics, but the attempt is no longer offered, so a
+     * deliberate new attempt can be started within the original hold.
+     */
+    public function recordGatewayDeclined(
+        ?string $gatewayPaymentId,
+        string $failureCode,
+        string $failureMessage,
+        bool $expired,
+        \DateTimeImmutable $at,
+    ): void {
+        if (null !== $gatewayPaymentId) {
+            $this->linkGatewayPayment($gatewayPaymentId);
+        }
+        if (PaymentStatus::Succeeded === $this->status) {
+            throw new \LogicException('A captured success cannot be declined by a repeated answer.');
+        }
+
+        $this->status = $expired ? PaymentStatus::Expired : PaymentStatus::Failed;
+        $this->failedAt = $at;
+        $this->failureCode = mb_substr($failureCode, 0, 64);
+        $this->failureMessage = mb_substr($failureMessage, 0, 500);
+        $this->offered = false;
+        $this->redirectUrl = null;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Keeps an unambiguous diagnostic trail for an outcome that cannot be
+     * trusted automatically. The first reason wins; later recovery may add a
+     * resolution without erasing it.
+     */
+    public function openReview(string $reason, \DateTimeImmutable $at): void
+    {
+        if (PaymentReviewStatus::NotRequired !== $this->reviewStatus) {
+            return;
+        }
+
+        $this->reviewStatus = PaymentReviewStatus::Open;
+        $this->reviewReason = mb_substr($reason, 0, 500);
+        $this->updatedAt = $at;
+    }
+
+    private function linkGatewayPayment(string $gatewayPaymentId): void
+    {
+        if ('' === $gatewayPaymentId || strlen($gatewayPaymentId) > 64) {
+            throw new \InvalidArgumentException('A gateway payment id is one to 64 characters.');
+        }
+        if (null !== $this->gatewayPaymentId && !hash_equals($this->gatewayPaymentId, $gatewayPaymentId)) {
+            throw new \LogicException('The attempt is already linked to another gateway payment.');
+        }
+
+        $this->gatewayPaymentId = $gatewayPaymentId;
     }
 
     public function getId(): string
@@ -263,6 +392,11 @@ class Payment
     public function getGatewayPaymentId(): ?string
     {
         return $this->gatewayPaymentId;
+    }
+
+    public function getRedirectUrl(): ?string
+    {
+        return $this->redirectUrl;
     }
 
     public function getCapturedAt(): ?\DateTimeImmutable

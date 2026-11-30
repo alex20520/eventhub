@@ -2,6 +2,7 @@
 import type { MockRoute } from '../mock-client'
 
 import {
+    fakeCreateGroupPaymentResponse200,
     fakeCreateRegistrationGroupResponse200,
     fakeCreateSessionResponse201,
     fakeGetEventResponse200,
@@ -48,6 +49,13 @@ export const mockRoutes = [
         operationId: 'revokeSession',
         tag: 'Identity',
         status: 204,
+    },
+    {
+        method: 'POST',
+        pattern: /^\/api\/v1\/registration-groups\/[^/]+\/payments$/,
+        operationId: 'createGroupPayment',
+        tag: 'Payments',
+        create: fakeCreateGroupPaymentResponse200,
     },
     {
         method: 'GET',

@@ -112,6 +112,30 @@ final readonly class SeatLedger implements Occupancy
         );
     }
 
+    /**
+     * Seats of one group that may still be paid at the given moment.
+     *
+     * The price is the saved per-seat snapshot, never the current event price.
+     *
+     * @return list<array{id: string, amount_minor: int, currency: ?string}>
+     */
+    public function payableSeatsForGroup(string $groupId, \DateTimeImmutable $at): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            "SELECT id::text AS id, price_amount_minor::text AS amount_minor, price_currency AS currency
+             FROM registration
+             WHERE group_id = ? AND status = 'pending_payment' AND hold_expires_at > ?
+             ORDER BY created_at, id",
+            [$groupId, self::timestamp($at)],
+        );
+
+        return array_map(static fn (array $row): array => [
+            'id' => (string) $row['id'],
+            'amount_minor' => (int) $row['amount_minor'],
+            'currency' => null === $row['currency'] ? null : (string) $row['currency'],
+        ], $rows);
+    }
+
     /** @return array{request_hash: string, response_snapshot: string}|null */
     public function findReplayKey(string $ownerId, string $operation, string $key): ?array
     {

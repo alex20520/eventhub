@@ -173,6 +173,31 @@ export const revokeSessionMutation = (
         (await revokeSession({ ...options, ...variables, throwOnError: true })).data,
 })
 import type {
+    CreateGroupPaymentOptions,
+    CreateGroupPaymentResponses,
+} from './types/CreateGroupPayment'
+
+import { createGroupPayment } from './clients/createGroupPayment'
+type CreateGroupPaymentError = Exclude<
+    RequestResult<CreateGroupPaymentResponses>['error'],
+    undefined
+>
+export const createGroupPaymentMutationKey = (
+    options: Partial<Options<CreateGroupPaymentOptions>> = {},
+) => createQueryKey('createGroupPayment', options, ['Payments'])
+export const createGroupPaymentMutation = (
+    options: Partial<Options<CreateGroupPaymentOptions>> = {},
+): UseMutationOptions<
+    RequestResult<CreateGroupPaymentResponses, true>['data'],
+    CreateGroupPaymentError,
+    Options<CreateGroupPaymentOptions>
+> => ({
+    mutationKey: createGroupPaymentMutationKey(options),
+    mutationFn: async (variables) =>
+        (await createGroupPayment({ ...options, ...variables, throwOnError: true })).data,
+})
+
+import type {
     CreateRegistrationGroupOptions,
     CreateRegistrationGroupResponses,
 } from './types/CreateRegistrationGroup'
