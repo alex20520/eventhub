@@ -13,6 +13,17 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_registration_group_event', columns: ['event_id', 'created_at'])]
 class RegistrationGroup
 {
+    /**
+     * Version of the composition that may be paid right now.
+     *
+     * A payment attempt snapshots the version it was offered for; a seat
+     * cancellation or another composition change starts a new version. The
+     * default keeps groups created before payments existed on their first
+     * version without touching their hold or seats.
+     */
+    #[ORM\Column(name: 'payment_version', type: Types::INTEGER, options: ['default' => 1])]
+    private int $paymentVersion = 1;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: Types::GUID)]
@@ -42,5 +53,10 @@ class RegistrationGroup
     public function getCreatedBy(): string
     {
         return $this->createdBy;
+    }
+
+    public function getPaymentVersion(): int
+    {
+        return $this->paymentVersion;
     }
 }
