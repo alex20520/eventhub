@@ -33,6 +33,12 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * rechecks the composition version, the offered attempt, the original hold
  * deadline and an already accounted success before a payable link is returned.
  *
+ * После смены состава ссылка прежней версии не предлагается: первый проход
+ * только снимает набор попыток, сверка идёт вне транзакции, а второй проход под
+ * блокировкой заново проверяет версию, срок, набор попыток и известную оплату.
+ * Снятие ссылки не заявляет отмену у шлюза и не стирает ключ, тело и внешние
+ * факты попытки.
+ *
  * Applying notifications, reading payment status, confirming seats and
  * background recovery are separate tasks and are not implemented here.
  */
@@ -44,6 +50,7 @@ final class CreateGroupPayment
     public function __construct(
         private readonly ManagerRegistry $registry,
         private readonly PaymentRepository $payments,
+        private readonly ReconcilePaymentAttempts $reconcile,
         private readonly GatewayClient $gateway,
         #[Autowire(env: 'PAYMENT_GATEWAY_RETURN_URL')]
         private readonly string $returnUrl,
@@ -54,49 +61,72 @@ final class CreateGroupPayment
 
     public function create(Participant $user, string $groupId, int $paymentVersion, ?string $clientKey): GroupPaymentResult
     {
-        $prepared = $this->prepare($user, $groupId, $paymentVersion, $clientKey);
-        $attempt = $this->attempt($prepared->paymentId);
-
-        if (in_array($attempt->getStatus(), [PaymentStatus::Created, PaymentStatus::Uncertain], true)) {
-            try {
-                $gatewayPayment = $this->gateway->create(
-                    $attempt->getIdempotencyKey(),
-                    $attempt->getRequestBody(),
-                    $attempt->getAmountMinor(),
-                    $attempt->getCurrency(),
-                    [
-                        'order_id' => $attempt->getGroup()->getId(),
-                        'payment_attempt_id' => $attempt->getId(),
-                        'payment_version' => (string) $attempt->getPaymentVersion(),
-                    ],
-                );
-            } catch (GatewayOutcomeUnknown) {
-                $this->markUnknown($prepared->paymentId, null);
-
-                return $this->present($prepared->paymentId, $prepared->createdHere);
-            } catch (GatewayHttpRejection $rejection) {
-                // A 4xx answer to a send or replay does not prove that an earlier
-                // POST did not commit. Keep the attempt, its key and its body.
-                $this->markUnknown($prepared->paymentId, 'gateway_http_rejection_'.$rejection->httpStatus.': '.$rejection->getMessage());
-
-                return $this->present($prepared->paymentId, $prepared->createdHere);
-            } catch (GatewayProtocolViolation $violation) {
-                $this->markUnknown($prepared->paymentId, 'gateway_protocol_violation: '.$violation->getMessage());
-
-                return $this->present($prepared->paymentId, $prepared->createdHere);
-            }
-            $this->storeGatewayPayment($prepared->paymentId, $gatewayPayment);
+        $decision = $this->decide($user, $groupId, $paymentVersion, $clientKey, null);
+        if (null !== $decision->attempt) {
+            return $this->continueAttempt($decision->attempt);
+        }
+        if (null !== $decision->waitingAttemptId) {
+            return $this->present($decision->waitingAttemptId, false);
         }
 
-        return $this->present($prepared->paymentId, $prepared->createdHere);
+        // Сверка прежних попыток идёт вне транзакции и вне блокировки мероприятия.
+        $waiting = $this->reconcileSuperseded($decision->unresolvedAttemptIds);
+        if (null !== $waiting) {
+            return $this->present($waiting, false);
+        }
+        $frontier = $decision->frontier;
+        if (null === $frontier) {
+            throw new \LogicException('The replacement decision carries no attempt frontier.');
+        }
+        $allocated = $this->decide($user, $groupId, $paymentVersion, $clientKey, $frontier);
+        if (null !== $allocated->attempt) {
+            return $this->continueAttempt($allocated->attempt);
+        }
+        if (null === $allocated->waitingAttemptId) {
+            throw new \LogicException('The replacement decision neither created nor blocked an attempt.');
+        }
+
+        return $this->present($allocated->waitingAttemptId, false);
     }
 
     /**
-     * Stores the attempt (or finds the operation's original attempt) and commits
-     * before any external call. No gateway I/O happens under this transaction.
+     * Сверяет прежние незавершённые попытки группы со шлюзом.
+     *
+     * Возвращает попытку, которую нельзя заменять: исход не доказан, ответ
+     * противоречит сохранённым фактам или оплата уже найдена. Только проверенные
+     * `pending`/`succeeded` или окончательный отказ разрешают замену, причём
+     * найденный успех отсекается отдельной проверкой перед выдачей.
+     *
+     * @param list<string> $paymentIds
      */
-    private function prepare(Participant $user, string $groupId, int $paymentVersion, ?string $clientKey): PreparedPaymentAttempt
+    private function reconcileSuperseded(array $paymentIds): ?string
     {
+        foreach ($paymentIds as $paymentId) {
+            if (!$this->reconcile->isResolved($this->reconcile->reconcileAttempt($paymentId))) {
+                return $paymentId;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Один проход решения под общей блокировкой мероприятия.
+     *
+     * Без ожидаемого отпечатка попытка не создаётся: проход только проверяет
+     * доступность оплаты и сообщает, какие попытки нужно сверить. С отпечатком
+     * проход перепроверяет версию, исходный срок, состав, известный успех и
+     * неизменность набора попыток, прежде чем сохранить единственную
+     * предлагаемую попытку текущей версии. Ни один запрос к шлюзу здесь не
+     * выполняется.
+     */
+    private function decide(
+        Participant $user,
+        string $groupId,
+        int $paymentVersion,
+        ?string $clientKey,
+        ?string $expectedFrontier,
+    ): PaymentOfferDecision {
         if (1 !== preg_match(self::UUID, $groupId)) {
             throw PaymentRejected::notFound();
         }
@@ -139,7 +169,7 @@ final class CreateGroupPayment
                         }
                         $connection->commit();
 
-                        return new PreparedPaymentAttempt($paymentId, false);
+                        return PaymentOfferDecision::attempt(new PreparedPaymentAttempt($paymentId, false));
                     }
                 }
 
@@ -149,6 +179,13 @@ final class CreateGroupPayment
                 }
                 if ($this->payments->hasAccountedSuccess($groupId)) {
                     throw PaymentRejected::alreadyAccounted();
+                }
+                $knownSuccess = $this->payments->knownSuccessAttemptId($groupId);
+                if (null !== $knownSuccess) {
+                    // Известный успех уже оплаченной попытки не заменяется новой ссылкой.
+                    $connection->commit();
+
+                    return PaymentOfferDecision::waiting($knownSuccess);
                 }
                 $offered = $this->payments->offeredAttemptId($groupId, $currentVersion);
                 if (null !== $offered) {
@@ -162,9 +199,10 @@ final class CreateGroupPayment
                     }
                     $connection->commit();
 
-                    return new PreparedPaymentAttempt($offered, false);
+                    return PaymentOfferDecision::attempt(new PreparedPaymentAttempt($offered, false));
                 }
 
+                $facts = $this->payments->attemptFacts($groupId);
                 $holdExpiresAt = null === $group['hold_expires_at'] ? null : new \DateTimeImmutable((string) $group['hold_expires_at']);
                 if (null === $holdExpiresAt) {
                     throw PaymentRejected::notAvailable('free');
@@ -172,10 +210,24 @@ final class CreateGroupPayment
                 if ($holdExpiresAt <= $now) {
                     throw PaymentRejected::notAvailable('hold_expired');
                 }
-
                 $seats = $ledger->payableSeatsForGroup($groupId, $now);
                 if ([] === $seats) {
                     throw PaymentRejected::notAvailable('no_pending_seats');
+                }
+
+                if (null === $expectedFrontier) {
+                    $connection->commit();
+
+                    return PaymentOfferDecision::replacement(self::unresolvedAttemptIds($facts), self::attemptFrontier($facts));
+                }
+                // После сверки `pending` — проверенный живой факт, а `created` и
+                // `uncertain` по-прежнему не доказывают отсутствие оплаты. Другой
+                // набор попыток означает, что сверка описывает уже не это состояние.
+                $unknown = self::attemptIdsWith($facts, [PaymentStatus::Created->value, PaymentStatus::Uncertain->value]);
+                if ([] !== $unknown || !hash_equals($expectedFrontier, self::attemptFrontier($facts))) {
+                    $connection->commit();
+
+                    return PaymentOfferDecision::waiting(self::visibleAttemptId($facts) ?? throw new \LogicException('No attempt explains the stale reconciliation.'));
                 }
 
                 $lines = [];
@@ -229,7 +281,7 @@ final class CreateGroupPayment
                 $em->flush();
                 $connection->commit();
 
-                return new PreparedPaymentAttempt($paymentId, true);
+                return PaymentOfferDecision::attempt(new PreparedPaymentAttempt($paymentId, true));
             } catch (\Throwable $error) {
                 if ($connection->isTransactionActive()) {
                     $connection->rollBack();
@@ -246,6 +298,118 @@ final class CreateGroupPayment
         }
 
         throw new \LogicException('Payment preparation did not settle.');
+    }
+
+    /** Продолжает сохранённую попытку: повторяет неизвестный POST и показывает сохранённые факты. */
+    private function continueAttempt(PreparedPaymentAttempt $prepared): GroupPaymentResult
+    {
+        $attempt = $this->attempt($prepared->paymentId);
+
+        if (in_array($attempt->getStatus(), [PaymentStatus::Created, PaymentStatus::Uncertain], true)) {
+            try {
+                $gatewayPayment = $this->gateway->create(
+                    $attempt->getIdempotencyKey(),
+                    $attempt->getRequestBody(),
+                    $attempt->getAmountMinor(),
+                    $attempt->getCurrency(),
+                    [
+                        'order_id' => $attempt->getGroup()->getId(),
+                        'payment_attempt_id' => $attempt->getId(),
+                        'payment_version' => (string) $attempt->getPaymentVersion(),
+                    ],
+                );
+            } catch (GatewayOutcomeUnknown) {
+                $this->markUnknown($prepared->paymentId, null);
+
+                return $this->present($prepared->paymentId, $prepared->createdHere);
+            } catch (GatewayHttpRejection $rejection) {
+                // Ответ 4xx на отправку или повтор не доказывает, что прежний POST
+                // не прошёл. Попытку, её ключ и тело сохраняем.
+                $this->markUnknown($prepared->paymentId, 'gateway_http_rejection_'.$rejection->httpStatus.': '.$rejection->getMessage());
+
+                return $this->present($prepared->paymentId, $prepared->createdHere);
+            } catch (GatewayProtocolViolation $violation) {
+                $this->markUnknown($prepared->paymentId, 'gateway_protocol_violation: '.$violation->getMessage());
+
+                return $this->present($prepared->paymentId, $prepared->createdHere);
+            }
+            $this->storeGatewayPayment($prepared->paymentId, $gatewayPayment);
+        }
+
+        return $this->present($prepared->paymentId, $prepared->createdHere);
+    }
+
+    /**
+     * Попытки, исход которых ещё не установлен: `created` (POST мог не уйти),
+     * `uncertain` (ответ неизвестен) и `pending` (ссылка может быть оплачена).
+     *
+     * @param list<array{id: string, payment_version: int, status: string, gateway_payment_id: ?string}> $facts
+     *
+     * @return list<string>
+     */
+    private static function unresolvedAttemptIds(array $facts): array
+    {
+        return self::attemptIdsWith($facts, [PaymentStatus::Created->value, PaymentStatus::Uncertain->value, PaymentStatus::Pending->value]);
+    }
+
+    /**
+     * @param list<array{id: string, payment_version: int, status: string, gateway_payment_id: ?string}> $facts
+     * @param list<string>                                                                                     $statuses
+     *
+     * @return list<string>
+     */
+    private static function attemptIdsWith(array $facts, array $statuses): array
+    {
+        $ids = [];
+        foreach ($facts as $attempt) {
+            if (in_array($attempt['status'], $statuses, true)) {
+                $ids[] = $attempt['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Отпечаток набора попыток группы: идентификаторы и версии состава.
+     *
+     * Статусы и внешние ID не входят: их законно меняет собственная сверка, а
+     * снятие ссылки не меняет денег. Появившаяся или исчезнувшая попытка делает
+     * результат сверки устаревшим.
+     *
+     * @param list<array{id: string, payment_version: int, status: string, gateway_payment_id: ?string}> $facts
+     */
+    private static function attemptFrontier(array $facts): string
+    {
+        $frontier = array_map(static fn (array $fact): array => [$fact['id'], $fact['payment_version']], $facts);
+
+        return hash('sha256', json_encode($frontier, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Наиболее существенный сохранённый факт группы: успех, затем неразрешённая
+     * попытка, иначе последняя. Тем же приоритетом отвечает чтение статуса.
+     *
+     * @param list<array{id: string, payment_version: int, status: string, gateway_payment_id: ?string}> $facts
+     */
+    private static function visibleAttemptId(array $facts): ?string
+    {
+        $selected = null;
+        $rank = -1;
+        foreach ($facts as $attempt) {
+            $attemptRank = match ($attempt['status']) {
+                PaymentStatus::Succeeded->value => 3,
+                PaymentStatus::Created->value, PaymentStatus::Uncertain->value => 2,
+                PaymentStatus::Pending->value => 1,
+                default => 0,
+            };
+            if ($attemptRank >= $rank) {
+                $selected = $attempt['id'];
+                $rank = $attemptRank;
+            }
+        }
+
+        return $selected;
     }
 
     private function requestKey(
@@ -346,6 +510,15 @@ final class CreateGroupPayment
     {
         $output = $this->withLockedAttempt($paymentId, function (Payment $payment, \DateTimeImmutable $now, array $group, bool $accounted): GroupPaymentOutputDTO {
             $payable = $this->isCurrentPayable($payment, $group, $now, $accounted);
+            if (!$payable
+                && PaymentStatus::Pending === $payment->getStatus()
+                && $payment->isOffered()
+                && ($accounted || $this->hasKnownSuccess($group))
+            ) {
+                // Оплата группы стала известна после отправки POST: ссылку снимаем,
+                // а попытку, ключ и тело сохраняем для позднего результата.
+                $payment->releaseOffer($now);
+            }
             $redirectUrl = $payable && PaymentStatus::Pending === $payment->getStatus() ? $payment->getRedirectUrl() : null;
 
             return new GroupPaymentOutputDTO(
@@ -372,16 +545,28 @@ final class CreateGroupPayment
         return new GroupPaymentResult($output, $statusCode);
     }
 
-    /** @param array<string, mixed> $group */
+    /**
+     * Ссылку предлагает только попытка текущей версии при действующем сроке и
+     * без учтённой или известной оплаты группы.
+     *
+     * @param array<string, mixed> $group
+     */
     private function isCurrentPayable(Payment $payment, array $group, \DateTimeImmutable $now, bool $accounted): bool
     {
         $holdExpiresAt = null === $group['hold_expires_at'] ? null : new \DateTimeImmutable((string) $group['hold_expires_at']);
 
         return !$accounted
+            && !$this->hasKnownSuccess($group)
             && $payment->isOffered()
             && $payment->getPaymentVersion() === (int) $group['payment_version']
             && null !== $holdExpiresAt
             && $holdExpiresAt > $now;
+    }
+
+    /** @param array<string, mixed> $group */
+    private function hasKnownSuccess(array $group): bool
+    {
+        return null !== $this->payments->knownSuccessAttemptId((string) $group['id']);
     }
 
     /**

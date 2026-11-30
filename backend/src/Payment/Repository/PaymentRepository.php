@@ -28,6 +28,58 @@ final readonly class PaymentRepository
         return false === $row ? null : $row;
     }
 
+    /**
+     * Попытки группы по порядку номеров для одного решения.
+     *
+     * Флаг предложения не читается: снятие ссылки не меняет денег и не делает
+     * результат сверки устаревшим.
+     *
+     * @return list<array{id: string, payment_version: int, status: string, gateway_payment_id: ?string}>
+     */
+    public function attemptFacts(string $groupId): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT id::text AS id, payment_version, status, gateway_payment_id
+             FROM payment WHERE group_id = ? ORDER BY attempt_number',
+            [$groupId],
+        );
+
+        return array_map(static fn (array $row): array => [
+            'id' => (string) $row['id'],
+            'payment_version' => (int) $row['payment_version'],
+            'status' => (string) $row['status'],
+            'gateway_payment_id' => null === $row['gateway_payment_id'] ? null : (string) $row['gateway_payment_id'],
+        ], $rows);
+    }
+
+    /**
+     * Попытка группы, успех которой уже известен: сохранённый `succeeded` или
+     * принятое подписанное уведомление об успехе, которое ещё ждёт применения.
+     *
+     * Пока такой факт есть, новая ссылка не предлагается, даже если оплата ещё
+     * не учтена. Приоритет совпадает с выбором видимого факта в чтении статуса.
+     */
+    public function knownSuccessAttemptId(string $groupId): ?string
+    {
+        $id = $this->connection->fetchOne(
+            "SELECT p.id::text FROM payment p
+             WHERE p.group_id = ?
+               AND (p.status = 'succeeded'
+                   OR EXISTS (
+                       SELECT 1 FROM payment_webhook w
+                       WHERE w.event_type = 'payment.succeeded'
+                         AND (w.payment_id = p.id
+                             OR (w.payment_id IS NULL AND p.gateway_payment_id IS NOT NULL
+                                 AND w.gateway_payment_id = p.gateway_payment_id))
+                   ))
+             ORDER BY p.attempt_number DESC
+             LIMIT 1",
+            [$groupId],
+        );
+
+        return false === $id ? null : (string) $id;
+    }
+
     public function hasAccountedSuccess(string $groupId): bool
     {
         return false !== $this->connection->fetchOne(

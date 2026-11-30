@@ -38,6 +38,10 @@ use Doctrine\Persistence\ManagerRegistry;
  * Восстановление не меняет сроки брони и места, не подтверждает участников.
  * Оно сохраняет только факты шлюза для последующего применения единственного
  * успеха группы обработчиком подписанных уведомлений.
+ *
+ * Помимо очереди {@see reconcile()} сервис сверяет поимённо заданные попытки:
+ * перед заменой предложения после смены состава нужны именно прежние попытки
+ * этой группы, а не произвольная порция общей очереди.
  */
 final class ReconcilePaymentAttempts
 {
@@ -61,13 +65,27 @@ final class ReconcilePaymentAttempts
     {
         $results = [];
         foreach ($this->attempts->unfinishedAttemptIds($limit) as $paymentId) {
-            $results[] = $this->reconcileOne($paymentId);
+            $results[] = $this->reconcileAttempt($paymentId);
         }
 
         return $results;
     }
 
-    private function reconcileOne(string $paymentId): PaymentRecovery
+    /**
+     * Проверяет, доказала ли сверка отсутствие неразрешённого исхода.
+     *
+     * `recovered` — факт шлюза сохранён, в том числе без изменения известных
+     * данных. Ожидание по уже окончательной попытке тоже означает, что
+     * сверять больше нечего. Остальные результаты оставляют исход неизвестным.
+     */
+    public function isResolved(PaymentRecovery $recovery): bool
+    {
+        return PaymentRecoveryOutcome::Recovered === $recovery->outcome
+            || (PaymentRecoveryOutcome::Waiting === $recovery->outcome && self::WAITING_FINAL === $recovery->reason);
+    }
+
+    /** Сверяет одну указанную попытку вне транзакции и общей блокировки мероприятия. */
+    public function reconcileAttempt(string $paymentId): PaymentRecovery
     {
         $attempt = $this->attempts->attempt($paymentId);
         if (null === $attempt) {
