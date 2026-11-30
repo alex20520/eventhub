@@ -69,21 +69,14 @@ final readonly class PaymentRepository
     }
 
     /**
-     * The immutable seat snapshot of one attempt together with the seat state.
-     *
-     * Both the offered price and the stored seat price are returned so the
-     * application can prove they still agree instead of trusting either alone.
-     * The group, the event and the original deadline of each seat are returned
-     * too: membership and an actually active reservation are verified against
-     * locked rows, not inferred from a price or a status alone.
-     *
-     * @return list<array{registration_id: string, group_id: string, event_id: string, status: string, hold_expires_at: ?string, seat_amount_minor: int, seat_currency: ?string, snapshot_amount_minor: int}>
+     * @return list<array{registration_id: string, group_id: string, event_id: string, status: string, hold_expires_at: ?string, normalized_email: string, seat_amount_minor: int, seat_currency: ?string, snapshot_amount_minor: int}>
      */
     public function attemptSeats(string $paymentId): array
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT r.id::text AS registration_id, r.group_id::text AS group_id, r.event_id, r.status,
-                    r.hold_expires_at::text AS hold_expires_at, r.price_amount_minor::text AS seat_amount_minor,
+                    r.hold_expires_at::text AS hold_expires_at, r.normalized_email,
+                    r.price_amount_minor::text AS seat_amount_minor,
                     r.price_currency AS seat_currency, b.price_amount_minor::text AS snapshot_amount_minor
              FROM payment_breakdown b JOIN registration r ON r.id = b.registration_id
              WHERE b.payment_id = ?
@@ -97,6 +90,7 @@ final readonly class PaymentRepository
             'event_id' => (string) $row['event_id'],
             'status' => (string) $row['status'],
             'hold_expires_at' => null === $row['hold_expires_at'] ? null : (string) $row['hold_expires_at'],
+            'normalized_email' => (string) $row['normalized_email'],
             'seat_amount_minor' => (int) $row['seat_amount_minor'],
             'seat_currency' => null === $row['seat_currency'] ? null : (string) $row['seat_currency'],
             'snapshot_amount_minor' => (int) $row['snapshot_amount_minor'],

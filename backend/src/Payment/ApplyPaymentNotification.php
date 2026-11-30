@@ -14,6 +14,7 @@ use App\Registration\Entity\RegistrationHistory;
 use App\Registration\LockedEvent;
 use App\Registration\RegistrationStatus;
 use App\Registration\Repository\SeatLedger;
+use App\Registration\RepresentativeLimit;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
@@ -21,74 +22,34 @@ use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\SerializerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-/**
- * Applies one accepted signed notification to an active paid reservation.
- *
- * The accepted inbox row is the only input: a browser return, an unsigned
- * creation answer or a stored `pending` status never confirms anything. One
- * answer is applied per call, and the whole transition is one database
- * transaction under the same event row lock registration, import, cancellation
- * and payment creation already use. Locks are always taken in the same order —
- * event row, then payment attempt, then notification — so no path can invert the
- * order and two workers cannot interleave a money and a seat transition.
- *
- * Inside that transaction the attempt, its immutable seat snapshot, the group
- * composition version, the group's and every seat's original deadline and the
- * group's accounted success are re-read and revalidated against the signed bytes
- * before anything is written. A repeated success therefore finds the same
- * accounted attempt and adds nothing, an outdated refusal cannot undo a captured
- * success, and a valid capture of a reservation that is still active right now
- * confirms seats that were already held — no new occupancy, no new hold and no
- * second email slot is taken.
- *
- * Work owned by a later task stays pending instead of being guessed: a capture
- * outside the original hold or after the start, a reservation whose group or
- * seat deadline has already passed by the processing instant, a changed paid
- * composition, a seat that was already released and every refund result are kept
- * durable in the inbox for the late-capture, composition, refund and
- * competing-payment rules. A timely capture remains valid evidence even when its
- * delivery arrives after the hold, but it is revalidated under 2.1 before any
- * seat is confirmed. A refund result touches nothing but its own inbox row, so it
- * takes no event or payment lock and cannot invert that order. Nothing here calls
- * the gateway or SMTP, so no external system is involved in this transaction.
- */
 final class ApplyPaymentNotification
 {
-    /** More than one attempt of the group could have charged the payer. */
     public const string DEFERRED_COMPETING_ATTEMPT = 'competing_attempt_requires_task_3_2';
 
-    /** The capture happened after the original hold or after the event started. */
     public const string DEFERRED_LATE_CAPTURE = 'late_capture_requires_task_2_1';
 
-    /** The group or a seat is no longer held at processing time. */
     public const string DEFERRED_EXPIRED_HOLD = 'hold_expired_requires_task_2_1';
 
-    /** A seat of the attempt is no longer reserved, so restoration rules apply. */
     public const string DEFERRED_RELEASED_SEAT = 'released_seat_requires_task_2_1';
 
-    /** The paid composition of the group changed after this attempt was offered. */
     public const string DEFERRED_COMPOSITION_CHANGED = 'composition_changed_requires_task_3_1';
 
-    /** Refund results are applied by the refund task, not here. */
     public const string DEFERRED_REFUND = 'refund_application_requires_task_2_7';
 
     public function __construct(
         private readonly ManagerRegistry $registry,
         private readonly PaymentRepository $payments,
         private readonly PaymentWebhookInbox $inbox,
+        private readonly ReserveRefundIntent $refunds,
         private readonly EmailQueue $emails,
         private readonly SerializerInterface $serializer,
         private readonly ValidatorInterface $validator,
     ) {
     }
 
-    /**
-     * Applies the next eligible accepted notification, or reports that none is
-     * waiting. The caller decides how often to repeat this bounded step.
-     */
     public function applyNext(): ?PaymentApplication
     {
-        $candidate = $this->inbox->nextPending();
+        $candidate = $this->inbox->nextPending(self::legacyDeferrals());
         if (null === $candidate) {
             return null;
         }
@@ -167,7 +128,12 @@ final class ApplyPaymentNotification
             return new PaymentApplication($row['gateway_event_id'], PaymentApplicationOutcome::Duplicate, 'claimed_by_another_worker');
         }
         if (null !== $row['result'] && str_starts_with($row['result'], 'deferred:')) {
-            return new PaymentApplication($row['gateway_event_id'], PaymentApplicationOutcome::Deferred, mb_substr($row['result'], strlen('deferred:')));
+            $deferral = mb_substr($row['result'], strlen('deferred:'));
+            if (!in_array($deferral, self::legacyDeferrals(), true)) {
+                // Строка ждёт правило другой задачи: её решение не подменяется.
+                return new PaymentApplication($row['gateway_event_id'], PaymentApplicationOutcome::Deferred, $deferral);
+            }
+            // Строка ждала правил 2.1: они поставлены, обрабатываем как обычную.
         }
 
         $this->verifyAgainstLockedAttempt($payment, $context, $notification);
@@ -181,18 +147,6 @@ final class ApplyPaymentNotification
     }
 
     /**
-     * Confirms the already reserved seats of one accounted success.
-     *
-     * Every check runs before any write: the group may not already count another
-     * success, no other attempt may still charge, the stored capture instant may
-     * not contradict this report, the capture must precede both the original hold
-     * deadline and the start, the group's paid composition and hold must still be
-     * the ones this attempt was offered for, and every snapshot seat must belong
-     * to this group and event, still be pending with its saved price and currency
-     * and still have a live deadline at the processing instant. Only then does the
-     * payment become the single accounted success, each seat is confirmed with its
-     * history entry and the existing registration letters are queued once.
-     *
      * @param array{id: string, gateway_event_id: string, received_at: string} $row
      * @param array{group_id: string, event_id: string}                     $context
      */
@@ -207,6 +161,7 @@ final class ApplyPaymentNotification
     ): PaymentApplication {
         $groupId = (string) $context['group_id'];
         $capturedAt = $notification->capturedAt ?? throw PaymentApplicationRejected::invalidDocument();
+        $gatewayPaymentId = $notification->gatewayPaymentId ?? throw PaymentApplicationRejected::invalidDocument();
         $now = $event->now;
 
         $accounted = $this->payments->accountedPaymentId($groupId);
@@ -214,62 +169,168 @@ final class ApplyPaymentNotification
             return $this->deferred($row, self::DEFERRED_COMPETING_ATTEMPT);
         }
         if (null !== $payment->getCapturedAt() && !$payment->capturedAtIs($capturedAt)) {
-            // The stored capture of this gateway payment is a fact, not a value
-            // to average: a contradicting report changes no money, seat or
-            // letter and leaves a review trail instead.
+            // Противоречащее время списания не усредняется, а остаётся на разбор.
             return $this->conflicted($row, $payment, $now);
         }
         if (null !== $accounted) {
             return $this->processed($row, 'already_accounted', PaymentApplicationOutcome::Duplicate);
         }
         if ($this->payments->anotherAttemptMayHaveCharged($groupId, $payment->getId())) {
-            // Choosing the single counted charge between attempts is a later
-            // decision; until then this success is kept, not applied.
+            // Выбор единственного учитываемого списания — задача 3.2.
             return $this->deferred($row, self::DEFERRED_COMPETING_ATTEMPT);
         }
-        // The capture instant decides, not the moment this delivery is
-        // processed: a timely capture stays valid when its notification arrives
-        // later. Restoration after the hold or after the start follows 2.1.
-        if ($capturedAt >= $payment->getHoldExpiresAt() || $capturedAt >= $event->startsAt) {
-            return $this->deferred($row, self::DEFERRED_LATE_CAPTURE);
-        }
 
-        // This path confirms a reservation that is still active right now. The
-        // group, its paid composition and every seat are re-read under the event
-        // lock: a hold that has already passed is released even when no worker
-        // changed the stored status, and confirming it here would need the
-        // restoration rules (capacity, email, limit) of task 2.1.
         $group = $this->payments->group($groupId);
         if (null === $group) {
             throw PaymentApplicationRejected::groupNotFound();
         }
-        if ((int) $group['payment_version'] !== $payment->getPaymentVersion()) {
-            return $this->deferred($row, self::DEFERRED_COMPOSITION_CHANGED);
-        }
-        if (!$this->holdIsActive($group['hold_expires_at'], $now)) {
-            return $this->deferred($row, self::DEFERRED_EXPIRED_HOLD);
-        }
-
         $seats = $this->payments->attemptSeats($payment->getId());
         $this->verifiedSnapshot($seats, $payment, $groupId, $event->sourceId);
+
+        $hasCancelledSeat = false;
         foreach ($seats as $seat) {
-            if (RegistrationStatus::PendingPayment->value !== $seat['status']) {
-                // A cancelled or released seat is never confirmed or restored here.
-                return $this->deferred($row, self::DEFERRED_RELEASED_SEAT);
+            if (RegistrationStatus::Cancelled->value === $seat['status']) {
+                $hasCancelledSeat = true;
+                break;
             }
-            if (!$this->holdIsActive($seat['hold_expires_at'], $now)) {
-                return $this->deferred($row, self::DEFERRED_EXPIRED_HOLD);
+        }
+        if ((int) $group['payment_version'] !== $payment->getPaymentVersion() && !$hasCancelledSeat) {
+            // Смена состава без отмены места — правило задачи 3.1.
+            return $this->deferred($row, self::DEFERRED_COMPOSITION_CHANGED);
+        }
+
+        $receivedAt = new \DateTimeImmutable($row['received_at']);
+        if ($capturedAt >= $event->startsAt) {
+            return $this->refundWholePayment($row, $payment, $capturedAt, $receivedAt, $now, $gatewayPaymentId);
+        }
+        if ($capturedAt >= $payment->getHoldExpiresAt() && $now >= $event->startsAt) {
+            return $this->refundReleasedSeats($row, $payment, $capturedAt, $receivedAt, $now, $seats, $gatewayPaymentId);
+        }
+
+        return $this->confirmOrRestore(
+            $row,
+            $payment,
+            $event,
+            $groupId,
+            (string) $group['created_by'],
+            $seats,
+            $manager,
+            $ledger,
+            $capturedAt,
+            $receivedAt,
+            $now,
+            $gatewayPaymentId,
+        );
+    }
+
+    /** @param array{id: string, gateway_event_id: string, received_at: string} $row */
+    private function refundWholePayment(
+        array $row,
+        Payment $payment,
+        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $receivedAt,
+        \DateTimeImmutable $now,
+        string $gatewayPaymentId,
+    ): PaymentApplication {
+        $payment->applySignedSuccess($gatewayPaymentId, $capturedAt, $receivedAt, $now);
+        $payment->markAccounted($now);
+        $this->refunds->reserve(new RefundRequest(
+            $payment->getId(),
+            RefundReason::CaptureAfterStart,
+            null,
+            $payment->getAmountMinor(),
+        ));
+
+        return $this->processed($row, 'refund_reserved_capture_after_start', PaymentApplicationOutcome::Applied);
+    }
+
+    /**
+     * @param array{id: string, gateway_event_id: string, received_at: string} $row
+     * @param list<array{registration_id: string, status: string, snapshot_amount_minor: int}> $seats
+     */
+    private function refundReleasedSeats(
+        array $row,
+        Payment $payment,
+        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $receivedAt,
+        \DateTimeImmutable $now,
+        array $seats,
+        string $gatewayPaymentId,
+    ): PaymentApplication {
+        $payment->applySignedSuccess($gatewayPaymentId, $capturedAt, $receivedAt, $now);
+        $payment->markAccounted($now);
+
+        $refunded = 0;
+        foreach ($seats as $seat) {
+            if (RegistrationStatus::Cancelled->value === $seat['status']) {
+                continue;
             }
+            $refunded += $this->reserveSeatRefund($payment, $seat);
+        }
+
+        return $this->processed($row, 'refund_reserved_'.$refunded.'_seats_after_start', PaymentApplicationOutcome::Applied);
+    }
+
+    /**
+     * @param array{id: string, gateway_event_id: string, received_at: string} $row
+     * @param list<array{registration_id: string, status: string, hold_expires_at: ?string, normalized_email: string, snapshot_amount_minor: int}> $seats
+     */
+    private function confirmOrRestore(
+        array $row,
+        Payment $payment,
+        LockedEvent $event,
+        string $groupId,
+        string $authorId,
+        array $seats,
+        EntityManagerInterface $manager,
+        SeatLedger $ledger,
+        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable $receivedAt,
+        \DateTimeImmutable $now,
+        string $gatewayPaymentId,
+    ): PaymentApplication {
+        $held = [];
+        $released = [];
+        foreach ($seats as $seat) {
+            if (RegistrationStatus::Cancelled->value === $seat['status']) {
+                continue;
+            }
+            $occupies = RegistrationStatus::Confirmed->value === $seat['status']
+                || (RegistrationStatus::PendingPayment->value === $seat['status'] && $this->holdIsActive($seat['hold_expires_at'], $now));
+            if ($occupies) {
+                $held[] = $seat;
+            } else {
+                $released[] = $seat;
+            }
+        }
+
+        if ([] !== $held && [] !== $released) {
+            // Снимок исходных сроков противоречив: часть группы держит резерв, часть уже освобождена.
+            return $this->conflicted($row, $payment, $now, 'hold_snapshot_conflict');
         }
 
         $representative = $this->payments->representativeEmail($groupId);
         if (null === $representative) {
             throw PaymentApplicationRejected::representativeUnknown();
         }
+        $restorable = [] === $released || $this->releasedSeatsFit($event, $authorId, $released, $ledger, $now);
 
-        $receivedAt = new \DateTimeImmutable($row['received_at']);
-        $payment->applySignedSuccess($notification->gatewayPaymentId, $capturedAt, $receivedAt, $now);
+        if ($restorable && [] !== $released) {
+            // Устаревшая бронь занимает частичный уникальный индекс: освобождаем
+            // его до повторного занятия email.
+            $ledger->expireStaleHolds($event->sourceId, $now);
+            $manager->flush();
+        }
+
+        $payment->applySignedSuccess($gatewayPaymentId, $capturedAt, $receivedAt, $now);
         $payment->markAccounted($now);
+
+        $refunded = 0;
+        if (!$restorable) {
+            foreach ($released as $seat) {
+                $refunded += $this->reserveSeatRefund($payment, $seat);
+            }
+        }
 
         $payload = [
             'group_id' => $groupId,
@@ -279,23 +340,28 @@ final class ApplyPaymentNotification
             'timezone' => $event->timezone,
         ];
         $confirmed = [];
-        foreach ($seats as $seatRow) {
+        foreach ($restorable ? [...$held, ...$released] : [] as $seatRow) {
             $seat = $manager->find(Registration::class, $seatRow['registration_id']);
             if (!$seat instanceof Registration) {
                 throw PaymentApplicationRejected::groupNotFound();
             }
             $manager->refresh($seat);
-            $seat->confirm($now);
-            $ledger->save(new RegistrationHistory(
-                $ledger->newId(),
-                $seat,
-                RegistrationStatus::PendingPayment,
-                RegistrationStatus::Confirmed,
-                null,
-                $now,
-            ));
-            // The same durable queue, template and business key the free
-            // registration path uses, so a repeat cannot queue a second letter.
+            $from = $seat->getStatus();
+            if (RegistrationStatus::Confirmed !== $from) {
+                if (RegistrationStatus::PendingPayment === $from) {
+                    $seat->confirm($now);
+                } else {
+                    $seat->restoreAfterLateCapture($now);
+                }
+                $ledger->save(new RegistrationHistory(
+                    $ledger->newId(),
+                    $seat,
+                    $from,
+                    RegistrationStatus::Confirmed,
+                    null,
+                    $now,
+                ));
+            }
             $this->emails->enqueue(
                 'registration:'.$seat->getId().':confirmed',
                 $seat->getParticipantEmailSnapshot(),
@@ -304,16 +370,76 @@ final class ApplyPaymentNotification
             );
             $confirmed[] = $seat->getParticipantNameSnapshot();
         }
-        $this->emails->enqueue(
-            'registration-group:'.$groupId.':summary',
-            $representative,
-            'registration_group_summary',
-            [...$payload, 'participant_names' => $confirmed],
-        );
+        if ([] !== $confirmed) {
+            $this->emails->enqueue(
+                'registration-group:'.$groupId.':summary',
+                $representative,
+                'registration_group_summary',
+                [...$payload, 'participant_names' => $confirmed],
+            );
+        }
 
-        $result = 'confirmed_'.count($confirmed).'_seats';
+        $result = match (true) {
+            [] !== $released && !$restorable => 'refund_reserved_'.$refunded.'_seats',
+            [] !== $released => 'restored_'.count($confirmed).'_seats',
+            [] === $confirmed => 'no_seats_confirmed',
+            default => 'confirmed_'.count($confirmed).'_seats',
+        };
 
         return $this->processed($row, $result, PaymentApplicationOutcome::Applied);
+    }
+
+    /**
+     * @param list<array{registration_id: string, normalized_email: string, snapshot_amount_minor: int}> $released
+     */
+    private function releasedSeatsFit(
+        LockedEvent $event,
+        string $authorId,
+        array $released,
+        SeatLedger $ledger,
+        \DateTimeImmutable $now,
+    ): bool {
+        if ([] === $released) {
+            return true;
+        }
+        $requested = count($released);
+        if ($requested > $event->availableSeats($ledger->occupiedAt($event->sourceId, $now))) {
+            return false;
+        }
+        $emails = array_map(static fn (array $seat): string => $seat['normalized_email'], $released);
+        if ([] !== $ledger->emailsHoldingSeats($event->sourceId, $emails, $now)) {
+            return false;
+        }
+
+        return $requested <= (new RepresentativeLimit($ledger))->remaining($event->sourceId, $authorId, $now);
+    }
+
+    /**
+     * @param array{registration_id: string, snapshot_amount_minor: int} $seat
+     */
+    private function reserveSeatRefund(Payment $payment, array $seat): int
+    {
+        if ($seat['snapshot_amount_minor'] <= 0) {
+            return 0;
+        }
+        $this->refunds->reserve(new RefundRequest(
+            $payment->getId(),
+            RefundReason::LateCaptureUnrestored,
+            $seat['registration_id'],
+            $seat['snapshot_amount_minor'],
+        ));
+
+        return 1;
+    }
+
+    /** Причины 2.1, ожидавшие поставки этой задачи; чужие deferral не подхватываются. */
+    private static function legacyDeferrals(): array
+    {
+        return [
+            self::DEFERRED_LATE_CAPTURE,
+            self::DEFERRED_EXPIRED_HOLD,
+            self::DEFERRED_RELEASED_SEAT,
+        ];
     }
 
     /**
@@ -404,11 +530,11 @@ final class ApplyPaymentNotification
      *
      * @param array{id: string, gateway_event_id: string, received_at: string} $row
      */
-    private function conflicted(array $row, Payment $payment, \DateTimeImmutable $now): PaymentApplication
+    private function conflicted(array $row, Payment $payment, \DateTimeImmutable $now, string $reason = 'captured_at_conflict'): PaymentApplication
     {
-        $payment->openReview('captured_at_conflict', $now);
+        $payment->openReview($reason, $now);
 
-        return $this->processed($row, 'captured_at_conflict', PaymentApplicationOutcome::Ignored);
+        return $this->processed($row, $reason, PaymentApplicationOutcome::Ignored);
     }
 
     /**

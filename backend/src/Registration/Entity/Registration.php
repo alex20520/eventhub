@@ -136,4 +136,16 @@ class Registration
         $this->updatedAt = $at;
         ++$this->version;
     }
+
+    public function restoreAfterLateCapture(\DateTimeImmutable $at): void
+    {
+        if (!in_array($this->status, [RegistrationStatus::PendingPayment, RegistrationStatus::Expired], true)) {
+            throw new \LogicException('Only a released paid reservation can be restored by a late capture.');
+        }
+
+        $this->status = RegistrationStatus::Confirmed;
+        $this->confirmedAt = $at;
+        $this->updatedAt = $at;
+        ++$this->version;
+    }
 }

@@ -349,35 +349,25 @@ final class ActiveReservationPaymentTest extends WebTestCase
      */
     public static function deferredReservationCases(): iterable
     {
-        yield 'захват после исходного срока' => ['late-capture', 'deferred:late_capture_requires_task_2_1'];
-        yield 'срок брони истёк к моменту обработки' => ['expired-stored-pending', 'deferred:hold_expired_requires_task_2_1'];
         yield 'состав группы изменился после попытки' => ['changed-composition', 'deferred:composition_changed_requires_task_3_1'];
+        yield 'в группе есть другая попытка, способная списать' => ['competing-attempt', 'deferred:competing_attempt_requires_task_3_2'];
     }
 
     #[DataProvider('deferredReservationCases')]
     #[TestDox('Отложенный результат не мешает подтвердить другую действующую бронь')]
     public function testOneDeferredNotificationDoesNotBlockAnotherReservation(string $case, string $expected): void
     {
-        // Group A keeps a pending row whose reservation cannot be confirmed by
-        // this active-only path, while group B is an ordinary active booking.
-        // A changed composition keeps an active hold; the other cases keep a
-        // pending row whose original deadline has already passed.
-        $past = (new \DateTimeImmutable('-10 minutes'))->format('Y-m-d H:i:sP');
-        $dormantHold = 'changed-composition' === $case ? $this->holdExpiresAt : $past;
+        // Группа A остаётся отложенной из-за правила другой задачи (3.1 или 3.2),
+        // группа B — обычная действующая бронь другого мероприятия.
+        $dormantHold = $this->holdExpiresAt;
         $dormantSeats = $this->seedReservation(['Вера', 'Глеб'], $dormantHold);
         [$dormantPaymentId, $dormantGatewayId] = $this->seedAttempt($dormantSeats, $dormantHold);
-        $capturedAt = match ($case) {
-            // The capture itself is later than the original hold.
-            'late-capture' => $this->gatewayInstant('now', '000001'),
-            // A timely capture whose delivery is processed after the hold passed:
-            // still valid evidence, but the seat restoration rules of 2.1 decide.
-            'expired-stored-pending' => $this->gatewayInstant('-11 minutes', '000001'),
-            // A timely capture for a paid composition that changed afterwards.
-            'changed-composition' => $this->gatewayInstant('-2 minutes', '000001'),
-            default => throw new \LogicException('Unknown deferral case '.$case.'.'),
-        };
+        $capturedAt = $this->gatewayInstant('-2 minutes', '000001');
         if ('changed-composition' === $case) {
             $this->db->executeStatement('UPDATE registration_group SET payment_version = 2 WHERE id = ?', [$this->groupId]);
+        } else {
+            // Вторая попытка может списать деньги: выбор учитываемого успеха — 3.2.
+            $this->seedAttempt($dormantSeats, $dormantHold, offered: false);
         }
 
         // Group B is an ordinary active reservation of another event.
@@ -488,9 +478,11 @@ final class ActiveReservationPaymentTest extends WebTestCase
                 'holdExpiresAt' => $deadline,
                 'groupId' => $groupId,
             ]);
+            // Места одной транзакции иначе имеют одинаковое created_at и идут в случайном порядке.
             $this->db->executeStatement(
-                "UPDATE registration SET price_amount_minor = 9900, price_currency = 'RUB', participant_name_snapshot = ? WHERE id = ?",
-                [$name, $seatId],
+                "UPDATE registration SET price_amount_minor = 9900, price_currency = 'RUB', participant_name_snapshot = ?,
+                     created_at = now() - (?::int * interval '1 second') WHERE id = ?",
+                [$name, count($names) - $index, $seatId],
             );
             $seatIds[] = $seatId;
         }
@@ -509,6 +501,7 @@ final class ActiveReservationPaymentTest extends WebTestCase
         array $seatIds,
         ?string $holdExpiresAt = null,
         ?string $groupId = null,
+        bool $offered = true,
     ): array {
         $groupId ??= $this->groupId;
         $deadline = $holdExpiresAt ?? $this->holdExpiresAt;
@@ -529,7 +522,7 @@ final class ActiveReservationPaymentTest extends WebTestCase
             "INSERT INTO payment (id, group_id, payment_version, attempt_number, hold_expires_at, amount_minor, currency,
                                   idempotency_key, request_body, created_at, updated_at, status, offered, review_status,
                                   gateway_payment_id, redirect_url)
-             VALUES (?, ?, 1, ?, ?, ?, 'RUB', ?, convert_to(?, 'UTF8'), now(), now(), 'pending', true,
+             VALUES (?, ?, 1, ?, ?, ?, 'RUB', ?, convert_to(?, 'UTF8'), now(), now(), 'pending', ?,
                      'not_required', ?, ?)",
             [
                 $paymentId,
@@ -539,6 +532,7 @@ final class ActiveReservationPaymentTest extends WebTestCase
                 $amountMinor,
                 'eh-'.bin2hex(random_bytes(8)),
                 $requestBody,
+                $offered ? 'true' : 'false',
                 $gatewayPaymentId,
                 'http://gateway.test/pay/'.$gatewayPaymentId,
             ],

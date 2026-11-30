@@ -6,6 +6,7 @@ namespace App\Payment\Repository;
 
 use App\Payment\PaymentWebhookEventType;
 use App\Payment\PaymentWebhookReceipt;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -26,27 +27,29 @@ final readonly class PaymentWebhookInbox
     }
 
     /**
-     * The next notification the application worker may apply.
+     * Следующее уведомление, которое воркер может применить.
      *
-     * Accepted rows are taken in arrival order and a deferred row is skipped
-     * until the task that owns its rule starts handling it, so one notification
-     * waiting for a later feature cannot starve unrelated reservations. Nothing
-     * is locked here: the row is claimed under the shared event lock below, and
-     * a delivery another worker already applied is recognised there.
+     * Строки, отложенные по причине, которую вызывающий уже умеет разрешать,
+     * выбираются снова; чужие deferral ждут дальше и очередь не голодят.
+     *
+     * @param list<string> $reprocessableDeferrals причины, которые вызывающий уже умеет разрешать
      *
      * @return array{id: string, gateway_event_id: string, event_type: string, payment_id: ?string, gateway_payment_id: string, gateway_refund_id: ?string, raw_body_hex: string, received_at: string}|null
      */
-    public function nextPending(): ?array
+    public function nextPending(array $reprocessableDeferrals): ?array
     {
+        $waiting = array_map(static fn (string $reason): string => 'deferred:'.$reason, $reprocessableDeferrals);
         $row = $this->connection->fetchAssociative(
             "SELECT id::text AS id, gateway_event_id, event_type, payment_id::text AS payment_id,
                     gateway_payment_id, gateway_refund_id, encode(raw_body, 'hex') AS raw_body_hex,
                     received_at::text AS received_at
              FROM payment_webhook
              WHERE processing_status = 'received'
-               AND (result IS NULL OR result NOT LIKE 'deferred:%')
+               AND (result IS NULL OR result IN (?))
              ORDER BY received_at, id
              LIMIT 1",
+            [$waiting],
+            [ArrayParameterType::STRING],
         );
 
         return false === $row ? null : $this->applicationRow($row);
