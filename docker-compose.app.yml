@@ -5,8 +5,7 @@ x-event-worker: &event_worker
   volumes:
     - ./backend:/app
   environment:
-    APP_ENV: dev
-    APP_DEBUG: "0"
+    APP_ENV: ${APP_ENV:-dev}
     DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
     BITRIX_API_URL: http://bitrix/local/api/events.php
     BITRIX_API_SECRET: ${BITRIX_API_SECRET:-local_integration_only}
@@ -141,8 +140,7 @@ services:
     volumes:
       - ./backend:/app
     environment:
-      APP_ENV: dev
-      APP_DEBUG: "0"
+      APP_ENV: ${APP_ENV:-dev}
       DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
       MAILER_DSN: smtp://smtp:1025
     command: [php, bin/console, app:email:work]
@@ -159,8 +157,7 @@ services:
     volumes:
       - ./backend:/app
     environment:
-      APP_ENV: dev
-      APP_DEBUG: "0"
+      APP_ENV: ${APP_ENV:-dev}
       APP_SECRET: ${APP_SECRET:-local_development_only}
       DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
       BITRIX_API_URL: http://bitrix/local/api/events.php

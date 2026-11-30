@@ -7,6 +7,7 @@ APP_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.app.yml
 .PHONY: frontend-deps backend-deps backend-migrate backend-migrations
 .PHONY: bitrix-migrate bitrix-migrations bitrix-seed
 .PHONY: bitrix-test proxy-test backend-test frontend-api-test
+.PHONY: cache-clear backend-cache-clear bitrix-cache-clear
 
 ## Показать справку по командам (также выводится при запуске make без аргументов).
 help:
@@ -47,6 +48,19 @@ frontend-api-test:
 ## Проверить смену IP сервисов без перезапуска прокси; нужны Docker и Python 3.
 proxy-test:
 	python3 scripts/check-proxy-dns.py
+
+## Очистить кеш Symfony и Битрикса на запущенном стенде.
+cache-clear:
+	$(MAKE) backend-cache-clear
+	$(MAKE) bitrix-cache-clear
+
+## Очистить кеш Symfony на запущенном стенде.
+backend-cache-clear:
+	$(APP_COMPOSE) exec -T api php bin/console cache:clear
+
+## Очистить обычный и управляемый кеш Битрикса на запущенном стенде.
+bitrix-cache-clear:
+	$(APP_COMPOSE) exec -T bitrix php -r 'require "/opt/eventhub/bootstrap.php"; BXClearCache(true); \Bitrix\Main\Application::getInstance()->getManagedCache()->cleanAll(); echo "Bitrix cache cleared.\n";'
 
 ## Применить новые миграции Битрикса на запущенном стенде.
 bitrix-migrate:
