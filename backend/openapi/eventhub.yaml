@@ -370,6 +370,64 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/registration-groups/{groupId}/payment-status':
+    get:
+      tags:
+        - Payments
+      summary: 'Прочитать состояние оплаты заявки'
+      description: 'Чтение доступно только автору заявки по Bearer-сессии; роль администратора или организатора права оплаты не добавляет. Локаль в пути этой операции не участвует. Гость получает 401 `unauthorized`; чужая, неизвестная и синтаксически неверная группа дают одинаковый 404 `registration_group_not_found`. Все ответы и ошибки операции запрещают кеширование (Cache-Control: no-store). Чтение ничего не создаёт и никуда не обращается: нет POST в шлюз, нет восстановления прежней попытки, нет ключа идемпотентности, нет опроса шлюза, нет блокировок, подтверждений мест, продления брони и работы фонового истечения. Ответ — один снимок базы: текущая версия состава `paymentVersion`, сохранённые цены мест и сумма текущего оплачиваемого состава в копейках без float, первоначальный `holdExpiresAt` (null для бесплатной заявки), места с сохранённым и действующим на момент чтения состоянием, видимый финансовый факт попытки и не более одного действующего предложения оплаты. Бесплатная и истёкшая заявка читаются так же, как действующая. Просроченная бронь показывается как `expired` по моменту чтения даже при остановленном воркере истечения; сохранённые места при этом не меняются. Отменённые места остаются в составе, но не входят в сумму; у просроченной брони сумма 0, а сохранённые цены мест остаются информационными. `payment` = null означает отсутствие сохранённых попыток и не равен состояниям `created`/`uncertain`. Видимый факт выбирается по приоритету: сначала учтённая попытка, затем записанный или уже принятый подписанный успех, ждущий применения, затем неразрешённая `created`/`uncertain` попытка, затем предлагаемая попытка текущей версии или последняя сохранённая; это отображение существующих фактов, а не выбор единственного учтённого платежа группы (3.2) и не подтверждение мест. `status` — внешний факт попытки, а не подтверждение мест; успех без `accountedAt` ждёт применения подписанного уведомления, а `signedSuccessReceivedAt` показывает уже принятый подписанный успех. Возвратов в этой поставке нет, поэтому их состояния не возвращаются. `offer` = null означает, что платить сейчас нечем или нельзя: ссылка всегда берётся у фактически предлагаемой попытки текущей версии и не выдаётся, если истёк исходный срок, нет оплачиваемых мест, а также если у любой попытки группы есть учтённая или известная оплата (включая ожидающую применения) или неразрешённое состояние `created`/`uncertain`. Пустое предложение не является поводом обратиться к шлюзу из GET.'
+      operationId: getGroupPaymentStatus
+      parameters:
+        -
+          name: groupId
+          in: path
+          description: 'Идентификатор группы заявок. Чужой, неизвестный и некорректный ID неразличимы и дают 404.'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Снимок состояния оплаты заявки: состав, сохранённые суммы, первоначальный срок, финансовый факт попытки и действующее предложение.'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального и изменчивого ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPaymentStatusResponse'
+        '401':
+          description: 'Требуется действующая Bearer-сессия: `unauthorized`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Группа недоступна автору, неизвестна или имеет некорректный ID: `registration_group_not_found`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   /api/v1/registrations:
     post:
       tags:
@@ -1262,6 +1320,211 @@ components:
         createdAt:
           type: string
           format: date-time
+      type: object
+    GroupPaymentStatusSeat:
+      required:
+        - registrationId
+        - status
+        - effectiveStatus
+        - amountMinor
+        - currency
+      properties:
+        registrationId:
+          type: string
+          format: uuid
+        status:
+          description: 'Сохранённое состояние места.'
+          type: string
+          enum:
+            - pending_payment
+            - confirmed
+            - expired
+            - cancelled
+        effectiveStatus:
+          description: 'Состояние места на момент чтения: `pending_payment` с истёкшим исходным сроком читается как `expired` без изменения сохранённой строки.'
+          type: string
+          enum:
+            - pending_payment
+            - confirmed
+            - expired
+            - cancelled
+        amountMinor:
+          description: 'Сохранённая стоимость места в копейках: число до 9007199254740991 включительно, выше точная десятичная строка. Не текущая цена Битрикса.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        currency:
+          description: 'Буквенный код валюты сохранённой цены места; null для бесплатного места.'
+          type:
+            - string
+            - 'null'
+      type: object
+    GroupPaymentStatusPayment:
+      required:
+        - paymentId
+        - paymentVersion
+        - attemptNumber
+        - status
+        - amountMinor
+        - currency
+        - holdExpiresAt
+        - createdAt
+        - capturedAt
+        - accountedAt
+        - signedSuccessReceivedAt
+        - reviewStatus
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        paymentVersion:
+          description: 'Версия состава, для которой сохранена эта попытка. Может отличаться от текущей версии группы.'
+          type: integer
+        attemptNumber:
+          description: 'Порядковый номер попытки внутри группы, начиная с 1.'
+          type: integer
+        status:
+          description: 'Внешний факт попытки: `created` — ответа шлюза ещё нет (POST мог уйти), `uncertain` — результат неизвестен, `pending` — шлюз ждёт оплаты, `succeeded` — оплачено (места подтверждает отдельный шаг), `failed`/`expired` — окончательный отказ.'
+          type: string
+          enum:
+            - created
+            - uncertain
+            - pending
+            - succeeded
+            - failed
+            - expired
+        amountMinor:
+          description: 'Сумма сохранённого снимка мест этой попытки в копейках: число до 9007199254740991 включительно, выше точная десятичная строка.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 1
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        currency:
+          description: 'Буквенный код валюты сохранённого снимка попытки.'
+          type: string
+        holdExpiresAt:
+          description: 'Исходный срок брони, сохранённый вместе с этой попыткой. Новый срок не создаётся.'
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        capturedAt:
+          description: 'Время фактического списания от шлюза, с сохранённой точностью до микросекунд; null, пока успеха нет.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        accountedAt:
+          description: 'Признак единственного учтённого успеха группы. Значение есть только у учтённой попытки; успех без него ждёт применения подписанного уведомления. Это не решение о единственном платеже группы (3.2).'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        signedSuccessReceivedAt:
+          description: 'Момент приёма подписанного уведомления об успехе в inbox. null — подписанный успех по этой попытке ещё не принят; значение не подтверждает места.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        reviewStatus:
+          description: 'Сохранённое состояние финансовой сверки попытки.'
+          type: string
+          enum:
+            - not_required
+            - open
+            - refund_pending
+            - resolved_refunded
+            - resolved_by_decision
+      type: object
+    GroupPaymentStatusOffer:
+      required:
+        - paymentId
+        - redirectUrl
+      properties:
+        paymentId:
+          description: 'Попытка, которой принадлежит ссылка. Это всегда предлагаемая попытка текущей версии состава.'
+          type: string
+          format: uuid
+        redirectUrl:
+          description: 'Ссылка на страницу оплаты шлюза для предлагаемой попытки. Платёж по ней ещё не подтверждён.'
+          type: string
+          format: uri
+      type: object
+    GroupPaymentStatusResponse:
+      required:
+        - groupId
+        - eventId
+        - paymentVersion
+        - amountMinor
+        - currency
+        - holdExpiresAt
+        - seats
+        - payment
+        - offer
+      properties:
+        groupId:
+          type: string
+          format: uuid
+        eventId:
+          description: 'Публичный идентификатор мероприятия (source_id Битрикса).'
+          type: string
+        paymentVersion:
+          description: 'Текущая версия оплачиваемого состава группы на момент чтения. Её передаёт клиент при создании оплаты.'
+          type: integer
+        amountMinor:
+          description: 'Сумма сохранённых цен мест текущего оплачиваемого состава в копейках: число до 9007199254740991 включительно, выше точная десятичная строка. Отменённые места и места с истёкшим исходным сроком в сумму не входят — у просроченной брони сумма 0, а сохранённые цены мест остаются в `seats` как информационные. Текущая цена Битрикса не используется.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        currency:
+          description: 'Буквенный код валюты сохранённых цен мест группы; null для бесплатной группы.'
+          type:
+            - string
+            - 'null'
+        holdExpiresAt:
+          description: 'Первоначальный срок брони группы; null для бесплатной группы. Просроченный срок не продлевается.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupPaymentStatusSeat'
+          maxItems: 5
+        payment:
+          description: 'Финансовый факт сохранённой попытки по документированному приоритету: сначала учтённая попытка, затем записанный или уже принятый успех, ждущий применения, затем неразрешённая `created`/`uncertain` попытка, затем предлагаемая попытка текущей версии или последняя сохранённая. Так известная оплата старой попытки не скрывается новой, а ожидающая применения не выдаётся за решение о единственном платеже. `null` — попыток нет; это отличается от `created`/`uncertain`.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/GroupPaymentStatusPayment'
+            -
+              type: 'null'
+        offer:
+          title: "Only the attempt actually offered for the current composition can be\npaid, and only while the payer may still follow its link."
+          description: 'Действующее предложение оплаты: ссылка шлюза именно фактически предлагаемой попытки текущей версии (даже если видимый финансовый факт относится к другой попытке), с действующим исходным сроком, непустым оплачиваемым составом и без учтённой, известной или неразрешённой оплаты любой попытки группы. `null` — платить сейчас нечего или нельзя; чтение статуса из-за пустого предложения к шлюзу не обращается.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/GroupPaymentStatusOffer'
+            -
+              type: 'null'
       type: object
     RegistrationSeatView:
       required:

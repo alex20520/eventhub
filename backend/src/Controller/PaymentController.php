@@ -7,7 +7,9 @@ namespace App\Controller;
 use App\Identity\Participant;
 use App\Payment\CreateGroupPayment;
 use App\Payment\Documentation\CreateGroupPaymentDocumentation;
+use App\Payment\Documentation\GetGroupPaymentStatusDocumentation;
 use App\Payment\DTO\Input\CreateGroupPaymentInputDTO;
+use App\Payment\GetGroupPaymentStatus;
 use App\Payment\PaymentRejected;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -51,5 +53,18 @@ final class PaymentController extends AbstractController
         );
 
         return $this->json($result->payment, $result->statusCode);
+    }
+
+    #[Route('/api/v1/registration-groups/{groupId}/payment-status', name: 'getGroupPaymentStatus', methods: ['GET'], format: 'json')]
+    #[GetGroupPaymentStatusDocumentation]
+    public function status(
+        string $groupId,
+        #[CurrentUser] Participant $user,
+        GetGroupPaymentStatus $get,
+    ): JsonResponse {
+        $response = $this->json($get->read($user, $groupId));
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
     }
 }

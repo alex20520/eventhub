@@ -24,3 +24,4 @@ security:
     access_control:
         - { path: '^/api/v1/registrations$', methods: [POST], roles: ROLE_PARTICIPANT }
         - { path: '^/api/v1/registration-groups/[^/]+/payments$', methods: [POST], roles: ROLE_PARTICIPANT }
+        - { path: '^/api/v1/registration-groups/[^/]+/payment-status$', methods: [GET], roles: ROLE_PARTICIPANT }

@@ -196,7 +196,36 @@ export const createGroupPaymentMutation = (
     mutationFn: async (variables) =>
         (await createGroupPayment({ ...options, ...variables, throwOnError: true })).data,
 })
+import type {
+    GetGroupPaymentStatusOptions,
+    GetGroupPaymentStatusResponses,
+} from './types/GetGroupPaymentStatus'
 
+import { getGroupPaymentStatus } from './clients/getGroupPaymentStatus'
+type GetGroupPaymentStatusError = Exclude<
+    RequestResult<GetGroupPaymentStatusResponses>['error'],
+    undefined
+>
+export const getGroupPaymentStatusQueryKey = (options: Options<GetGroupPaymentStatusOptions>) =>
+    createQueryKey('getGroupPaymentStatus', options, ['Payments'])
+export const getGroupPaymentStatusOptions = (options: Options<GetGroupPaymentStatusOptions>) =>
+    queryOptions<
+        RequestResult<GetGroupPaymentStatusResponses, true>['data'],
+        GetGroupPaymentStatusError,
+        RequestResult<GetGroupPaymentStatusResponses, true>['data'],
+        ReturnType<typeof getGroupPaymentStatusQueryKey>
+    >({
+        queryKey: getGroupPaymentStatusQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getGroupPaymentStatus({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
 import type {
     CreateRegistrationGroupOptions,
     CreateRegistrationGroupResponses,

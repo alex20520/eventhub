@@ -42,6 +42,10 @@ export {
     fakeGetEventPath,
     fakeGetEventStatus200,
     fakeGetEventStatus404,
+    fakeGetGroupPaymentStatusPath,
+    fakeGetGroupPaymentStatusStatus200,
+    fakeGetGroupPaymentStatusStatus401,
+    fakeGetGroupPaymentStatusStatus404,
     fakeGetMyRegistrationGroupPath,
     fakeGetMyRegistrationGroupStatus200,
     fakeGetMyRegistrationGroupStatus401,
@@ -54,6 +58,10 @@ export {
     fakeGetSessionStatus401,
     fakeGroupPaymentRequest,
     fakeGroupPaymentResponse,
+    fakeGroupPaymentStatusOffer,
+    fakeGroupPaymentStatusPayment,
+    fakeGroupPaymentStatusResponse,
+    fakeGroupPaymentStatusSeat,
     fakeIdentityError,
     fakeLegacyEventNotFound,
     fakeListEventsPath,
@@ -134,6 +142,13 @@ export { fakeCreateGroupPaymentStatus401 as fakeCreateGroupPaymentResponse401 } 
 export { fakeCreateGroupPaymentStatus404 as fakeCreateGroupPaymentResponse404 } from './faker'
 export { fakeCreateGroupPaymentStatus409 as fakeCreateGroupPaymentResponse409 } from './faker'
 export { fakeCreateGroupPaymentStatus422 as fakeCreateGroupPaymentResponse422 } from './faker'
+import { fakeGetGroupPaymentStatusPath } from './faker'
+export function fakeGetGroupPaymentStatusRequest(options: FactoryOptions = {}) {
+    return { path: fakeGetGroupPaymentStatusPath(options) }
+}
+export { fakeGetGroupPaymentStatusStatus200 as fakeGetGroupPaymentStatusResponse200 } from './faker'
+export { fakeGetGroupPaymentStatusStatus401 as fakeGetGroupPaymentStatusResponse401 } from './faker'
+export { fakeGetGroupPaymentStatusStatus404 as fakeGetGroupPaymentStatusResponse404 } from './faker'
 import { fakeCreateRegistrationGroupBody } from './faker'
 export function fakeCreateRegistrationGroupRequest(options: FactoryOptions = {}) {
     return { body: fakeCreateRegistrationGroupBody(options) }

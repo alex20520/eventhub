@@ -6,6 +6,7 @@ import {
     fakeCreateRegistrationGroupResponse200,
     fakeCreateSessionResponse201,
     fakeGetEventResponse200,
+    fakeGetGroupPaymentStatusResponse200,
     fakeGetMyRegistrationGroupResponse200,
     fakeGetMyRegistrationResponse200,
     fakeGetSessionResponse200,
@@ -49,6 +50,13 @@ export const mockRoutes = [
         operationId: 'revokeSession',
         tag: 'Identity',
         status: 204,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/registration-groups\/[^/]+\/payment-status$/,
+        operationId: 'getGroupPaymentStatus',
+        tag: 'Payments',
+        create: fakeGetGroupPaymentStatusResponse200,
     },
     {
         method: 'POST',

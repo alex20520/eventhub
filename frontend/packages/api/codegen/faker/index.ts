@@ -51,6 +51,13 @@ export {
     fakeGetEventStatus404,
 } from './createGetEvent'
 export {
+    fakeGetGroupPaymentStatusPath,
+    fakeGetGroupPaymentStatusResponse,
+    fakeGetGroupPaymentStatusStatus200,
+    fakeGetGroupPaymentStatusStatus401,
+    fakeGetGroupPaymentStatusStatus404,
+} from './createGetGroupPaymentStatus'
+export {
     fakeGetMyRegistrationPath,
     fakeGetMyRegistrationResponse,
     fakeGetMyRegistrationStatus200,
@@ -71,6 +78,10 @@ export {
 } from './createGetSession'
 export { fakeGroupPaymentRequest } from './createGroupPaymentRequest'
 export { fakeGroupPaymentResponse } from './createGroupPaymentResponse'
+export { fakeGroupPaymentStatusOffer } from './createGroupPaymentStatusOffer'
+export { fakeGroupPaymentStatusPayment } from './createGroupPaymentStatusPayment'
+export { fakeGroupPaymentStatusResponse } from './createGroupPaymentStatusResponse'
+export { fakeGroupPaymentStatusSeat } from './createGroupPaymentStatusSeat'
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
 export {

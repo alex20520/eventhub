@@ -62,6 +62,18 @@ export {
     getEventStatus404Schema,
 } from './getEventSchema'
 export {
+    getGroupPaymentStatusErrorSchema,
+    getGroupPaymentStatusPathGroupIdSchema,
+    getGroupPaymentStatusPathSchema,
+    getGroupPaymentStatusResponseSchema,
+    getGroupPaymentStatusStatus200HeadersSchema,
+    getGroupPaymentStatusStatus200Schema,
+    getGroupPaymentStatusStatus401HeadersSchema,
+    getGroupPaymentStatusStatus401Schema,
+    getGroupPaymentStatusStatus404HeadersSchema,
+    getGroupPaymentStatusStatus404Schema,
+} from './getGroupPaymentStatusSchema'
+export {
     getMyRegistrationGroupErrorSchema,
     getMyRegistrationGroupPathGroupIdSchema,
     getMyRegistrationGroupPathLocaleSchema,
@@ -96,6 +108,10 @@ export {
 } from './getSessionSchema'
 export { groupPaymentRequestSchema } from './groupPaymentRequestSchema'
 export { groupPaymentResponseSchema } from './groupPaymentResponseSchema'
+export { groupPaymentStatusOfferSchema } from './groupPaymentStatusOfferSchema'
+export { groupPaymentStatusPaymentSchema } from './groupPaymentStatusPaymentSchema'
+export { groupPaymentStatusResponseSchema } from './groupPaymentStatusResponseSchema'
+export { groupPaymentStatusSeatSchema } from './groupPaymentStatusSeatSchema'
 export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
 export {

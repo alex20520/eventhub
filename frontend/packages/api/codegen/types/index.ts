@@ -61,6 +61,18 @@ export type {
     GetEventStatus404,
 } from './GetEvent'
 export type {
+    GetGroupPaymentStatusOptions,
+    GetGroupPaymentStatusPath,
+    GetGroupPaymentStatusResponse,
+    GetGroupPaymentStatusResponses,
+    GetGroupPaymentStatusStatus200,
+    GetGroupPaymentStatusStatus200Headers,
+    GetGroupPaymentStatusStatus401,
+    GetGroupPaymentStatusStatus401Headers,
+    GetGroupPaymentStatusStatus404,
+    GetGroupPaymentStatusStatus404Headers,
+} from './GetGroupPaymentStatus'
+export type {
     GetMyRegistrationOptions,
     GetMyRegistrationPath,
     GetMyRegistrationResponse,
@@ -94,6 +106,10 @@ export type {
 } from './GetSession'
 export type { GroupPaymentRequest } from './GroupPaymentRequest'
 export type { GroupPaymentResponse } from './GroupPaymentResponse'
+export type { GroupPaymentStatusOffer } from './GroupPaymentStatusOffer'
+export type { GroupPaymentStatusPayment } from './GroupPaymentStatusPayment'
+export type { GroupPaymentStatusResponse } from './GroupPaymentStatusResponse'
+export type { GroupPaymentStatusSeat } from './GroupPaymentStatusSeat'
 export type { IdentityError } from './IdentityError'
 export type { LegacyEventNotFound } from './LegacyEventNotFound'
 export type {
@@ -155,6 +171,14 @@ export { GetEventLocale } from './GetEvent'
 export { GetMyRegistrationLocale } from './GetMyRegistration'
 export { GetMyRegistrationGroupLocale } from './GetMyRegistrationGroup'
 export { GroupPaymentResponseStatusEnum } from './GroupPaymentResponse'
+export {
+    GroupPaymentStatusPaymentReviewStatusEnum,
+    GroupPaymentStatusPaymentStatusEnum,
+} from './GroupPaymentStatusPayment'
+export {
+    GroupPaymentStatusSeatEffectiveStatusEnum,
+    GroupPaymentStatusSeatStatusEnum,
+} from './GroupPaymentStatusSeat'
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'
