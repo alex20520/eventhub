@@ -86,7 +86,7 @@ final readonly class DeliverEmail
                 return [];
             }
 
-            if (!in_array($row['template'], ['login_code', 'registration_confirmed', 'registration_group_summary', 'event_rescheduled'], true)) {
+            if (!in_array($row['template'], ['login_code', 'registration_confirmed', 'registration_group_summary', 'event_rescheduled', 'payment_refunded'], true)) {
                 $this->finishWithoutSending($id, $attempts, 'failed', 'Unsupported email template.');
 
                 return [];
@@ -121,6 +121,12 @@ final readonly class DeliverEmail
             } elseif ('event_rescheduled' === $row['template']) {
                 if (!$this->validReschedulePayload($payload)) {
                     $this->finishWithoutSending($id, $attempts, 'failed', 'Invalid event reschedule email payload.');
+
+                    return [];
+                }
+            } elseif ('payment_refunded' === $row['template']) {
+                if (!$this->validRefundPayload($payload)) {
+                    $this->finishWithoutSending($id, $attempts, 'failed', 'Invalid refund email payload.');
 
                     return [];
                 }
@@ -225,6 +231,38 @@ final readonly class DeliverEmail
     }
 
     /**
+     * Сумма приходит готовой десятичной строкой из сохранённой операции возврата.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function validRefundPayload(array $payload): bool
+    {
+        foreach (['refund_id', 'event_id', 'event_title', 'starts_at', 'timezone', 'amount', 'currency'] as $field) {
+            if (!isset($payload[$field]) || !is_string($payload[$field]) || '' === $payload[$field]) {
+                return false;
+            }
+        }
+
+        if (!$this->isUuid($payload['refund_id'])) {
+            return false;
+        }
+
+        if (!in_array($payload['timezone'], \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+            return false;
+        }
+
+        if (1 !== preg_match('/\A[0-9]+\.[0-9]{2}\z/', $payload['amount'])) {
+            return false;
+        }
+
+        if (1 !== preg_match('/\A[A-Z]{3}\z/', $payload['currency'])) {
+            return false;
+        }
+
+        return null !== $this->absoluteMoment($payload['starts_at']);
+    }
+
+    /**
      * Accept only an absolute instant written with its own offset (RFC 3339,
      * `Z` included). Relative PHP expressions and server-local strings are not
      * accepted, and the shape is checked before parsing: PHP's `P` also takes
@@ -272,6 +310,14 @@ final readonly class DeliverEmail
             $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
             $subject = 'EventHub event rescheduled';
             $text = "{$payload['event_title']}\n\nThe event has been rescheduled.\nNew start: {$when}\n";
+        } elseif ('payment_refunded' === $delivery['template']) {
+            $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
+            $subject = 'Оплата возвращена';
+            $amount = $payload['amount'].' '.$payload['currency'];
+            $text = "{$payload['event_title']}\n{$when}\n\n"
+                ."К сожалению, мы не смогли восстановить ваши места после подтверждения оплаты.\n"
+                ."Оплата возвращена: {$amount}.\n"
+                ."Приносим извинения за доставленные неудобства.\n";
         } else {
             $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
             $summary = 'registration_group_summary' === $delivery['template'];

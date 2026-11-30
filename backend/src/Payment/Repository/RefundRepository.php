@@ -11,7 +11,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 
 /**
- * Читает и суммирует сохранённые возвраты одного платежа.
+ * Читает и суммирует сохранённые возвраты одного платежа и данные письма о возврате.
  *
  * Чтения выполняются под блокировкой строки платежа, поэтому сумма уже
  * назначенных возвратов и проверка дублей видят одно состояние денег.
@@ -92,6 +92,36 @@ final readonly class RefundRepository
             'SELECT 1 FROM refund WHERE payment_id = ? AND scope = ? LIMIT 1',
             [$paymentId, $scope->value],
         );
+    }
+
+    /**
+     * Получатель письма (представитель, а не участник места) и снимок мероприятия.
+     *
+     * @return array{recipient_email: string, event_id: string, event_title: string, starts_at: string, timezone: string}|null
+     */
+    public function noticeContext(string $paymentId): ?array
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT u.normalized_email, e.source_id, e.title, e.starts_at, e.timezone
+             FROM payment p
+             JOIN registration_group g ON g.id = p.group_id
+             JOIN event_content e ON e.source_id = g.event_id
+             JOIN identity_user u ON u.id = g.created_by
+             WHERE p.id = ?',
+            [$paymentId],
+        );
+
+        if (false === $row) {
+            return null;
+        }
+
+        return [
+            'recipient_email' => (string) $row['normalized_email'],
+            'event_id' => (string) $row['source_id'],
+            'event_title' => (string) $row['title'],
+            'starts_at' => (string) $row['starts_at'],
+            'timezone' => (string) $row['timezone'],
+        ];
     }
 
     /**

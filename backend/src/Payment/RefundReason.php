@@ -39,6 +39,12 @@ enum RefundReason: string
         };
     }
 
+    /** Письмо положено только автоматическому возврату за невосстановленные места; отмена и избыточная оплата (3.x) — нет. */
+    public function requiresRefundNotice(): bool
+    {
+        return in_array($this, [self::LateCaptureUnrestored, self::CaptureAfterStart], true);
+    }
+
     /**
      * Описание возврата в точном теле POST для шлюза.
      *

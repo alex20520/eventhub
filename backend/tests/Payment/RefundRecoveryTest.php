@@ -97,6 +97,11 @@ final class RefundRecoveryTest extends KernelTestCase
     {
         foreach ($this->eventIds as $eventId) {
             $paymentIds = 'SELECT p.id FROM payment p JOIN registration_group g ON g.id = p.group_id WHERE g.event_id = ?';
+            $this->db->executeStatement(
+                "DELETE FROM email_delivery
+                 WHERE deduplication_key IN (SELECT 'refund:' || r.id || ':completed' FROM refund r WHERE r.payment_id IN (".$paymentIds.'))',
+                [$eventId],
+            );
             $this->db->executeStatement('DELETE FROM refund WHERE payment_id IN ('.$paymentIds.')', [$eventId]);
             $this->db->executeStatement('DELETE FROM payment_breakdown WHERE payment_id IN ('.$paymentIds.')', [$eventId]);
             $this->db->executeStatement('DELETE FROM payment WHERE group_id IN (SELECT id FROM registration_group WHERE event_id = ?)', [$eventId]);

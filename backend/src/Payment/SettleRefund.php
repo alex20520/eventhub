@@ -24,8 +24,10 @@ final readonly class SettleRefund
 
     public const string RESOLVED = 'all_assigned_refunds_succeeded';
 
-    public function __construct(private RefundRecoveryRepository $refunds)
-    {
+    public function __construct(
+        private RefundRecoveryRepository $refunds,
+        private RefundNotices $notices,
+    ) {
     }
 
     public function settle(
@@ -45,6 +47,7 @@ final readonly class SettleRefund
         }
 
         $refund->recordGatewaySucceeded($gatewayRefundId, $now);
+        $this->notices->queueFor($payment, $refund);
         if ($this->refunds->hasOtherUnsettledRefunds($payment->getId(), $refund->getId())) {
             $payment->requireRefundFollowUp(self::PENDING.': another refund awaits its result', $now);
         } else {

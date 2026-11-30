@@ -77,8 +77,9 @@ final class RefundWebhookTest extends WebTestCase
             $groups = 'SELECT id FROM registration_group WHERE event_id = ?';
             $this->db->executeStatement(
                 "DELETE FROM email_delivery WHERE deduplication_key IN (SELECT 'registration:' || r.id || ':confirmed' FROM registration r WHERE r.event_id = ?)
-                    OR deduplication_key IN (SELECT 'registration-group:' || g.id || ':summary' FROM registration_group g WHERE g.event_id = ?)",
-                [$eventId, $eventId],
+                    OR deduplication_key IN (SELECT 'registration-group:' || g.id || ':summary' FROM registration_group g WHERE g.event_id = ?)
+                    OR deduplication_key IN (SELECT 'refund:' || f.id || ':completed' FROM refund f WHERE f.payment_id IN (SELECT p.id FROM payment p WHERE p.group_id IN (".$groups.')))',
+                [$eventId, $eventId, $eventId],
             );
             $this->db->executeStatement('DELETE FROM payment_webhook WHERE payment_id IN (SELECT p.id FROM payment p WHERE p.group_id IN ('.$groups.'))', [$eventId]);
             $this->db->executeStatement('DELETE FROM refund WHERE payment_id IN (SELECT p.id FROM payment p WHERE p.group_id IN ('.$groups.'))', [$eventId]);
@@ -154,7 +155,7 @@ final class RefundWebhookTest extends WebTestCase
         self::assertSame('all_assigned_refunds_succeeded', $payment['review_resolution']);
         self::assertSame(self::SEAT_PRICE, $this->refundedMinor($paymentId));
         self::assertSame(0, $this->pendingRefundMinor($paymentId));
-        self::assertSame($jobsBefore, $this->jobCount(), 'Применение результата не ставит писем (письмо 2.4)');
+        self::assertSame($jobsBefore + 1, $this->jobCount(), 'Применение подтверждённого возврата ставит одно письмо');
         self::assertCount(1, $seatIds);
         self::assertSame(['expired'], array_column($this->seatSnapshot($groupId), 'status'), 'Возврат не трогает места');
 
