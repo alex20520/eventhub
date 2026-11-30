@@ -146,6 +146,142 @@ final readonly class GatewayClient
         return $this->paymentFromResponse($content, $expectedAmountMinor, $expectedCurrency, $expectedMetadata);
     }
 
+    /**
+     * @throws GatewayOutcomeUnknown
+     * @throws GatewayHttpRejection
+     * @throws GatewayProtocolViolation
+     */
+    public function createRefund(
+        string $idempotencyKey,
+        string $requestBody,
+        string $expectedGatewayPaymentId,
+        int $expectedAmountMinor,
+        string $expectedCurrency,
+    ): GatewayRefund {
+        $timeout = max(0.5, (float) $this->timeoutSeconds);
+
+        try {
+            $response = $this->client->request('POST', rtrim($this->url, '/').'/v1/refunds', [
+                'auth_basic' => $this->shopId.':'.$this->secret,
+                'headers' => [
+                    'Accept' => 'application/json',
+                    'Content-Type' => 'application/json',
+                    'Idempotency-Key' => $idempotencyKey,
+                ],
+                'body' => $requestBody,
+                'timeout' => $timeout,
+                'max_duration' => $timeout * 2,
+                'max_redirects' => 0,
+            ]);
+            $status = $response->getStatusCode();
+            $content = $response->getContent(false);
+        } catch (TransportExceptionInterface $error) {
+            throw new GatewayOutcomeUnknown('The refund request did not produce a usable answer: '.$error->getMessage(), 0, $error);
+        }
+
+        if ($status >= 500) {
+            throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.' to the refund request.');
+        }
+        if ($status >= 400) {
+            throw new GatewayHttpRejection($status, 'The gateway answered HTTP '.$status.' to the refund request.');
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.' to the refund request.');
+        }
+
+        return $this->refundFromResponse($content, $expectedGatewayPaymentId, $expectedAmountMinor, $expectedCurrency);
+    }
+
+    /**
+     * @throws GatewayOutcomeUnknown
+     * @throws GatewayHttpRejection
+     * @throws GatewayProtocolViolation
+     */
+    public function getRefund(
+        string $gatewayRefundId,
+        string $expectedGatewayPaymentId,
+        int $expectedAmountMinor,
+        string $expectedCurrency,
+    ): GatewayRefund {
+        if (1 !== preg_match('/\A[\x21-\x7E]{1,64}\z/', $gatewayRefundId)) {
+            throw new GatewayProtocolViolation('The stored gateway refund id cannot be requested.');
+        }
+        $timeout = max(0.5, (float) $this->timeoutSeconds);
+
+        try {
+            $response = $this->client->request('GET', rtrim($this->url, '/').'/v1/refunds/'.rawurlencode($gatewayRefundId), [
+                'auth_basic' => $this->shopId.':'.$this->secret,
+                'headers' => [
+                    'Accept' => 'application/json',
+                ],
+                'timeout' => $timeout,
+                'max_duration' => $timeout * 2,
+                'max_redirects' => 0,
+            ]);
+            $status = $response->getStatusCode();
+            $content = $response->getContent(false);
+        } catch (TransportExceptionInterface $error) {
+            throw new GatewayOutcomeUnknown('The refund read did not produce a usable answer: '.$error->getMessage(), 0, $error);
+        }
+
+        if ($status >= 500) {
+            throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.' to the refund read.');
+        }
+        if ($status >= 400) {
+            throw new GatewayHttpRejection($status, 'The gateway answered HTTP '.$status.' to the refund read.');
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.' to the refund read.');
+        }
+
+        $refund = $this->refundFromResponse($content, $expectedGatewayPaymentId, $expectedAmountMinor, $expectedCurrency);
+        if (!hash_equals($gatewayRefundId, $refund->id)) {
+            throw new GatewayProtocolViolation('The gateway answered with another refund id.');
+        }
+
+        return $refund;
+    }
+
+    private function refundFromResponse(
+        string $content,
+        string $expectedGatewayPaymentId,
+        int $expectedAmountMinor,
+        string $expectedCurrency,
+    ): GatewayRefund {
+        try {
+            $document = json_decode($content, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new GatewayOutcomeUnknown('The gateway answered with an unreadable refund document.', 0, $error);
+        }
+        if (!$document instanceof \stdClass) {
+            throw new GatewayOutcomeUnknown('The gateway refund answer is not a JSON object.');
+        }
+
+        $id = $document->id ?? null;
+        if (!is_string($id) || 1 !== preg_match('/\A[\x21-\x7E]{1,64}\z/', $id)) {
+            throw new GatewayProtocolViolation('The gateway refund id is missing or invalid.');
+        }
+        $paymentId = $document->payment_id ?? null;
+        if (!is_string($paymentId) || !hash_equals($expectedGatewayPaymentId, $paymentId)) {
+            throw new GatewayProtocolViolation('The gateway refund payment id does not match the stored payment.');
+        }
+        $refundStatus = $document->status ?? null;
+        if (GatewayRefund::STATUS_SUCCEEDED !== $refundStatus) {
+            throw new GatewayProtocolViolation('The gateway refund status is unknown.');
+        }
+
+        $amount = $document->amount ?? null;
+        if (!$amount instanceof \stdClass || !is_string($amount->value ?? null) || !is_string($amount->currency ?? null)) {
+            throw new GatewayProtocolViolation('The gateway refund amount is missing.');
+        }
+        $amountMinor = GatewayAmount::minor($amount->value);
+        if ($amountMinor !== $expectedAmountMinor || $amount->currency !== $expectedCurrency) {
+            throw new GatewayProtocolViolation('The gateway refund amount does not match the stored intent.');
+        }
+
+        return new GatewayRefund($id, $paymentId, $refundStatus, $amountMinor, $amount->currency);
+    }
+
     /** @param array<string, string> $expectedMetadata */
     private function paymentFromResponse(
         string $content,

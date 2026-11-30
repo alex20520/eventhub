@@ -206,6 +206,59 @@ class Refund
         return $this->status;
     }
 
+    public function markOutcomeUnknown(\DateTimeImmutable $at): void
+    {
+        if (RefundStatus::Reserved !== $this->status && RefundStatus::Uncertain !== $this->status) {
+            throw new \LogicException('A finished refund is not reopened by a repeated request.');
+        }
+
+        $this->status = RefundStatus::Uncertain;
+        $this->updatedAt = $at;
+    }
+
+    /**
+     * Двигает очередь, чтобы упавшая строка не занимала её начало всегда.
+     */
+    public function markRecoveryChecked(\DateTimeImmutable $at): void
+    {
+        $this->updatedAt = $at;
+    }
+
+    public function linkGatewayRefundId(string $gatewayRefundId, \DateTimeImmutable $at): void
+    {
+        $this->assertGatewayRefundId($gatewayRefundId);
+        if (null !== $this->gatewayRefundId && !hash_equals($this->gatewayRefundId, $gatewayRefundId)) {
+            throw new \LogicException('The refund is already linked to another gateway refund.');
+        }
+        if (RefundStatus::Reserved === $this->status) {
+            $this->status = RefundStatus::Uncertain;
+        }
+        $this->gatewayRefundId = $gatewayRefundId;
+        $this->updatedAt = $at;
+    }
+
+    public function recordGatewaySucceeded(string $gatewayRefundId, \DateTimeImmutable $at): void
+    {
+        $this->assertGatewayRefundId($gatewayRefundId);
+        if (RefundStatus::Failed === $this->status) {
+            throw new \LogicException('A refund that the gateway finally refused needs a review, not a silent completion.');
+        }
+        if (null !== $this->gatewayRefundId && !hash_equals($this->gatewayRefundId, $gatewayRefundId)) {
+            throw new \LogicException('The refund is already linked to another gateway refund.');
+        }
+
+        $this->gatewayRefundId = $gatewayRefundId;
+        $this->status = RefundStatus::Succeeded;
+        $this->updatedAt = $at;
+    }
+
+    private function assertGatewayRefundId(string $gatewayRefundId): void
+    {
+        if (1 !== preg_match('/\A[\x21-\x7E]{1,64}\z/', $gatewayRefundId)) {
+            throw new \InvalidArgumentException('A gateway refund id is one to 64 printable characters.');
+        }
+    }
+
     public function getGatewayRefundId(): ?string
     {
         return $this->gatewayRefundId;

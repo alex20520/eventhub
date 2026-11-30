@@ -415,6 +415,37 @@ class Payment
         $this->updatedAt = $at;
     }
 
+    /**
+     * Возврат, назначенный позже по другому месту той же суммы, снова открывает
+     * follow-up; `open` и решение человека этим не перезаписываются.
+     */
+    public function requireRefundFollowUp(string $reason, \DateTimeImmutable $at): void
+    {
+        if (!in_array($this->reviewStatus, [PaymentReviewStatus::NotRequired, PaymentReviewStatus::RefundPending, PaymentReviewStatus::ResolvedRefunded], true)) {
+            return;
+        }
+
+        if (PaymentReviewStatus::ResolvedRefunded === $this->reviewStatus) {
+            $this->reviewResolution = null;
+            $this->reviewResolvedAt = null;
+        }
+        $this->reviewStatus = PaymentReviewStatus::RefundPending;
+        $this->reviewReason = mb_substr($reason, 0, 500);
+        $this->updatedAt = $at;
+    }
+
+    public function resolveRefunds(string $resolution, \DateTimeImmutable $at): void
+    {
+        if (!in_array($this->reviewStatus, [PaymentReviewStatus::NotRequired, PaymentReviewStatus::RefundPending, PaymentReviewStatus::ResolvedRefunded], true)) {
+            return;
+        }
+
+        $this->reviewStatus = PaymentReviewStatus::ResolvedRefunded;
+        $this->reviewResolution = mb_substr($resolution, 0, 500);
+        $this->reviewResolvedAt = $at;
+        $this->updatedAt = $at;
+    }
+
     private function linkGatewayPayment(string $gatewayPaymentId): void
     {
         if ('' === $gatewayPaymentId || strlen($gatewayPaymentId) > 64) {
