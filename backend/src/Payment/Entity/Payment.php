@@ -211,6 +211,19 @@ class Payment
         $this->updatedAt = $at;
     }
 
+    /**
+     * Отмечает проверку попытки фоновым процессом восстановления.
+     *
+     * Меняется только служебное время проверки. Внешний ID, время списания,
+     * окончательный статус, исходные сроки, места и сведения для разбора
+     * сохраняются. Обновление позволяет очереди проходить дальше попыток
+     * с повторяющимся ожиданием или неизменным состоянием review.
+     */
+    public function markRecoveryChecked(\DateTimeImmutable $at): void
+    {
+        $this->updatedAt = $at;
+    }
+
     /** Stops offering this attempt without changing its gateway facts. */
     public function releaseOffer(\DateTimeImmutable $at): void
     {

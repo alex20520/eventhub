@@ -9,17 +9,18 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * The single adapter to the supplied gateway contract.
+ * Единый адаптер к контракту выданного платёжного шлюза.
  *
- * It owns the HTTP call, the Basic credentials, the idempotency header and the
- * validation of the answer. It deliberately does not decide local payment
- * state: the caller keeps the attempt and interprets pending/unknown/refused
- * answers. The exact request body is passed in and never rebuilt here, so a
- * retry is byte-for-byte the original POST.
+ * Выполняет HTTP-запрос, передаёт данные Basic-аутентификации и ключ
+ * идемпотентности, проверяет ответ. Локальное состояние оплаты определяет
+ * вызывающий код, который хранит попытку и обрабатывает ожидание, неизвестный
+ * исход или отказ. Тело запроса передаётся готовым и не пересобирается:
+ * повтор воспроизводит исходный POST побайтно.
  *
- * An answer is accepted only when its id, amount, currency, metadata and link
- * still belong to the stored attempt. A 4xx answer is reported as rejection but
- * is never treated as proof that an earlier POST did not commit.
+ * Ответ создания и результат чтения по известному ID проверяются одинаково:
+ * идентификатор, сумма, валюта, метаданные и ссылка должны соответствовать
+ * сохранённой попытке. Ответ 4xx не доказывает, что прежний POST не создал
+ * платёж или что уже известный платёж исчез.
  */
 final readonly class GatewayClient
 {
@@ -39,11 +40,11 @@ final readonly class GatewayClient
     }
 
     /**
-     * @param array<string, string> $expectedMetadata saved request metadata the answer must confirm
+     * @param array<string, string> $expectedMetadata сохранённые метаданные запроса, которые должен подтвердить ответ
      *
-     * @throws GatewayOutcomeUnknown    when the request may have created a payment
-     * @throws GatewayHttpRejection     when the gateway answered 4xx; absence is not proven
-     * @throws GatewayProtocolViolation when the answer contradicts the attempt
+     * @throws GatewayOutcomeUnknown    если запрос мог создать платёж, но его исход неизвестен
+     * @throws GatewayHttpRejection     если шлюз вернул 4xx; отсутствие платежа этим не доказано
+     * @throws GatewayProtocolViolation если ответ противоречит сохранённой попытке
      */
     public function create(
         string $idempotencyKey,
@@ -74,19 +75,84 @@ final readonly class GatewayClient
         }
 
         if ($status >= 500) {
-            // A 5xx may arrive after the gateway committed the payment.
+            // Шлюз мог сохранить платёж до ответа 5xx.
             throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.'.');
         }
         if ($status >= 400) {
-            // 401/409/429 and other 4xx answers do not prove that an earlier
-            // POST with the stored key did not commit. The caller keeps the
-            // attempt and replays the exact stored key and body later.
+            // Ответы 401/409/429 и другие 4xx не доказывают, что прежний POST
+            // с этим ключом не создал платёж. Попытка сохраняется для
+            // последующего повтора с исходными ключом и телом.
             throw new GatewayHttpRejection($status, 'The gateway answered HTTP '.$status.' to the payment request.');
         }
         if ($status < 200 || $status >= 300) {
             throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.'.');
         }
 
+        return $this->paymentFromResponse($content, $expectedAmountMinor, $expectedCurrency, $expectedMetadata);
+    }
+
+    /**
+     * Читает платёж по внешнему ID, уже сохранённому в попытке.
+     *
+     * Ответ проверяется так же, как при создании: он должен соответствовать
+     * сохранённому снимку попытки. Чужой или некорректный платёж считается
+     * нарушением протокола, а не новым локальным фактом. Ответ 4xx не доказывает
+     * исчезновение платежа: вызывающий код сохраняет известные данные
+     * и фиксирует противоречие для диагностики.
+     *
+     * @param array<string, string> $expectedMetadata сохранённые метаданные запроса, которые должен подтвердить ответ
+     *
+     * @throws GatewayOutcomeUnknown    если чтение не дало пригодного для обработки ответа
+     * @throws GatewayHttpRejection     если шлюз вернул 4xx
+     * @throws GatewayProtocolViolation если ответ противоречит сохранённой попытке
+     */
+    public function get(
+        string $gatewayPaymentId,
+        int $expectedAmountMinor,
+        string $expectedCurrency,
+        array $expectedMetadata,
+    ): GatewayPayment {
+        if (1 !== preg_match('/\A[\x21-\x7E]{1,64}\z/', $gatewayPaymentId)) {
+            throw new GatewayProtocolViolation('The stored gateway payment id cannot be requested.');
+        }
+        $timeout = max(0.5, (float) $this->timeoutSeconds);
+
+        try {
+            $response = $this->client->request('GET', rtrim($this->url, '/').'/v1/payments/'.rawurlencode($gatewayPaymentId), [
+                'auth_basic' => $this->shopId.':'.$this->secret,
+                'headers' => [
+                    'Accept' => 'application/json',
+                ],
+                'timeout' => $timeout,
+                'max_duration' => $timeout * 2,
+                'max_redirects' => 0,
+            ]);
+            $status = $response->getStatusCode();
+            $content = $response->getContent(false);
+        } catch (TransportExceptionInterface $error) {
+            throw new GatewayOutcomeUnknown('The gateway read did not produce a usable answer: '.$error->getMessage(), 0, $error);
+        }
+
+        if ($status >= 500) {
+            throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.' to the payment read.');
+        }
+        if ($status >= 400) {
+            throw new GatewayHttpRejection($status, 'The gateway answered HTTP '.$status.' to the payment read.');
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new GatewayOutcomeUnknown('The gateway answered HTTP '.$status.' to the payment read.');
+        }
+
+        return $this->paymentFromResponse($content, $expectedAmountMinor, $expectedCurrency, $expectedMetadata);
+    }
+
+    /** @param array<string, string> $expectedMetadata */
+    private function paymentFromResponse(
+        string $content,
+        int $expectedAmountMinor,
+        string $expectedCurrency,
+        array $expectedMetadata,
+    ): GatewayPayment {
         try {
             $document = json_decode($content, false, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $error) {
@@ -177,9 +243,8 @@ final readonly class GatewayClient
     }
 
     /**
-     * Requires an explicit capture time on a success and parses it with the
-     * shared wire parser, so a notification and a creation answer agree on the
-     * accepted instants.
+     * Для успеха требует явное время списания и разбирает его общим парсером.
+     * Ответ создания и уведомление используют одинаковые правила времени.
      */
     private static function capturedAt(\stdClass $document, string $gatewayStatus): ?\DateTimeImmutable
     {

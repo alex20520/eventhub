@@ -168,6 +168,30 @@ services:
       postgres:
         condition: service_healthy
 
+  # Сверяет незавершённые попытки со шлюзом: при неизвестном внешнем ID
+  # повторяет точное тело POST с исходным ключом, затем читает платёж по ID.
+  # Места не подтверждает: подписанный результат и единственный учтённый успех
+  # применяет обработчик уведомлений.
+  payment-reconcile:
+    image: eventhub-api-dev
+    build: ./backend
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      DATABASE_URL: postgresql://eventhub:${POSTGRES_PASSWORD:-eventhub_local}@postgres:5432/eventhub?serverVersion=18&charset=utf8
+      PAYMENT_GATEWAY_URL: ${PAYMENT_GATEWAY_URL:-http://gateway:8080}
+      PAYMENT_GATEWAY_SHOP_ID: ${GATEWAY_SHOP_ID:-eventhub-shop}
+      PAYMENT_GATEWAY_SECRET: ${GATEWAY_SECRET:-test_secret_change_me}
+      PAYMENT_GATEWAY_TIMEOUT: ${PAYMENT_GATEWAY_TIMEOUT:-10}
+    command: [php, bin/console, app:payment:reconcile, "--interval=${PAYMENT_RECONCILE_INTERVAL:-15}"]
+    restart: "on-failure:3"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build: ./backend
     image: eventhub-api-dev
