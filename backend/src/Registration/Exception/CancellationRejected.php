@@ -42,6 +42,16 @@ final class CancellationRejected extends \RuntimeException
         );
     }
 
+    public static function invalidKey(): self
+    {
+        return new self('invalid_cancellation_request', 'Idempotency-Key не должен превышать 200 символов.', [], 422);
+    }
+
+    public static function keyConflict(): self
+    {
+        return new self('idempotency_key_conflict', 'Этот ключ отмены уже использован для другого места.', [], 409);
+    }
+
     /** @param 'expired'|'cancelled' $reason */
     public static function notCancellable(string $reason): self
     {

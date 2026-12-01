@@ -11,6 +11,14 @@ export const cancelRegistrationPathRegistrationIdSchema = z
         'Идентификатор места. Неверная форма идентификатора не раскрывает причину и даёт тот же 404.',
     )
 
+export const cancelRegistrationHeaderIdempotencyKeySchema = z
+    .string()
+    .max(200)
+    .optional()
+    .describe(
+        'Необязательный ключ пользователя и операции отмены. Пустое или пробельное значение считается отсутствующим. Тот же ключ для другого доступного места даёт 409 idempotency_key_conflict; ключ создания записи независим. Повтор проверяет действующие права и возвращает исходный снимок даже после cutoff; refunds читаются заново.',
+    )
+
 export const cancelRegistrationStatus200Schema = cancelRegistrationResponseSchema
 
 export const cancelRegistrationStatus401Schema = errorResponseSchema
@@ -70,5 +78,15 @@ export const cancelRegistrationPathSchema = z.object({
         .string()
         .describe(
             'Идентификатор места. Неверная форма идентификатора не раскрывает причину и даёт тот же 404.',
+        ),
+})
+
+export const cancelRegistrationHeadersSchema = z.object({
+    'Idempotency-Key': z
+        .string()
+        .max(200)
+        .optional()
+        .describe(
+            'Необязательный ключ пользователя и операции отмены. Пустое или пробельное значение считается отсутствующим. Тот же ключ для другого доступного места даёт 409 idempotency_key_conflict; ключ создания записи независим. Повтор проверяет действующие права и возвращает исходный снимок даже после cutoff; refunds читаются заново.',
         ),
 })

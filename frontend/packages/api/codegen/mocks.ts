@@ -2,6 +2,7 @@
 
 import type { FactoryOptions } from '../factory-options'
 export {
+    fakeCancelRegistrationHeaders,
     fakeCancelRegistrationPath,
     fakeCancelRegistrationResponse2,
     fakeCancelRegistrationStatus200,
@@ -9,6 +10,7 @@ export {
     fakeCancelRegistrationStatus404,
     fakeCancelRegistrationStatus409,
     fakeCancelRegistrationStatus422,
+    fakeCancellationRefund,
     fakeCreateGroupPaymentBody,
     fakeCreateGroupPaymentHeaders,
     fakeCreateGroupPaymentInputDto,

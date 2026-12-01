@@ -27,10 +27,13 @@ try {
     $result = $container->get(CancelRegistration::class)->cancel(
         new Participant($argv[2], $argv[3], ['ROLE_PARTICIPANT'], 'boundary', ''),
         $argv[1],
+        $argv[4] ?? null,
     );
     fwrite(STDOUT, 'RESULT:'.json_encode([
         'accepted' => true,
         'cancelledAt' => $result->cancelledAt->format('Y-m-d H:i:s.uP'),
+        'cancellationId' => $result->cancellationId,
+        'actorId' => $result->actorId,
     ], JSON_THROW_ON_ERROR)."\n");
 } catch (CancellationRejected $rejection) {
     fwrite(STDOUT, 'RESULT:'.json_encode([

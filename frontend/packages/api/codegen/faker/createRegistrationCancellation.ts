@@ -17,6 +17,12 @@ export function fakeRegistrationCancellation(
             NonNullable<RegistrationCancellation>['status']
         >),
         cancelledAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        actorId: (options.faker ?? defaultFaker).string.uuid(),
+        startsAtAtCancellation: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        refundWindow: (options.faker ?? defaultFaker).helpers.arrayElement([
+            'at_or_before_24h',
+            'less_than_24h',
+        ] as Array<NonNullable<RegistrationCancellation>['refundWindow']>),
     }
     return {
         ...defaultFakeData,

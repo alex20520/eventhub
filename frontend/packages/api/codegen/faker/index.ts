@@ -1,4 +1,5 @@
 export {
+    fakeCancelRegistrationHeaders,
     fakeCancelRegistrationPath,
     fakeCancelRegistrationResponse2,
     fakeCancelRegistrationStatus200,
@@ -8,6 +9,7 @@ export {
     fakeCancelRegistrationStatus422,
 } from './createCancelRegistration'
 export { fakeCancelRegistrationResponse } from './createCancelRegistrationResponse'
+export { fakeCancellationRefund } from './createCancellationRefund'
 export {
     fakeCreateGroupPaymentBody,
     fakeCreateGroupPaymentHeaders,

@@ -8,6 +8,7 @@ use App\Identity\Participant;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationCancellation;
 use App\Registration\Entity\RegistrationHistory;
+use App\Registration\Entity\RegistrationRequestKey;
 use App\Registration\Exception\CancellationRejected;
 use App\Registration\Repository\CancellationRepository;
 use App\Registration\Repository\SeatLedger;
@@ -25,6 +26,7 @@ use Doctrine\Persistence\ManagerRegistry;
 final class CancelRegistration
 {
     public const int CUTOFF_MINUTES = 15;
+    private const string OPERATION = 'cancelRegistration';
 
     private const string UUID = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
 
@@ -34,8 +36,12 @@ final class CancelRegistration
     ) {
     }
 
-    public function cancel(Participant $user, string $registrationId): CancellationResult
+    public function cancel(Participant $user, string $registrationId, ?string $idempotencyKey = null): CancellationResult
     {
+        if (null !== $idempotencyKey && mb_strlen($idempotencyKey) > 200) {
+            throw CancellationRejected::invalidKey();
+        }
+        $idempotencyKey = null === $idempotencyKey || '' === trim($idempotencyKey) ? null : $idempotencyKey;
         // PostgreSQL ожидает uuid: иначе текстовый идентификатор другого вида дал
         // бы ошибку приведения вместо одинакового для чужих и неизвестных 404.
         if (1 !== preg_match(self::UUID, $registrationId)) {
@@ -55,15 +61,32 @@ final class CancelRegistration
             if (null === $eventRow) {
                 throw CancellationRejected::notFound();
             }
-            // Единственный точный момент после получения блокировки: он же
-            // граница истечения брони, cutoff и сохраняемый cancelled_at.
-            $now = $ledger->preciseCurrentTime();
             $manager->refresh($seat);
             // Место могло измениться между поиском и блокировкой.
             if (!$this->access->canCancelSeat($user, $seat)) {
                 throw CancellationRejected::notFound();
             }
+            $repository = new CancellationRepository($manager);
+            $hash = hash('sha256', $seat->getId());
+            $key = null;
+            if (null !== $idempotencyKey) {
+                $repository->lockRequestKey($user->id, $idempotencyKey);
+                $key = $ledger->findReplayKey($user->id, self::OPERATION, $idempotencyKey);
+                if (null !== $key && !hash_equals((string) $key['request_hash'], $hash)) {
+                    throw CancellationRejected::keyConflict();
+                }
+            }
+            // Единственный точный момент после получения обеих блокировок.
+            $now = $ledger->preciseCurrentTime();
             $result = $this->apply($manager, $ledger, $seat, $eventRow, $user, $now);
+            if (null !== $idempotencyKey && null === $key) {
+                // Ключ связывается с местом, а не с ответом: финансовые факты
+                // на повторе читаются заново, снимок отмены остаётся прежним.
+                $ledger->save(new RegistrationRequestKey(
+                    $ledger->newId(), $user->id, self::OPERATION, $idempotencyKey,
+                    $hash, $seat->getGroup(), ['registrationId' => $seat->getId()], $now,
+                ));
+            }
             $manager->flush();
             $connection->commit();
 
@@ -110,14 +133,15 @@ final class CancelRegistration
         $from = $seat->getStatus();
         $cancellationId = $ledger->newId();
         $seat->cancel($now);
-        $ledger->save(new RegistrationCancellation(
+        $snapshot = new RegistrationCancellation(
             $cancellationId,
             $seat,
             $user->id,
             $now,
             $event->startsAt,
             (int) $eventRow['source_version'],
-        ));
+        );
+        $ledger->save($snapshot);
         $ledger->save(new RegistrationHistory(
             $ledger->newId(),
             $seat,
@@ -127,7 +151,7 @@ final class CancelRegistration
             $now,
         ));
 
-        return new CancellationResult($cancellationId, $seat->getId(), $seat->getGroup()->getId(), $now);
+        return CancellationResult::fromSnapshot($snapshot);
     }
 
     /** Действующее место — подтверждённое либо неоплаченная бронь с неистёкшим сроком. */

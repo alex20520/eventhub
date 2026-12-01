@@ -67,8 +67,8 @@ final class CancelRegistrationApiTest extends WebTestCase
         $cancellation = $this->cancel($seat);
 
         self::assertSame([
-            'cancellationId', 'registrationId', 'groupId', 'status', 'cancelledAt',
-        ], array_keys($cancellation), 'Ответ отмены не обещает финансовых полей.');
+            'cancellationId', 'registrationId', 'groupId', 'status', 'cancelledAt', 'actorId', 'startsAtAtCancellation', 'refundWindow',
+        ], array_keys($cancellation), 'Снимок отмены отделён от уточняемых возвратов.');
         self::assertSame($seat, $cancellation['registrationId']);
         self::assertSame('cancelled', $cancellation['status']);
         self::assertMatchesRegularExpression(
@@ -402,9 +402,9 @@ final class CancelRegistrationApiTest extends WebTestCase
         self::assertArrayNotHasKey('/api/v1/{locale}/registrations/{registrationId}/cancellation', $document['paths'], 'У отмены нет сегмента локали.');
         $schemas = $document['components']['schemas'];
         self::assertSame(
-            ['cancellationId', 'registrationId', 'groupId', 'status', 'cancelledAt'],
+            ['cancellationId', 'registrationId', 'groupId', 'status', 'cancelledAt', 'actorId', 'startsAtAtCancellation', 'refundWindow'],
             $schemas['RegistrationCancellation']['required'],
-            'Финансовая проекция — отдельная задача этого change, поэтому финансовых полей нет.',
+            'Неизменяемый снимок не содержит текущие возвраты.',
         );
     }
 

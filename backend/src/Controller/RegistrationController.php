@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Error\ErrorResponse;
 use App\Identity\Participant;
+use App\Payment\Repository\CancellationRefundRepository;
 use App\Registration\CancelRegistration;
 use App\Registration\CreateRegistration;
 use App\Registration\Documentation\CancelRegistrationDocumentation;
@@ -72,6 +73,7 @@ final class RegistrationController extends AbstractController
         Request $request,
         #[CurrentUser] Participant $user,
         CancelRegistration $cancel,
+        CancellationRefundRepository $refunds,
     ): JsonResponse {
         // Команда не принимает тело: исполнитель, сумма и момент отмены
         // определяются сессией и серверными часами. Для multipart/form-data
@@ -80,7 +82,8 @@ final class RegistrationController extends AbstractController
         if (0 < (int) $request->headers->get('Content-Length') || '' !== $request->getContent() || [] !== $request->request->all() || 0 < $request->files->count()) {
             throw CancellationRejected::invalidRequest();
         }
-        $response = $this->json(CancelRegistrationResponseOutputDTO::fromResult($cancel->cancel($user, $registrationId)));
+        $result = $cancel->cancel($user, $registrationId, $request->headers->get('Idempotency-Key'));
+        $response = $this->json(CancelRegistrationResponseOutputDTO::fromResult($result, $refunds->forSeat($result->registrationId)));
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;

@@ -1,4 +1,4 @@
-import { createRegistrationGroup } from '@repo/api'
+import { cancelRegistration, createRegistrationGroup } from '@repo/api'
 import { createClient } from '@repo/api/client'
 import { describe, expect, it } from 'vitest'
 
@@ -9,6 +9,66 @@ const participant = { name: 'Participant', email: 'member@example.org' }
 const body = { eventId: 'event', participants: [participant] }
 
 describe('Контракт регистрации в SDK', () => {
+    it('повторяет отмену без тела с ключом, сохраняя снимок и обновляя только возврат', async () => {
+        const registrationId = '00000000-0000-4000-8000-000000000001'
+        const cancellation = {
+            cancellationId: '00000000-0000-4000-8000-000000000002',
+            registrationId,
+            groupId: '00000000-0000-4000-8000-000000000003',
+            status: 'cancelled',
+            cancelledAt: '2030-01-01T10:00:00.123456+00:00',
+            actorId: '00000000-0000-4000-8000-000000000004',
+            startsAtAtCancellation: '2030-01-03T10:00:00+00:00',
+            refundWindow: 'at_or_before_24h',
+        }
+        const refund = {
+            refundId: '00000000-0000-4000-8000-000000000005',
+            paymentId: '00000000-0000-4000-8000-000000000006',
+            status: 'reserved',
+            reason: 'cancelled_share',
+            amountMinor: '9007199254740992',
+            currency: 'RUB',
+        }
+        let requests = 0
+        const client = createClient({
+            fetch: async (url, init) => {
+                expect(String(url)).toContain(
+                    `/api/v1/registrations/${registrationId}/cancellation`,
+                )
+                expect(init?.method).toBe('POST')
+                expect(init?.body).toBeUndefined()
+                const headers = new Headers(init?.headers)
+                expect(headers.get('authorization')).toBe('Bearer token')
+                expect(headers.get('idempotency-key')).toBe('cancel-key')
+                return Response.json(
+                    {
+                        cancellation,
+                        refunds: [
+                            { ...refund, status: requests++ === 0 ? 'reserved' : 'succeeded' },
+                        ],
+                    },
+                    { headers: { 'Cache-Control': 'no-store' } },
+                )
+            },
+        })
+        const options = {
+            client,
+            path: { registrationId },
+            headers: { Authorization: 'Bearer token', 'Idempotency-Key': 'cancel-key' },
+        }
+        const first = await cancelRegistration(options)
+        const repeated = await cancelRegistration(options)
+
+        expect(first.error).toBeUndefined()
+        expect(repeated.error).toBeUndefined()
+        expect(first.data).toStrictEqual({ cancellation, refunds: [refund] })
+        expect(repeated.data).toStrictEqual({
+            cancellation,
+            refunds: [{ ...refund, status: 'succeeded' }],
+        })
+        expect(repeated.response?.headers.get('cache-control')).toBe('no-store')
+    })
+
     it.each([
         { status: 409, code: 'no_seats', details: { available: 1 } },
         { status: 409, code: 'representative_limit_exceeded', details: { limit: 5, remaining: 1 } },

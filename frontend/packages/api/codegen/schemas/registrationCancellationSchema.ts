@@ -12,4 +12,11 @@ export const registrationCancellationSchema = z.object({
         .describe(
             'Точный момент отмены по часам БД с микросекундами, полученный после блокировки мероприятия.',
         ),
+    actorId: z.uuid(),
+    startsAtAtCancellation: z.iso.datetime({ offset: true }),
+    refundWindow: z
+        .enum(['at_or_before_24h', 'less_than_24h'])
+        .describe(
+            'Сохранённое положение отмены относительно границы 24 часов; само по себе не обещает возврат без фактов списания Payment.',
+        ),
 })

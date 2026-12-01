@@ -12,6 +12,19 @@ export type CancelRegistrationPath = {
     registrationId: string
 }
 
+export type CancelRegistrationHeaders = {
+    /**
+     * Необязательный ключ пользователя и операции отмены. Пустое или пробельное значение считается
+     * отсутствующим. Тот же ключ для другого доступного места даёт 409 idempotency_key_conflict;
+     * ключ создания записи независим. Повтор проверяет действующие права и возвращает исходный
+     * снимок даже после cutoff; refunds читаются заново.
+     *
+     * @type string | undefined
+     * @maxLength 200
+     */
+    'Idempotency-Key'?: string
+}
+
 export type CancelRegistrationStatus200 = CancelRegistrationResponse
 
 export type CancelRegistrationStatus401 = ErrorResponse
@@ -71,7 +84,7 @@ export type CancelRegistrationOptions = {
     body?: never
     path: CancelRegistrationPath
     query?: never
-    headers?: never
+    headers?: CancelRegistrationHeaders
 }
 
 export type CancelRegistrationResponses = {

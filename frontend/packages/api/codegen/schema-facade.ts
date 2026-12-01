@@ -1,6 +1,8 @@
 // ВНИМАНИЕ: файл сгенерирован из OpenAPI/Kubb. Не редактируйте вручную.
 export { cancelRegistrationResponseSchema as zCancelRegistrationResponse } from './schemas'
 export { cancelRegistrationErrorSchema as zCancelRegistrationError } from './schemas'
+export { cancelRegistrationHeaderIdempotencyKeySchema as zCancelRegistrationHeaderIdempotencyKey } from './schemas'
+export { cancelRegistrationHeadersSchema as zCancelRegistrationHeaders } from './schemas'
 export { cancelRegistrationPathRegistrationIdSchema as zCancelRegistrationPathRegistrationId } from './schemas'
 export { cancelRegistrationPathSchema as zCancelRegistrationPath } from './schemas'
 export { cancelRegistrationResponseSchema2 as zCancelRegistrationResponseSchema2 } from './schemas'
@@ -14,6 +16,7 @@ export { cancelRegistrationStatus409HeadersSchema as zCancelRegistrationStatus40
 export { cancelRegistrationStatus409Schema as zCancelRegistrationStatus409 } from './schemas'
 export { cancelRegistrationStatus422HeadersSchema as zCancelRegistrationStatus422Headers } from './schemas'
 export { cancelRegistrationStatus422Schema as zCancelRegistrationStatus422 } from './schemas'
+export { cancellationRefundSchema as zCancellationRefund } from './schemas'
 export { createGroupPaymentInputDTOSchema as zCreateGroupPaymentInputDto } from './schemas'
 export { createGroupPaymentBodySchema as zCreateGroupPaymentBody } from './schemas'
 export { createGroupPaymentErrorSchema as zCreateGroupPaymentError } from './schemas'

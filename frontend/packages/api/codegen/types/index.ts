@@ -1,4 +1,5 @@
 export type {
+    CancelRegistrationHeaders,
     CancelRegistrationOptions,
     CancelRegistrationPath,
     CancelRegistrationResponse2,
@@ -15,6 +16,7 @@ export type {
     CancelRegistrationStatus422Headers,
 } from './CancelRegistration'
 export type { CancelRegistrationResponse } from './CancelRegistrationResponse'
+export type { CancellationRefund } from './CancellationRefund'
 export type {
     CreateGroupPaymentBody,
     CreateGroupPaymentHeaders,
@@ -184,6 +186,7 @@ export type {
     RevokeSessionStatus204,
     RevokeSessionStatus401,
 } from './RevokeSession'
+export { CancellationRefundReasonEnum, CancellationRefundStatusEnum } from './CancellationRefund'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'
 export { GetMyRegistrationLocale } from './GetMyRegistration'
@@ -202,4 +205,5 @@ export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRe
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'
 export { MyRegistrationItemStatusEnum } from './MyRegistrationItem'
 export { MyRegistrationsInputDTOPeriodEnum } from './MyRegistrationsInputDTO'
+export { RegistrationCancellationRefundWindowEnum } from './RegistrationCancellation'
 export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

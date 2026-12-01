@@ -1,6 +1,8 @@
 export { cancelRegistrationResponseSchema } from './cancelRegistrationResponseSchema'
 export {
     cancelRegistrationErrorSchema,
+    cancelRegistrationHeaderIdempotencyKeySchema,
+    cancelRegistrationHeadersSchema,
     cancelRegistrationPathRegistrationIdSchema,
     cancelRegistrationPathSchema,
     cancelRegistrationResponseSchema2,
@@ -15,6 +17,7 @@ export {
     cancelRegistrationStatus422HeadersSchema,
     cancelRegistrationStatus422Schema,
 } from './cancelRegistrationSchema'
+export { cancellationRefundSchema } from './cancellationRefundSchema'
 export { createGroupPaymentInputDTOSchema } from './createGroupPaymentInputDTOSchema'
 export {
     createGroupPaymentBodySchema,

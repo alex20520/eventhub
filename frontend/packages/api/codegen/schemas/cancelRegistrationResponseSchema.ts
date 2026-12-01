@@ -2,8 +2,14 @@
 
 import * as z from 'zod'
 
+import { cancellationRefundSchema } from './cancellationRefundSchema'
 import { registrationCancellationSchema } from './registrationCancellationSchema'
 
 export const cancelRegistrationResponseSchema = z.object({
     cancellation: registrationCancellationSchema,
+    refunds: z
+        .array(cancellationRefundSchema)
+        .describe(
+            'Текущие сохранённые возвраты доли места. Пустой список означает отсутствие операции возврата, а не отсутствие списания или отказ в возврате. Чтение не вызывает шлюз.',
+        ),
 })

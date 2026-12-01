@@ -24,4 +24,14 @@ final readonly class CancellationRepository
             ->setParameter('registrationId', $registrationId)
             ->getOneOrNullResult();
     }
+
+    public function lockRequestKey(string $ownerId, string $key): void
+    {
+        // Разные события имеют разные блокировки строк. Общий ключ пользователя
+        // сериализуется отдельно, чтобы конфликт не становился ошибкой UNIQUE.
+        $this->entityManager->getConnection()->executeQuery(
+            'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+            [json_encode(['cancelRegistration', $ownerId, $key], JSON_THROW_ON_ERROR)],
+        );
+    }
 }

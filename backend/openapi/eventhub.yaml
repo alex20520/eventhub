@@ -507,7 +507,7 @@ paths:
       tags:
         - Registrations
       summary: 'Отменить одно место'
-      description: 'Отменяет подтверждённое место, включая бесплатное, или действующую неоплаченную бронь. Отменить место может его участник по подтверждённому email сессии (в том числе при `participantId=null`), автор создавшей его группы или администратор; роль организатора и назначение организатором права не дают, и такое чужое место неотличимо от неизвестного — HTTP 404 `registration_not_found`. Административная роль даёт только доступ к месту: активность, истечение, включительная граница 15 минут и сохраняемый снимок у всех допущенных вызывающих одинаковые. Тела запроса у команды нет: исполнитель берётся из сессии, момент отмены — из серверных часов после блокировки мероприятия, финансовые значения клиент не задаёт; любое непустое тело даёт HTTP 422 `invalid_cancellation_request` без побочных эффектов. Место, снимок отмены и одна запись истории сохраняются одной транзакцией, после чего место и активный email доступны новой записи, а сохранённые цены, остальные места и первоначальный срок брони не меняются. Новая отмена принимается включительно за 15 минут до начала мероприятия; после границы — HTTP 409 `cancellation_closed`. Истёкшая бронь не освобождается повторно: HTTP 409 `registration_not_cancellable` с `details.reason=expired`. Повтор уже отменённого места возвращает принятые идентификатор и время, не создавая новую историю, снимок или возврат. Неизвестный, чужой и синтаксически неверный идентификатор возвращают одинаковый HTTP 404 `registration_not_found`. Финансовая проекция и возврат относятся к отдельным задачам этого change: команда не создаёт финансовую операцию и не объявляет оплату или возврат.'
+      description: 'Отменяет подтверждённое место, включая бесплатное, или действующую неоплаченную бронь. Отменить место может его участник по подтверждённому email сессии (в том числе при `participantId=null`), автор создавшей его группы или администратор; роль организатора и назначение организатором права не дают, и такое чужое место неотличимо от неизвестного — HTTP 404 `registration_not_found`. Административная роль даёт только доступ к месту: активность, истечение, включительная граница 15 минут и сохраняемый снимок у всех допущенных вызывающих одинаковые. Тела запроса у команды нет: исполнитель берётся из сессии, момент отмены — из серверных часов после блокировки мероприятия, финансовые значения клиент не задаёт; любое непустое тело даёт HTTP 422 `invalid_cancellation_request` без побочных эффектов. Место, снимок отмены и одна запись истории сохраняются одной транзакцией, после чего место и активный email доступны новой записи, а сохранённые цены, остальные места и первоначальный срок брони не меняются. Новая отмена принимается включительно за 15 минут до начала мероприятия; после границы — HTTP 409 `cancellation_closed`. Истёкшая бронь не освобождается повторно: HTTP 409 `registration_not_cancellable` с `details.reason=expired`. Повтор уже отменённого места возвращает принятые идентификатор и время, не создавая новую историю, снимок или возврат. Неизвестный, чужой и синтаксически неверный идентификатор возвращают одинаковый HTTP 404 `registration_not_found`. Неизменяемый снимок cancellation содержит исходные actorId, cancelledAt, startsAtAtCancellation и refundWindow. Отдельный список refunds каждый раз читает текущие операции Payment только для доли этого места, включая полный возврат платежа в пределах этой доли; поздний успех возврата меняет только этот список. Пустой список не доказывает отсутствие списания или отказ в возврате. Команда не создаёт и не исполняет финансовые операции.'
       operationId: cancelRegistration
       parameters:
         -
@@ -517,6 +517,14 @@ paths:
           required: true
           schema:
             type: string
+        -
+          name: Idempotency-Key
+          in: header
+          description: 'Необязательный ключ пользователя и операции отмены. Пустое или пробельное значение считается отсутствующим. Тот же ключ для другого доступного места даёт 409 idempotency_key_conflict; ключ создания записи независим. Повтор проверяет действующие права и возвращает исходный снимок даже после cutoff; refunds читаются заново.'
+          required: false
+          schema:
+            type: string
+            maxLength: 200
       responses:
         '200':
           description: 'Отмена принята либо повторена: сохранённое решение с неизменяемыми идентификатором и временем отмены'
@@ -558,7 +566,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: 'Отмена невозможна: `cancellation_closed` после крайнего срока либо `registration_not_cancellable` с `details.reason` (`expired` — истёкшая бронь, `cancelled` — отменённое место без сохранённого снимка)'
+          description: 'Конфликт ключа для другого места: `idempotency_key_conflict`. Отмена невозможна: `cancellation_closed` после крайнего срока либо `registration_not_cancellable` с `details.reason` (`expired` — истёкшая бронь, `cancelled` — отменённое место без сохранённого снимка)'
           headers:
             Cache-Control:
               description: 'Запрет кэширования персонального ответа'
@@ -571,7 +579,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: 'Непустое тело запроса: `invalid_cancellation_request`'
+          description: 'Непустое тело запроса или Idempotency-Key длиннее 200 символов: `invalid_cancellation_request`'
           headers:
             Cache-Control:
               description: 'Запрет кэширования персонального ответа'
@@ -1716,6 +1724,9 @@ components:
         - groupId
         - status
         - cancelledAt
+        - actorId
+        - startsAtAtCancellation
+        - refundWindow
       properties:
         cancellationId:
           type: string
@@ -1734,13 +1745,73 @@ components:
           description: 'Точный момент отмены по часам БД с микросекундами, полученный после блокировки мероприятия.'
           type: string
           format: date-time
+        actorId:
+          type: string
+          format: uuid
+        startsAtAtCancellation:
+          type: string
+          format: date-time
+        refundWindow:
+          description: 'Сохранённое положение отмены относительно границы 24 часов; само по себе не обещает возврат без фактов списания Payment.'
+          type: string
+          enum:
+            - at_or_before_24h
+            - less_than_24h
+      type: object
+    CancellationRefund:
+      required:
+        - refundId
+        - paymentId
+        - status
+        - reason
+        - amountMinor
+        - currency
+      properties:
+        refundId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - reserved
+            - uncertain
+            - succeeded
+            - failed
+        reason:
+          type: string
+          enum:
+            - cancelled_share
+            - late_capture_unrestored
+            - capture_after_start
+            - excess_payment
+        amountMinor:
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+        currency:
+          type: string
       type: object
     CancelRegistrationResponse:
       required:
         - cancellation
+        - refunds
       properties:
         cancellation:
           $ref: '#/components/schemas/RegistrationCancellation'
+        refunds:
+          description: 'Текущие сохранённые возвраты доли места. Пустой список означает отсутствие операции возврата, а не отсутствие списания или отказ в возврате. Чтение не вызывает шлюз.'
+          type: array
+          items:
+            $ref: '#/components/schemas/CancellationRefund'
       type: object
     MyRegistrationParticipant:
       required:
