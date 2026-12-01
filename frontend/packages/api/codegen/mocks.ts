@@ -10,6 +10,8 @@ export {
     fakeCancelRegistrationStatus404,
     fakeCancelRegistrationStatus409,
     fakeCancelRegistrationStatus422,
+    fakeCancellationFinancial,
+    fakeCancellationPayment,
     fakeCancellationRefund,
     fakeCreateGroupPaymentBody,
     fakeCreateGroupPaymentHeaders,

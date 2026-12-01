@@ -254,6 +254,8 @@ final class CancellationIdempotencyTest extends WebTestCase
         self::assertCount(1, $pending['refunds']);
         self::assertSame('reserved', $pending['refunds'][0]['status']);
         self::assertSame($wireAmount, $pending['refunds'][0]['amountMinor'], 'Чужая доля не раскрывается даже при полном возврате платежа.');
+        self::assertSame($wireAmount, $pending['financial']['payments'][0]['amountMinor']);
+        self::assertCount(1, $pending['financial']['payments']);
 
         self::assertSame(RefundSettlement::Recorded, self::getContainer()->get(SettleRefund::class)->settle(
             $manager->find(Payment::class, $paymentId), $manager->find(Refund::class, $intent->refund->getId()), 'gw-refund-'.$paymentId, new \DateTimeImmutable(),
@@ -263,6 +265,8 @@ final class CancellationIdempotencyTest extends WebTestCase
         self::assertSame($pending['cancellation'], $settled['cancellation']);
         self::assertSame('succeeded', $settled['refunds'][0]['status']);
         $pending['refunds'][0]['status'] = 'succeeded';
+        $pending['financial']['refunds'][0]['status'] = 'succeeded';
+        $pending['financial']['status'] = 'refunded';
         self::assertSame($pending, $settled);
         self::assertSame($snapshot, $this->snapshot());
         self::assertSame(1, (int) $this->db->fetchOne('SELECT count(*) FROM refund WHERE payment_id = ?', [$paymentId]));

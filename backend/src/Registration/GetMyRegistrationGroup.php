@@ -24,6 +24,7 @@ final readonly class GetMyRegistrationGroup
     public function __construct(
         private MyRegistrationRepository $groups,
         private RegistrationAccess $access,
+        private ReadCancellationFinancialState $financial,
     ) {
     }
 
@@ -39,6 +40,6 @@ final readonly class GetMyRegistrationGroup
         }
         $rows = $this->groups->groupDetails($user, $groupId, $locale);
 
-        return [] === $rows ? null : MyRegistrationGroupResponseOutputDTO::fromRows($rows);
+        return [] === $rows ? null : MyRegistrationGroupResponseOutputDTO::fromRows($this->financial->enrich($rows));
     }
 }

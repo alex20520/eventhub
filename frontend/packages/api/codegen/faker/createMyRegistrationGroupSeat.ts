@@ -5,7 +5,9 @@ import type { MyRegistrationGroupSeat } from '../types/MyRegistrationGroupSeat'
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
+import { fakeCancellationFinancial } from './createCancellationFinancial'
 import { fakeMyRegistrationParticipant } from './createMyRegistrationParticipant'
+import { fakeRegistrationCancellation } from './createRegistrationCancellation'
 
 export function fakeMyRegistrationGroupSeat(
     options: FactoryOptions = {},
@@ -25,6 +27,14 @@ export function fakeMyRegistrationGroupSeat(
             (options.faker ?? defaultFaker).helpers.fromRegExp(/^[0-9]+$/),
         ]),
         currency: (options.faker ?? defaultFaker).string.alpha(),
+        cancellation: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeRegistrationCancellation(options),
+            null,
+        ]),
+        financial: (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeCancellationFinancial(options),
+            null,
+        ]),
     }
     return {
         ...defaultFakeData,

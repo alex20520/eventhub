@@ -9,7 +9,7 @@ use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 
 /** Ответ команды отмены: именованная оболочка вокруг принятого решения. */
-#[OA\Schema(required: ['cancellation', 'refunds'])]
+#[OA\Schema(required: ['cancellation', 'refunds', 'financial'])]
 final readonly class CancelRegistrationResponseOutputDTO
 {
     /** @param list<CancellationRefundOutputDTO> $refunds */
@@ -22,12 +22,13 @@ final readonly class CancelRegistrationResponseOutputDTO
             items: new OA\Items(ref: new Model(type: CancellationRefundOutputDTO::class, name: 'CancellationRefund')),
         )]
         public array $refunds,
+        #[OA\Property(ref: new Model(type: CancellationFinancialOutputDTO::class, name: 'CancellationFinancial'))]
+        public CancellationFinancialOutputDTO $financial,
     ) {
     }
 
-    /** @param list<array<string, mixed>> $refunds */
-    public static function fromResult(CancellationResult $result, array $refunds): self
+    public static function fromResult(CancellationResult $result, CancellationFinancialOutputDTO $financial): self
     {
-        return new self(RegistrationCancellationOutputDTO::fromResult($result), array_map(CancellationRefundOutputDTO::fromRow(...), $refunds));
+        return new self(RegistrationCancellationOutputDTO::fromResult($result), $financial->refunds, $financial);
     }
 }

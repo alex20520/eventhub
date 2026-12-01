@@ -5,6 +5,7 @@ import type { CancelRegistrationResponse } from '../types/CancelRegistrationResp
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
+import { fakeCancellationFinancial } from './createCancellationFinancial'
 import { fakeCancellationRefund } from './createCancellationRefund'
 import { fakeRegistrationCancellation } from './createRegistrationCancellation'
 
@@ -17,6 +18,7 @@ export function fakeCancelRegistrationResponse(
         refunds: (options.faker ?? defaultFaker).helpers.multiple(() =>
             fakeCancellationRefund(options),
         ),
+        financial: fakeCancellationFinancial(options),
     }
     return {
         ...defaultFakeData,

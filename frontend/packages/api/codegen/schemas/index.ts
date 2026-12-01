@@ -17,6 +17,8 @@ export {
     cancelRegistrationStatus422HeadersSchema,
     cancelRegistrationStatus422Schema,
 } from './cancelRegistrationSchema'
+export { cancellationFinancialSchema } from './cancellationFinancialSchema'
+export { cancellationPaymentSchema } from './cancellationPaymentSchema'
 export { cancellationRefundSchema } from './cancellationRefundSchema'
 export { createGroupPaymentInputDTOSchema } from './createGroupPaymentInputDTOSchema'
 export {

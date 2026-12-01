@@ -16,6 +16,8 @@ export { cancelRegistrationStatus409HeadersSchema as zCancelRegistrationStatus40
 export { cancelRegistrationStatus409Schema as zCancelRegistrationStatus409 } from './schemas'
 export { cancelRegistrationStatus422HeadersSchema as zCancelRegistrationStatus422Headers } from './schemas'
 export { cancelRegistrationStatus422Schema as zCancelRegistrationStatus422 } from './schemas'
+export { cancellationFinancialSchema as zCancellationFinancial } from './schemas'
+export { cancellationPaymentSchema as zCancellationPayment } from './schemas'
 export { cancellationRefundSchema as zCancellationRefund } from './schemas'
 export { createGroupPaymentInputDTOSchema as zCreateGroupPaymentInputDto } from './schemas'
 export { createGroupPaymentBodySchema as zCreateGroupPaymentBody } from './schemas'

@@ -2,8 +2,10 @@
 
 import * as z from 'zod'
 
+import { cancellationFinancialSchema } from './cancellationFinancialSchema'
 import { myRegistrationEventSchema } from './myRegistrationEventSchema'
 import { myRegistrationParticipantSchema } from './myRegistrationParticipantSchema'
+import { registrationCancellationSchema } from './registrationCancellationSchema'
 
 export const myRegistrationItemSchema = z.object({
     registrationId: z.uuid(),
@@ -34,4 +36,8 @@ export const myRegistrationItemSchema = z.object({
             'Сохранённая стоимость места в копейках: число до 9007199254740991 включительно, выше точная десятичная строка.',
         ),
     currency: z.string().nullable().describe('Буквенный код валюты; null для бесплатного места.'),
+    cancellation: z.union([registrationCancellationSchema.strict(), z.null().nullable()]),
+    financial: z
+        .union([cancellationFinancialSchema.strict(), z.null().nullable()])
+        .describe('Текущая обработка сохранённой отмены; null без снимка отмены.'),
 })

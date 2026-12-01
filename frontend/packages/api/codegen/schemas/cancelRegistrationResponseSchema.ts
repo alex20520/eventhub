@@ -2,6 +2,7 @@
 
 import * as z from 'zod'
 
+import { cancellationFinancialSchema } from './cancellationFinancialSchema'
 import { cancellationRefundSchema } from './cancellationRefundSchema'
 import { registrationCancellationSchema } from './registrationCancellationSchema'
 
@@ -12,4 +13,5 @@ export const cancelRegistrationResponseSchema = z.object({
         .describe(
             'Текущие сохранённые возвраты доли места. Пустой список означает отсутствие операции возврата, а не отсутствие списания или отказ в возврате. Чтение не вызывает шлюз.',
         ),
+    financial: cancellationFinancialSchema,
 })

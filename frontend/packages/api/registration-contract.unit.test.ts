@@ -29,6 +29,12 @@ describe('Контракт регистрации в SDK', () => {
             amountMinor: '9007199254740992',
             currency: 'RUB',
         }
+        const financial = {
+            status: 'refund_pending',
+            reason: null,
+            payments: [],
+            refunds: [refund],
+        }
         let requests = 0
         const client = createClient({
             fetch: async (url, init) => {
@@ -40,12 +46,17 @@ describe('Контракт регистрации в SDK', () => {
                 const headers = new Headers(init?.headers)
                 expect(headers.get('authorization')).toBe('Bearer token')
                 expect(headers.get('idempotency-key')).toBe('cancel-key')
+                const settled = requests++ > 0
+                const refunds = [{ ...refund, status: settled ? 'succeeded' : 'reserved' }]
                 return Response.json(
                     {
                         cancellation,
-                        refunds: [
-                            { ...refund, status: requests++ === 0 ? 'reserved' : 'succeeded' },
-                        ],
+                        refunds,
+                        financial: {
+                            ...financial,
+                            status: settled ? 'refunded' : 'refund_pending',
+                            refunds,
+                        },
                     },
                     { headers: { 'Cache-Control': 'no-store' } },
                 )
@@ -61,10 +72,15 @@ describe('Контракт регистрации в SDK', () => {
 
         expect(first.error).toBeUndefined()
         expect(repeated.error).toBeUndefined()
-        expect(first.data).toStrictEqual({ cancellation, refunds: [refund] })
+        expect(first.data).toStrictEqual({ cancellation, refunds: [refund], financial })
         expect(repeated.data).toStrictEqual({
             cancellation,
             refunds: [{ ...refund, status: 'succeeded' }],
+            financial: {
+                ...financial,
+                status: 'refunded',
+                refunds: [{ ...refund, status: 'succeeded' }],
+            },
         })
         expect(repeated.response?.headers.get('cache-control')).toBe('no-store')
     })

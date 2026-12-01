@@ -16,6 +16,8 @@ export type {
     CancelRegistrationStatus422Headers,
 } from './CancelRegistration'
 export type { CancelRegistrationResponse } from './CancelRegistrationResponse'
+export type { CancellationFinancial } from './CancellationFinancial'
+export type { CancellationPayment } from './CancellationPayment'
 export type { CancellationRefund } from './CancellationRefund'
 export type {
     CreateGroupPaymentBody,
@@ -186,6 +188,11 @@ export type {
     RevokeSessionStatus204,
     RevokeSessionStatus401,
 } from './RevokeSession'
+export {
+    CancellationFinancialReasonEnum,
+    CancellationFinancialStatusEnum,
+} from './CancellationFinancial'
+export { CancellationPaymentStatusEnum } from './CancellationPayment'
 export { CancellationRefundReasonEnum, CancellationRefundStatusEnum } from './CancellationRefund'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'

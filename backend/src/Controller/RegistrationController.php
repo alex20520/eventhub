@@ -6,7 +6,6 @@ namespace App\Controller;
 
 use App\Error\ErrorResponse;
 use App\Identity\Participant;
-use App\Payment\Repository\CancellationRefundRepository;
 use App\Registration\CancelRegistration;
 use App\Registration\CreateRegistration;
 use App\Registration\Documentation\CancelRegistrationDocumentation;
@@ -24,6 +23,7 @@ use App\Registration\Exception\RegistrationRejected;
 use App\Registration\GetMyRegistration;
 use App\Registration\GetMyRegistrationGroup;
 use App\Registration\ListMyRegistrations;
+use App\Registration\ReadCancellationFinancialState;
 use App\Registration\SeatParticipant;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -73,7 +73,7 @@ final class RegistrationController extends AbstractController
         Request $request,
         #[CurrentUser] Participant $user,
         CancelRegistration $cancel,
-        CancellationRefundRepository $refunds,
+        ReadCancellationFinancialState $financial,
     ): JsonResponse {
         // Команда не принимает тело: исполнитель, сумма и момент отмены
         // определяются сессией и серверными часами. Для multipart/form-data
@@ -83,7 +83,8 @@ final class RegistrationController extends AbstractController
             throw CancellationRejected::invalidRequest();
         }
         $result = $cancel->cancel($user, $registrationId, $request->headers->get('Idempotency-Key'));
-        $response = $this->json(CancelRegistrationResponseOutputDTO::fromResult($result, $refunds->forSeat($result->registrationId)));
+        $state = $financial->enrich([['registration_id' => $result->registrationId]])[0]['financial'];
+        $response = $this->json(CancelRegistrationResponseOutputDTO::fromResult($result, $state));
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;

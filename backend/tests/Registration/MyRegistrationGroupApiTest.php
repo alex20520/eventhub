@@ -80,7 +80,7 @@ final class MyRegistrationGroupApiTest extends WebTestCase
         self::assertSame(1, count(array_keys(array_column($seats, 'registrationId'), $ownSeat)), 'Собственное место автора не дублируется.');
         self::assertCount(3, array_unique(array_column(array_column($seats, 'participant'), 'email')), 'Места не дублируются по email.');
         self::assertSame(
-            ['registrationId', 'participant', 'status', 'amountMinor', 'currency'],
+            ['registrationId', 'participant', 'status', 'amountMinor', 'currency', 'cancellation', 'financial'],
             array_keys($seats[0]),
             'Место группы содержит только снимок своего места и сохранённую цену.',
         );

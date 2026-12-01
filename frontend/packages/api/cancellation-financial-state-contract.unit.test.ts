@@ -1,0 +1,90 @@
+import type { CancellationFinancial } from './codegen/types/CancellationFinancial'
+
+import { describe, expect, it } from 'vitest'
+
+import { cancellationFinancialSchema } from './codegen/schemas/cancellationFinancialSchema'
+import { myRegistrationGroupSeatSchema } from './codegen/schemas/myRegistrationGroupSeatSchema'
+
+const payment = {
+    paymentId: '00000000-0000-4000-8000-000000000001',
+    status: 'uncertain',
+    amountMinor: '9007199254740992',
+    currency: 'RUB',
+    capturedAt: null,
+} as const
+
+describe('Финансовое состояние отмены в generated SDK', () => {
+    it('различает отсутствие операции и неизвестный исход существующей попытки', () => {
+        const absent: CancellationFinancial = {
+            status: 'not_required',
+            reason: 'unpaid',
+            payments: [],
+            refunds: [],
+        }
+        const unknown: CancellationFinancial = {
+            status: 'awaiting_reconciliation',
+            reason: null,
+            payments: [payment],
+            refunds: [],
+        }
+        expect(cancellationFinancialSchema.parse(absent).payments).toEqual([])
+        expect(cancellationFinancialSchema.parse(unknown).payments[0]).toEqual(payment)
+        expect(cancellationFinancialSchema.safeParse({ ...unknown, payments: null }).success).toBe(
+            false,
+        )
+    })
+
+    it.each([
+        'not_required',
+        'awaiting_reconciliation',
+        'no_refund',
+        'refund_pending',
+        'refunded',
+        'refund_failed',
+    ] as const)('принимает текущее состояние %s отдельно от статуса места', (status) => {
+        expect(
+            cancellationFinancialSchema.safeParse({
+                status,
+                reason: null,
+                payments: [],
+                refunds: [],
+            }).success,
+        ).toBe(true)
+    })
+
+    it('сохраняет точную долю, микросекунды и неизвестный результат возврата', () => {
+        const state: CancellationFinancial = {
+            status: 'refund_pending',
+            reason: null,
+            payments: [
+                { ...payment, status: 'succeeded', capturedAt: '2030-01-01T10:00:00.250000+00:00' },
+            ],
+            refunds: [
+                {
+                    refundId: '00000000-0000-4000-8000-000000000002',
+                    paymentId: payment.paymentId,
+                    status: 'uncertain',
+                    reason: 'cancelled_share',
+                    amountMinor: payment.amountMinor,
+                    currency: 'RUB',
+                },
+            ],
+        }
+        expect(cancellationFinancialSchema.parse(state)).toEqual(state)
+    })
+
+    it('отсутствие отмены передаётся явными null в чтениях', () => {
+        const seat = {
+            registrationId: payment.paymentId,
+            participant: { name: 'Участник', email: 'member@example.org' },
+            status: 'confirmed',
+            amountMinor: 100,
+            currency: 'RUB',
+            cancellation: null,
+            financial: null,
+        }
+        expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
+        const { financial: _financial, ...incomplete } = seat
+        expect(myRegistrationGroupSeatSchema.safeParse(incomplete).success).toBe(false)
+    })
+})
