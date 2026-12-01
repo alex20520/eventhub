@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Payment;
 
+use App\Payment\RecoverRefunds;
+use App\Payment\RefundRecoveryOutcome;
 use App\Registration\CancellationRefundWindow;
 use App\Tests\Registration\RegistrationFixtures;
 use Doctrine\DBAL\Connection;
@@ -13,6 +15,8 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 #[TestDox('Возврат по отмене в долях учитываемого платежа')]
 final class PaymentCancellationIntegrationTest extends WebTestCase
@@ -300,6 +304,123 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
             $this->paymentAmountMinor($paymentId),
             'Списание после каждой отмены возвращается полностью',
         );
+    }
+
+    /** @return iterable<string, array{int, string}> */
+    public static function oldLinkCases(): iterable
+    {
+        yield 'часть мест, больше 24 часов' => [1, '+25 hours'];
+        yield 'часть мест, меньше 24 часов' => [1, '+2 hours'];
+        yield 'все места, меньше 24 часов' => [2, '+2 hours'];
+    }
+
+    #[DataProvider('oldLinkCases')]
+    #[TestDox('Оплата выданной до HTTP-отмены ссылки возвращает отменённые доли исходному плательщику')]
+    public function testOldLinkCaptureAfterCancellationRefundsThePayer(int $cancelledCount, string $startOffset): void
+    {
+        $this->scenario($this->base()->modify($startOffset));
+        $seatIds = $this->heldSeats(['Анна', 'Борис']);
+        $seatsBefore = $this->seatRows();
+        $deadline = $seatsBefore[0]['hold_expires_at'];
+        $this->db->executeStatement('UPDATE registration_group SET hold_expires_at = ? WHERE id = ?', [$deadline, $this->groupId]);
+        $authorToken = $this->sessionToken($this->authorId);
+        $colleagueId = $this->seedUser('cancel-seat-0-'.$this->eventId.'@example.org');
+        $this->userIds[] = $colleagueId;
+        $colleagueToken = $this->sessionToken($colleagueId);
+        self::assertNotSame($this->authorId, $colleagueId);
+
+        $gatewayPaymentId = 'gw-old-link-'.$this->eventId;
+        $refundDocuments = [];
+        $refundPosts = [];
+        self::getContainer()->set('http_client', new MockHttpClient(function (string $method, string $url, array $options) use ($gatewayPaymentId, &$refundDocuments, &$refundPosts): MockResponse {
+            self::assertFalse($this->db->isTransactionActive(), 'Внешняя операция выполняется после commit');
+            $body = 'POST' === $method ? json_decode((string) $options['body'], true, 512, JSON_THROW_ON_ERROR) : [];
+            if ('POST' === $method && str_ends_with($url, '/v1/payments')) {
+                self::assertSame(['value' => '198.00', 'currency' => 'RUB'], $body['amount']);
+                $document = [
+                    'id' => $gatewayPaymentId, 'status' => 'pending', 'paid' => false,
+                    'amount' => $body['amount'], 'refunded_amount' => ['value' => '0.00', 'currency' => 'RUB'],
+                    'description' => $body['description'], 'metadata' => $body['metadata'],
+                    'confirmation' => ['type' => 'redirect', 'confirmation_url' => 'http://gateway.test/pay/'.$gatewayPaymentId],
+                    'created_at' => '2026-11-30T09:00:00Z', 'expires_at' => '2026-11-30T10:00:00Z', 'test' => true,
+                ];
+            } elseif ('POST' === $method && str_ends_with($url, '/v1/refunds')) {
+                self::assertSame($gatewayPaymentId, $body['payment_id'], 'Возврат идёт на исходный платёж автора, а не исполнителю отмены');
+                self::assertSame(['value' => '99.00', 'currency' => 'RUB'], $body['amount']);
+                $refundPosts[] = $body;
+                $id = 'gw-refund-'.count($refundPosts);
+                $document = $refundDocuments[$id] = [
+                    'id' => $id, 'payment_id' => $body['payment_id'], 'status' => 'succeeded',
+                    'amount' => $body['amount'], 'description' => $body['description'], 'created_at' => '2026-11-30T09:00:00Z',
+                ];
+            } else {
+                self::assertSame('GET', $method);
+                $document = $refundDocuments[basename($url)];
+            }
+
+            return new MockResponse(json_encode($document, JSON_THROW_ON_ERROR), ['response_headers' => ['content-type' => 'application/json']]);
+        }));
+
+        $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$authorToken);
+        $this->client->jsonRequest('POST', '/api/v1/registration-groups/'.$this->groupId.'/payments', ['paymentVersion' => 1]);
+        self::assertSame(201, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+        $offer = json_decode((string) $this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('http://gateway.test/pay/'.$gatewayPaymentId, $offer['redirectUrl']);
+        $paymentId = $offer['paymentId'];
+
+        foreach (array_slice($seatIds, 0, $cancelledCount) as $index => $seatId) {
+            $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.(0 === $index ? $colleagueToken : $authorToken));
+            $this->client->request('POST', '/api/v1/registrations/'.$seatId.'/cancellation');
+            self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+        }
+        self::assertSame($colleagueId, $this->db->fetchOne('SELECT actor_id FROM registration_cancellation WHERE registration_id = ?', [$seatIds[0]]));
+        self::assertSame(0, $this->refundCount($paymentId), 'До факта списания возврата нет');
+        $this->client->setServerParameter('HTTP_AUTHORIZATION', 'Bearer '.$authorToken);
+        $this->client->request('GET', '/api/v1/registration-groups/'.$this->groupId.'/payment-status');
+        self::assertSame(200, $this->client->getResponse()->getStatusCode());
+        $status = json_decode((string) $this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertNull($status['offer'], 'Старая ссылка снята с предложения');
+        self::assertSame((2 - $cancelledCount) * self::SEAT_PRICE, $status['amountMinor']);
+
+        // Шлюз всё ещё может списать прежнюю сумму по уже открытой ссылке.
+        $lastCancellation = new \DateTimeImmutable((string) $this->db->fetchOne('SELECT MAX(cancelled_at) FROM registration_cancellation WHERE registration_id IN (SELECT id FROM registration WHERE group_id = ?)', [$this->groupId]));
+        $capturedAt = new \DateTimeImmutable($lastCancellation->modify('+1 second')->format('Y-m-d\TH:i:s.vP'));
+        $notificationId = $this->deliverSuccess($paymentId, $gatewayPaymentId, $capturedAt);
+        [$exitCode, $output] = $this->runApply();
+        self::assertSame(0, $exitCode, $output);
+        $this->assertPaymentKeepsTheOldAmount($paymentId, $capturedAt, $notificationId);
+        $refunds = $this->refunds($paymentId);
+        self::assertCount($cancelledCount, $refunds);
+        self::assertEqualsCanonicalizing(array_slice($seatIds, 0, $cancelledCount), array_column($refunds, 'registration_id'));
+        self::assertSame(array_fill(0, $cancelledCount, 'cancelled_share'), array_column($refunds, 'reason'));
+        self::assertSame(array_fill(0, $cancelledCount, (string) self::SEAT_PRICE), array_column($refunds, 'amount_minor'));
+
+        $results = self::getContainer()->get(RecoverRefunds::class)->recover(10);
+        self::assertCount($cancelledCount, $results);
+        foreach ($results as $result) {
+            self::assertSame(RefundRecoveryOutcome::Recovered, $result->outcome);
+        }
+        self::assertCount($cancelledCount, $refundPosts);
+        self::assertSame(array_fill(0, $cancelledCount, 'succeeded'), array_column($this->refunds($paymentId), 'status'));
+        self::assertSame(
+            1 === $cancelledCount ? ['cancelled', 'confirmed'] : ['cancelled', 'cancelled'],
+            array_column($this->seatRows(), 'status'),
+        );
+        self::assertSame(array_column($seatsBefore, 'price_amount_minor'), array_column($this->seatRows(), 'price_amount_minor'));
+        self::assertSame(array_column($seatsBefore, 'hold_expires_at'), array_column($this->seatRows(), 'hold_expires_at'));
+        self::assertSame($deadline, $this->db->fetchOne('SELECT hold_expires_at::text FROM registration_group WHERE id = ?', [$this->groupId]));
+        self::assertSame($deadline, $this->db->fetchOne('SELECT hold_expires_at::text FROM payment WHERE id = ?', [$paymentId]));
+    }
+
+    private function sessionToken(string $userId): string
+    {
+        $token = bin2hex(random_bytes(24));
+        $this->db->executeStatement(
+            "INSERT INTO identity_session (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), ?, ?, clock_timestamp() + interval '1 hour')",
+            [$userId, hash('sha256', $token)],
+        );
+
+        return $token;
     }
 
     #[TestDox('Избыточный успех возвращается целиком и не складывается с возвратами долей')]
