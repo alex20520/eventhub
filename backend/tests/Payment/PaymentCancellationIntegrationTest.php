@@ -4,17 +4,31 @@ declare(strict_types=1);
 
 namespace App\Tests\Payment;
 
+use App\Identity\Participant;
+use App\Payment\ChangeGroupPaymentComposition;
+use App\Payment\PlanCancellationPayment;
 use App\Payment\RecoverRefunds;
 use App\Payment\RefundRecoveryOutcome;
+use App\Payment\Repository\PaymentRepository;
+use App\Payment\Repository\RefundRepository;
+use App\Payment\ReserveRefundIntent;
+use App\Registration\CancelRegistration;
 use App\Registration\CancellationRefundWindow;
+use App\Registration\RegistrationAccess;
 use App\Tests\Registration\RegistrationFixtures;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -54,6 +68,12 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
                 [$eventId, $eventId],
             );
             $this->db->executeStatement('DELETE FROM payment_webhook WHERE payment_id IN (SELECT p.id FROM payment p WHERE p.group_id IN ('.$groups.'))', [$eventId]);
+            $this->db->executeStatement(
+                "DELETE FROM email_delivery WHERE deduplication_key IN (
+                    SELECT 'refund:' || f.id || ':completed' FROM refund f
+                    JOIN payment p ON p.id = f.payment_id WHERE p.group_id IN (".$groups.'))',
+                [$eventId],
+            );
             $this->db->executeStatement('DELETE FROM refund WHERE payment_id IN (SELECT p.id FROM payment p WHERE p.group_id IN ('.$groups.'))', [$eventId]);
             $this->db->executeStatement('DELETE FROM payment_breakdown WHERE payment_id IN (SELECT p.id FROM payment p WHERE p.group_id IN ('.$groups.'))', [$eventId]);
             $this->db->executeStatement('DELETE FROM payment WHERE group_id IN ('.$groups.')', [$eventId]);
@@ -119,6 +139,87 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
             ),
             'Снимок отмены сохранён нетронутым обработкой платежа',
         );
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function paymentRaceCases(): iterable
+    {
+        yield from self::windowCases();
+        yield 'списание после отмены внутри 24 часов' => ['-23 hours', '-22 hours', true];
+    }
+
+    #[DataProvider('paymentRaceCases')]
+    #[TestDox('Одинаковые факты дают тот же возврат при обоих порядках команды отмены и webhook')]
+    public function testCancellationAndWebhookOrderHaveTheSameFinancialResult(
+        string $cancelledOffset,
+        string $capturedOffset,
+        bool $refundExpected,
+    ): void {
+        // Доставка всегда позже обоих фактов и внутри 24 часов до начала.
+        $startsAt = $this->base()->setTimezone(new \DateTimeZone('UTC'))->modify('+21 hours');
+        $cancelledAt = $startsAt->modify($cancelledOffset);
+        $capturedAt = $startsAt->modify($capturedOffset);
+        $outcomes = [];
+
+        foreach (['webhook_first', 'cancellation_first'] as $order) {
+            $this->scenario($startsAt);
+            $seatIds = $this->heldSeats(['Анна', 'Борис']);
+            $before = $this->seatRows();
+            [$paymentId, $gatewayPaymentId] = $this->seedAttempt($seatIds, new \DateTimeImmutable('+10 minutes'));
+
+            if ('webhook_first' === $order) {
+                $notificationId = $this->deliverSuccess($paymentId, $gatewayPaymentId, $capturedAt);
+                [$exitCode, $output] = $this->runApply();
+                self::assertSame(0, $exitCode, $output);
+            }
+
+            $this->cancelAt($seatIds[0], $cancelledAt);
+            $snapshot = $this->cancellationSnapshot($seatIds[0]);
+            self::assertSame($startsAt->format('Y-m-d\TH:i:s.u\Z'), $snapshot['starts_at_at_cancellation']);
+            self::assertSame($cancelledAt->format('Y-m-d\TH:i:s.u\Z'), $snapshot['cancelled_at']);
+
+            // Актуальная дата дала бы противоположное решение для списания
+            // до отмены или одновременно с ней; обработчик обязан читать снимок.
+            $currentStartsAt = $cancelledAt->modify($refundExpected ? '+12 hours' : '+48 hours');
+            $this->db->executeStatement('UPDATE event_content SET starts_at = ? WHERE source_id = ?', [
+                $this->exact($currentStartsAt), $this->eventId,
+            ]);
+            if ('cancellation_first' === $order) {
+                self::assertSame([], $this->refunds($paymentId), 'Без подтверждённого списания возврат ещё не назначен');
+                $notificationId = $this->deliverSuccess($paymentId, $gatewayPaymentId, $capturedAt);
+                [$exitCode, $output] = $this->runApply();
+                self::assertSame(0, $exitCode, $output);
+            }
+
+            $receivedAt = new \DateTimeImmutable((string) $this->db->fetchOne(
+                'SELECT received_at FROM payment_webhook WHERE gateway_event_id = ?', [$notificationId],
+            ));
+            self::assertGreaterThan($cancelledAt, $receivedAt, 'Доставка не подменяет фактическое время списания');
+            self::assertGreaterThan($capturedAt, $receivedAt);
+            self::assertSame(CancellationRefundWindow::LessThan24Hours, CancellationRefundWindow::between($receivedAt, $startsAt));
+            self::assertSame($snapshot, $this->cancellationSnapshot($seatIds[0]), 'Применение webhook не меняет снимок');
+            $statuses = array_column($this->seatRows(), 'status', 'id');
+            self::assertSame('cancelled', $statuses[$seatIds[0]], $order);
+            self::assertSame('confirmed', $statuses[$seatIds[1]], $order);
+            self::assertSame(
+                array_column($before, 'hold_expires_at', 'id')[$seatIds[1]],
+                array_column($this->seatRows(), 'hold_expires_at', 'id')[$seatIds[1]],
+            );
+            self::assertSame(1, (int) $this->db->fetchOne(
+                "SELECT count(*) FROM registration_history WHERE registration_id = ? AND to_status = 'cancelled'", [$seatIds[0]],
+            ));
+            $this->assertPaymentKeepsTheOldAmount($paymentId, $capturedAt, $notificationId);
+            $this->assertCancelledShareRefund($paymentId, $seatIds[0], $refundExpected);
+            $outcomes[] = [
+                'snapshot' => $snapshot,
+                'statuses' => [$statuses[$seatIds[0]], $statuses[$seatIds[1]]],
+                'refunds' => array_map(static fn (array $refund): array => array_intersect_key(
+                    $refund, array_flip(['reason', 'scope', 'amount_minor', 'status']),
+                ), $this->refunds($paymentId)),
+            ];
+        }
+
+        self::assertSame($outcomes[0], $outcomes[1], 'Финансовое решение определяется фактами, а не порядком обработки');
     }
 
     /**
@@ -499,6 +600,263 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
         self::assertSame('cancellation_snapshot_missing', $accepted['last_error']);
     }
 
+    #[TestDox('Повторы отмены, worker и webhook после потерянного ответа возвращают одну долю одним ключом')]
+    public function testCancellationRefundCoverageSurvivesLostResponseAndRestart(): void
+    {
+        $this->scenario($this->base()->modify('+48 hours'));
+        $seatIds = $this->heldSeats(['Анна', 'Борис']);
+        $capturedAt = $this->base()->modify('-1 minute');
+        $documents = [];
+        $posts = [];
+        $loseResponse = true;
+        $gateway = new MockHttpClient(function (string $method, string $url, array $options) use (&$documents, &$posts, &$loseResponse): MockResponse {
+            self::assertFalse($this->db->isTransactionActive());
+            if ('POST' === $method) {
+                self::assertStringEndsWith('/v1/refunds', $url);
+                $key = $this->refundRequestKey($options);
+                $body = (string) $options['body'];
+                $posts[] = ['key' => $key, 'body' => $body];
+                $request = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+                $id = 'gw-coverage-'.substr(hash('sha256', $key), 0, 40);
+                $documents[$id] ??= ['id' => $id, 'status' => 'succeeded', 'created_at' => '2026-11-30T09:00:00Z'] + $request;
+                if ($loseResponse) {
+                    throw new TransportException('timeout_commit');
+                }
+            } else {
+                self::assertSame('GET', $method);
+                $id = basename($url);
+            }
+
+            return new MockResponse(json_encode($documents[$id], JSON_THROW_ON_ERROR));
+        });
+        self::getContainer()->set('http_client', $gateway);
+        [$paymentId, $gatewayPaymentId] = $this->seedAttempt($seatIds, new \DateTimeImmutable('+10 minutes'));
+        $this->deliverSuccess($paymentId, $gatewayPaymentId, $capturedAt);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+
+        $token = $this->sessionToken($this->authorId);
+        // Первый ответ клиент не использует: повтор восстанавливает принятое решение.
+        $this->cancelForCoverage($seatIds[0], $token, 'lost-cancellation-response');
+        $cancellation = $this->cancelForCoverage($seatIds[0], $token, 'lost-cancellation-response');
+        $seats = $this->seatRows();
+        $history = $this->history();
+        $version = $this->db->fetchOne('SELECT payment_version FROM registration_group WHERE id = ?', [$this->groupId]);
+        $intent = $this->coverageIntents($paymentId);
+        self::assertCount(1, $intent);
+        self::assertSame('reserved', $this->refunds($paymentId)[0]['status']);
+        $this->runCoverageRefundWorker();
+        self::assertSame('uncertain', $this->refunds($paymentId)[0]['status']);
+        self::assertCount(1, $documents, 'Шлюз выполнил возврат, хотя ответ потерян');
+        self::assertSame($intent, $this->coverageIntents($paymentId));
+        self::assertSame($cancellation, $this->cancelForCoverage($seatIds[0], $token));
+        $this->assertCoverageAmounts([$paymentId => self::SEAT_PRICE]);
+
+        $oldKernel = self::$kernel;
+        $oldConnection = $this->db;
+        self::ensureKernelShutdown();
+        $this->client = self::createClient();
+        $this->client->disableReboot();
+        $this->db = self::getContainer()->get(Connection::class);
+        self::assertNotSame($oldKernel, self::$kernel);
+        self::assertNotSame($oldConnection, $this->db);
+        $loseResponse = false;
+        self::getContainer()->set('http_client', $gateway);
+        $this->runCoverageRefundWorker();
+        self::assertSame('succeeded', $this->refunds($paymentId)[0]['status']);
+        self::assertSame([
+            ['key' => $intent[0]['idempotency_key'], 'body' => $intent[0]['body']],
+            ['key' => $intent[0]['idempotency_key'], 'body' => $intent[0]['body']],
+        ], $posts, 'После рестарта отправлены исходные ключ и точные байты POST');
+        self::assertCount(1, $documents, 'Повтор POST восстанавливает один внешний возврат');
+
+        $refundBody = json_encode([
+            'id' => 'wh-'.$this->eventId.'-refund', 'type' => 'notification', 'event' => 'refund.succeeded',
+            'created_at' => '2026-11-30T09:10:00Z', 'object' => array_values($documents)[0],
+        ], JSON_THROW_ON_ERROR);
+        $this->deliverCoverageRefund($refundBody);
+        $this->deliverCoverageRefund($refundBody);
+        $refundDocument = json_decode($refundBody, true, 512, JSON_THROW_ON_ERROR);
+        $refundDocument['id'] .= '-redelivered';
+        $this->deliverCoverageRefund(json_encode($refundDocument, JSON_THROW_ON_ERROR));
+        $this->deliverSuccess($paymentId, $gatewayPaymentId, $capturedAt);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        self::assertStringContainsString('refund_already_succeeded', $output);
+        $this->runCoverageRefundWorker();
+        self::assertCount(2, $posts, 'Завершённый возврат worker больше не отправляет');
+        self::assertSame($cancellation, $this->cancelForCoverage($seatIds[0], $token, 'another-key'));
+        self::assertSame($intent, $this->coverageIntents($paymentId));
+        self::assertSame($seats, $this->seatRows());
+        self::assertSame($history, $this->history());
+        self::assertSame($version, $this->db->fetchOne('SELECT payment_version FROM registration_group WHERE id = ?', [$this->groupId]));
+        $this->assertCoverageAmounts([$paymentId => self::SEAT_PRICE]);
+    }
+
+    #[TestDox('Два частичных возврата отмены и полный избыточный возврат покрывают каждый платёж отдельно')]
+    public function testCancellationRefundCoverageSeparatesPartialAndExcessPayments(): void
+    {
+        $this->scenario($this->base()->modify('+48 hours'));
+        $this->installCoverageSuccessGateway();
+        $seatIds = $this->heldSeats(['Анна', 'Борис']);
+        $capturedAt = $this->base()->modify('-2 minutes');
+        [$accountedId, $accountedGatewayId] = $this->seedAttempt($seatIds, new \DateTimeImmutable('+10 minutes'), status: 'succeeded', capturedAt: $capturedAt);
+        [$excessId, $excessGatewayId] = $this->seedAttempt($seatIds, new \DateTimeImmutable('+10 minutes'), status: 'succeeded', capturedAt: $capturedAt->modify('+1 second'));
+        $this->deliverSuccess($accountedId, $accountedGatewayId, $capturedAt);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        $token = $this->sessionToken($this->authorId);
+        $first = $this->cancelForCoverage($seatIds[0], $token);
+        $firstIntents = $this->coverageIntents($accountedId);
+        $excessIntents = $this->coverageIntents($excessId);
+        self::assertSame(['cancelled_share'], array_column($this->refunds($accountedId), 'reason'));
+        self::assertSame(['excess_payment'], array_column($this->refunds($excessId), 'reason'));
+        $this->assertCoverageAmounts([$accountedId => self::SEAT_PRICE, $excessId => 2 * self::SEAT_PRICE]);
+        $this->runCoverageRefundWorker();
+        self::assertSame(['succeeded'], array_column($this->refunds($accountedId), 'status'));
+        self::assertSame(['succeeded'], array_column($this->refunds($excessId), 'status'));
+
+        // Следующая отмена покрывает соседнюю долю после завершения первой.
+        $second = $this->cancelForCoverage($seatIds[1], $token);
+        self::assertSame($first, $this->cancelForCoverage($seatIds[0], $token, 'repeat-first'));
+        self::assertSame($second, $this->cancelForCoverage($seatIds[1], $token, 'repeat-second'));
+        $this->deliverSuccess($accountedId, $accountedGatewayId, $capturedAt);
+        $this->deliverSuccess($excessId, $excessGatewayId, $capturedAt->modify('+1 second'));
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        $this->runCoverageRefundWorker();
+        $this->runCoverageRefundWorker();
+        $refunds = $this->refunds($accountedId);
+        self::assertCount(2, $refunds);
+        self::assertEqualsCanonicalizing($seatIds, array_column($refunds, 'registration_id'));
+        self::assertSame(['cancelled_share', 'cancelled_share'], array_column($refunds, 'reason'));
+        self::assertSame(['succeeded', 'succeeded'], array_column($refunds, 'status'));
+        self::assertContains($firstIntents[0], $this->coverageIntents($accountedId));
+        self::assertSame($excessIntents, $this->coverageIntents($excessId));
+        self::assertSame([$accountedId], $this->accountedPaymentIds());
+        self::assertSame(['cancelled', 'cancelled'], array_column($this->seatRows(), 'status'));
+        $this->assertCoverageAmounts([$accountedId => 2 * self::SEAT_PRICE, $excessId => 2 * self::SEAT_PRICE]);
+    }
+
+    #[TestDox('Полный автоматический возврат после начала включает отменённые доли без отдельных возвратов')]
+    public function testCancellationRefundCoverageDoesNotAddSharesToAutomaticWholeRefund(): void
+    {
+        $startsAt = $this->base()->modify('+48 hours');
+        $this->scenario($startsAt);
+        $this->installCoverageSuccessGateway();
+        $seatIds = $this->heldSeats(['Анна', 'Борис']);
+        [$paymentId, $gatewayPaymentId] = $this->seedAttempt($seatIds, new \DateTimeImmutable('+10 minutes'));
+        $token = $this->sessionToken($this->authorId);
+        $cancellations = [];
+        foreach ($seatIds as $seatId) {
+            $cancellations[$seatId] = $this->cancelForCoverage($seatId, $token);
+        }
+        $seats = $this->seatRows();
+        $history = $this->history();
+        $this->deliverSuccess($paymentId, $gatewayPaymentId, $startsAt);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        self::assertSame(['capture_after_start'], array_column($this->refunds($paymentId), 'reason'));
+        self::assertSame(['payment'], array_column($this->refunds($paymentId), 'scope'));
+        self::assertNull($this->refunds($paymentId)[0]['registration_id']);
+        $intent = $this->coverageIntents($paymentId);
+        $this->assertCoverageAmounts([$paymentId => 2 * self::SEAT_PRICE]);
+        $this->runCoverageRefundWorker();
+
+        foreach ($cancellations as $seatId => $cancellation) {
+            self::assertSame($cancellation, $this->cancelForCoverage($seatId, $token, 'repeat-'.$seatId));
+        }
+        $this->deliverSuccess($paymentId, $gatewayPaymentId, $startsAt);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        $this->runCoverageRefundWorker();
+        self::assertSame($intent, $this->coverageIntents($paymentId));
+        self::assertSame(['succeeded'], array_column($this->refunds($paymentId), 'status'));
+        self::assertSame($seats, $this->seatRows());
+        self::assertSame($history, $this->history());
+        $this->assertCoverageAmounts([$paymentId => 2 * self::SEAT_PRICE]);
+    }
+
+    /** @return array<string, mixed> */
+    private function cancelForCoverage(string $seatId, string $token, ?string $key = null): array
+    {
+        $this->client->request('POST', '/api/v1/registrations/'.$seatId.'/cancellation', [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+            'HTTP_IDEMPOTENCY_KEY' => $key ?? '',
+        ]);
+        self::assertSame(200, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+
+        return json_decode((string) $this->client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['cancellation'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function coverageIntents(string $paymentId): array
+    {
+        return $this->db->fetchAllAssociative(
+            "SELECT id::text, idempotency_key, convert_from(request_body, 'UTF8') AS body FROM refund WHERE payment_id = ? ORDER BY id",
+            [$paymentId],
+        );
+    }
+
+    /** @param array<string, int> $expectedByPayment */
+    private function assertCoverageAmounts(array $expectedByPayment): void
+    {
+        foreach ($expectedByPayment as $paymentId => $expected) {
+            $amount = (int) $this->db->fetchOne(
+                "SELECT COALESCE(sum(amount_minor), 0)::text FROM refund WHERE payment_id = ? AND status IN ('reserved', 'uncertain', 'succeeded')",
+                [$paymentId],
+            );
+            self::assertSame($expected, $amount, 'Покрытие конкретного платежа '.$paymentId);
+            self::assertLessThanOrEqual($this->paymentAmountMinor($paymentId), $amount, 'По каждому платежу возвращено не больше списанного');
+        }
+    }
+
+    private function runCoverageRefundWorker(): void
+    {
+        $tester = new CommandTester((new Application(self::$kernel))->find('app:payment:refund'));
+        self::assertSame(0, $tester->execute(['--once' => true, '--limit' => 10]), $tester->getDisplay());
+    }
+
+    /** @param array<string, mixed> $options */
+    private function refundRequestKey(array $options): string
+    {
+        foreach ($options['headers'] as $header) {
+            if (0 === strncasecmp($header, 'Idempotency-Key:', 16)) {
+                return trim(substr($header, 16));
+            }
+        }
+        self::fail('Возврат отправлен без устойчивого ключа');
+    }
+
+    private function installCoverageSuccessGateway(): void
+    {
+        $documents = [];
+        self::getContainer()->set('http_client', new MockHttpClient(function (string $method, string $url, array $options) use (&$documents): MockResponse {
+            self::assertFalse($this->db->isTransactionActive());
+            if ('POST' === $method) {
+                self::assertStringEndsWith('/v1/refunds', $url);
+                $id = 'gw-coverage-'.substr(hash('sha256', $this->refundRequestKey($options)), 0, 40);
+                $documents[$id] ??= ['id' => $id, 'status' => 'succeeded', 'created_at' => '2026-11-30T09:00:00Z']
+                    + json_decode((string) $options['body'], true, 512, JSON_THROW_ON_ERROR);
+            } else {
+                self::assertSame('GET', $method);
+                $id = basename($url);
+            }
+
+            return new MockResponse(json_encode($documents[$id], JSON_THROW_ON_ERROR));
+        }));
+    }
+
+    private function deliverCoverageRefund(string $body): void
+    {
+        $document = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        $this->client->request('POST', self::CALLBACK, [], [], [
+            'CONTENT_TYPE' => 'application/json', 'HTTP_X_GATEWAY_EVENT_ID' => $document['id'],
+            'HTTP_X_GATEWAY_SIGNATURE' => 'sha256='.hash_hmac('sha256', $body, $this->gatewaySecret()),
+        ], $body);
+        self::assertSame(202, $this->client->getResponse()->getStatusCode(), (string) $this->client->getResponse()->getContent());
+    }
+
     private function scenario(\DateTimeImmutable $startsAt): void
     {
         $this->eventId = 'cancel-'.bin2hex(random_bytes(5));
@@ -519,6 +877,36 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
         $now = new \DateTimeImmutable();
 
         return $now->setTime((int) $now->format('H'), (int) $now->format('i'), (int) $now->format('s'));
+    }
+
+    private function cancelAt(string $seatId, \DateTimeImmutable $cancelledAt): void
+    {
+        // Как в CancellationBoundaryTest, подменяем только часы команды,
+        // сохраняя настоящие транзакцию, блокировки, ORM и финансовую политику.
+        $connection = DriverManager::getConnection(array_replace($this->db->getParams(), [
+            'wrapperClass' => CancellationPaymentRaceConnection::class,
+        ]), $this->db->getConfiguration());
+        self::assertInstanceOf(CancellationPaymentRaceConnection::class, $connection);
+        $connection->platform = $this->db->getDatabasePlatform();
+        $connection->now = $this->exact($cancelledAt);
+        $manager = new EntityManager($connection, self::getContainer()->get(EntityManagerInterface::class)->getConfiguration());
+        $registry = $this->createStub(ManagerRegistry::class);
+        $registry->method('getManager')->willReturn($manager);
+        $registry->method('resetManager')->willReturn($manager);
+        $payments = new PaymentRepository($connection);
+        $command = new CancelRegistration(
+            $registry, self::getContainer()->get(RegistrationAccess::class), new ChangeGroupPaymentComposition($manager),
+            new PlanCancellationPayment(
+                $registry, $payments, new ReserveRefundIntent($registry, $payments, new RefundRepository($connection)),
+            ),
+        );
+
+        try {
+            $command->cancel(new Participant($this->authorId, 'cancel-author-'.$this->eventId.'@example.org', [], '', ''), $seatId);
+        } finally {
+            $manager->clear();
+            $connection->close();
+        }
     }
 
     /** @return list<string> */
@@ -880,5 +1268,21 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
         $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
 
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
+}
+
+final class CancellationPaymentRaceConnection extends Connection
+{
+    public string $now;
+    public AbstractPlatform $platform;
+
+    public function getDatabasePlatform(): AbstractPlatform
+    {
+        return $this->platform;
+    }
+
+    public function fetchOne(string $query, array $params = [], array $types = []): mixed
+    {
+        return 'SELECT clock_timestamp()' === $query ? $this->now : parent::fetchOne($query, $params, $types);
     }
 }
