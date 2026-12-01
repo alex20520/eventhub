@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Registration;
 
 use App\Identity\Participant;
+use App\Payment\ChangeGroupPaymentComposition;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationCancellation;
 use App\Registration\Entity\RegistrationHistory;
@@ -33,6 +34,7 @@ final class CancelRegistration
     public function __construct(
         private readonly ManagerRegistry $registry,
         private readonly RegistrationAccess $access,
+        private readonly ChangeGroupPaymentComposition $paymentComposition,
     ) {
     }
 
@@ -150,6 +152,7 @@ final class CancelRegistration
             $user->id,
             $now,
         ));
+        $this->paymentComposition->change($seat->getGroup(), $now);
 
         return CancellationResult::fromSnapshot($snapshot);
     }

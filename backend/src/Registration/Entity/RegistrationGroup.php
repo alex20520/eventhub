@@ -59,4 +59,9 @@ class RegistrationGroup
     {
         return $this->paymentVersion;
     }
+
+    public function changePaymentComposition(): void
+    {
+        ++$this->paymentVersion;
+    }
 }

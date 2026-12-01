@@ -115,7 +115,11 @@ final class CancellationBoundaryTest extends KernelTestCase
         $registry = $this->createStub(ManagerRegistry::class);
         $registry->method('getManager')->willReturn($manager);
         $registry->method('resetManager')->willReturn($manager);
-        $command = new CancelRegistration($registry, self::getContainer()->get(RegistrationAccess::class));
+        $command = new CancelRegistration(
+            $registry,
+            self::getContainer()->get(RegistrationAccess::class),
+            new \App\Payment\ChangeGroupPaymentComposition($manager),
+        );
         $before = $this->seat();
 
         try {
