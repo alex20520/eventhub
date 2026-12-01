@@ -502,6 +502,90 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/registrations/{registrationId}/cancellation':
+    post:
+      tags:
+        - Registrations
+      summary: 'Отменить одно место'
+      description: 'Отменяет подтверждённое место, включая бесплатное, или действующую неоплаченную бронь. Отменить место может его участник по подтверждённому email сессии (в том числе при `participantId=null`), автор создавшей его группы или администратор; роль организатора и назначение организатором права не дают, и такое чужое место неотличимо от неизвестного — HTTP 404 `registration_not_found`. Административная роль даёт только доступ к месту: активность, истечение, включительная граница 15 минут и сохраняемый снимок у всех допущенных вызывающих одинаковые. Тела запроса у команды нет: исполнитель берётся из сессии, момент отмены — из серверных часов после блокировки мероприятия, финансовые значения клиент не задаёт; любое непустое тело даёт HTTP 422 `invalid_cancellation_request` без побочных эффектов. Место, снимок отмены и одна запись истории сохраняются одной транзакцией, после чего место и активный email доступны новой записи, а сохранённые цены, остальные места и первоначальный срок брони не меняются. Новая отмена принимается включительно за 15 минут до начала мероприятия; после границы — HTTP 409 `cancellation_closed`. Истёкшая бронь не освобождается повторно: HTTP 409 `registration_not_cancellable` с `details.reason=expired`. Повтор уже отменённого места возвращает принятые идентификатор и время, не создавая новую историю, снимок или возврат. Неизвестный, чужой и синтаксически неверный идентификатор возвращают одинаковый HTTP 404 `registration_not_found`. Финансовая проекция и возврат относятся к отдельным задачам этого change: команда не создаёт финансовую операцию и не объявляет оплату или возврат.'
+      operationId: cancelRegistration
+      parameters:
+        -
+          name: registrationId
+          in: path
+          description: 'Идентификатор места. Неверная форма идентификатора не раскрывает причину и даёт тот же 404.'
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Отмена принята либо повторена: сохранённое решение с неизменяемыми идентификатором и временем отмены'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelRegistrationResponse'
+        '401':
+          description: 'Требуется действующая Bearer-сессия: `unauthorized`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Место не найдено или не разрешено этому пользователю: `registration_not_found`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 'Отмена невозможна: `cancellation_closed` после крайнего срока либо `registration_not_cancellable` с `details.reason` (`expired` — истёкшая бронь, `cancelled` — отменённое место без сохранённого снимка)'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Непустое тело запроса: `invalid_cancellation_request`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   '/api/v1/{locale}/me/registrations':
     get:
       tags:
@@ -1624,6 +1708,39 @@ components:
             - string
             - 'null'
           default: null
+      type: object
+    RegistrationCancellation:
+      required:
+        - cancellationId
+        - registrationId
+        - groupId
+        - status
+        - cancelledAt
+      properties:
+        cancellationId:
+          type: string
+          format: uuid
+        registrationId:
+          type: string
+          format: uuid
+        groupId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - cancelled
+        cancelledAt:
+          description: 'Точный момент отмены по часам БД с микросекундами, полученный после блокировки мероприятия.'
+          type: string
+          format: date-time
+      type: object
+    CancelRegistrationResponse:
+      required:
+        - cancellation
+      properties:
+        cancellation:
+          $ref: '#/components/schemas/RegistrationCancellation'
       type: object
     MyRegistrationParticipant:
       required:

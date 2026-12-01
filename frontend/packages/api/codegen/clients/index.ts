@@ -1,3 +1,4 @@
+export { cancelRegistration } from './cancelRegistration'
 export { createGroupPayment } from './createGroupPayment'
 export { createRegistrationGroup } from './createRegistrationGroup'
 export { createSession } from './createSession'

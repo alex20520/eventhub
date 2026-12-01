@@ -1,3 +1,20 @@
+export { cancelRegistrationResponseSchema } from './cancelRegistrationResponseSchema'
+export {
+    cancelRegistrationErrorSchema,
+    cancelRegistrationPathRegistrationIdSchema,
+    cancelRegistrationPathSchema,
+    cancelRegistrationResponseSchema2,
+    cancelRegistrationStatus200HeadersSchema,
+    cancelRegistrationStatus200Schema,
+    cancelRegistrationStatus401HeadersSchema,
+    cancelRegistrationStatus401Schema,
+    cancelRegistrationStatus404HeadersSchema,
+    cancelRegistrationStatus404Schema,
+    cancelRegistrationStatus409HeadersSchema,
+    cancelRegistrationStatus409Schema,
+    cancelRegistrationStatus422HeadersSchema,
+    cancelRegistrationStatus422Schema,
+} from './cancelRegistrationSchema'
 export { createGroupPaymentInputDTOSchema } from './createGroupPaymentInputDTOSchema'
 export {
     createGroupPaymentBodySchema,
@@ -159,6 +176,7 @@ export { myRegistrationsInputDTOSchema } from './myRegistrationsInputDTOSchema'
 export { myRegistrationsPaginationSchema } from './myRegistrationsPaginationSchema'
 export { myRegistrationsResponseSchema } from './myRegistrationsResponseSchema'
 export { programmeItemSchema } from './programmeItemSchema'
+export { registrationCancellationSchema } from './registrationCancellationSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'
 export { registrationResponseSchema } from './registrationResponseSchema'

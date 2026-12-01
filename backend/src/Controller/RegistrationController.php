@@ -6,7 +6,9 @@ namespace App\Controller;
 
 use App\Error\ErrorResponse;
 use App\Identity\Participant;
+use App\Registration\CancelRegistration;
 use App\Registration\CreateRegistration;
+use App\Registration\Documentation\CancelRegistrationDocumentation;
 use App\Registration\Documentation\CreateRegistrationDocumentation;
 use App\Registration\Documentation\GetMyRegistrationDocumentation;
 use App\Registration\Documentation\GetMyRegistrationGroupDocumentation;
@@ -14,7 +16,9 @@ use App\Registration\Documentation\ListMyRegistrationsDocumentation;
 use App\Registration\DTO\Input\CreateRegistrationInputDTO;
 use App\Registration\DTO\Input\MyRegistrationsInputDTO;
 use App\Registration\DTO\Input\RegistrationParticipantInputDTO;
+use App\Registration\DTO\Output\CancelRegistrationResponseOutputDTO;
 use App\Registration\DTO\Output\RegistrationOutputDTO;
+use App\Registration\Exception\CancellationRejected;
 use App\Registration\Exception\RegistrationRejected;
 use App\Registration\GetMyRegistration;
 use App\Registration\GetMyRegistrationGroup;
@@ -55,6 +59,28 @@ final class RegistrationController extends AbstractController
             null === $key || '' === trim($key) ? null : $key,
         );
         $response = $this->json(RegistrationOutputDTO::fromResult($result), $result->replayed ? 200 : 201);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
+    #[Route('/api/v1/registrations/{registrationId}/cancellation', name: 'cancelRegistration', methods: ['POST'], format: 'json')]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[CancelRegistrationDocumentation]
+    public function cancel(
+        string $registrationId,
+        Request $request,
+        #[CurrentUser] Participant $user,
+        CancelRegistration $cancel,
+    ): JsonResponse {
+        // Команда не принимает тело: исполнитель, сумма и момент отмены
+        // определяются сессией и серверными часами. Для multipart/form-data
+        // PHP разбирает тело в $_POST и $_FILES до Symfony, поэтому getContent()
+        // там пуст. Content-Length обнаруживает тело и при пустых полях и файлах.
+        if (0 < (int) $request->headers->get('Content-Length') || '' !== $request->getContent() || [] !== $request->request->all() || 0 < $request->files->count()) {
+            throw CancellationRejected::invalidRequest();
+        }
+        $response = $this->json(CancelRegistrationResponseOutputDTO::fromResult($cancel->cancel($user, $registrationId)));
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;

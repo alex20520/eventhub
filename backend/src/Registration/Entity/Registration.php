@@ -94,6 +94,11 @@ class Registration
         return $this->cancelledAt;
     }
 
+    public function getHoldExpiresAt(): ?\DateTimeImmutable
+    {
+        return $this->holdExpiresAt;
+    }
+
     public function getParticipantEmailSnapshot(): string
     {
         return $this->participantEmailSnapshot;
@@ -133,6 +138,19 @@ class Registration
 
         $this->status = RegistrationStatus::Expired;
         $this->expiredAt = $at;
+        $this->updatedAt = $at;
+        ++$this->version;
+    }
+
+    /** Отменяет действующее место, не меняя сохранённые цены и срок. */
+    public function cancel(\DateTimeImmutable $at): void
+    {
+        if (!in_array($this->status, [RegistrationStatus::Confirmed, RegistrationStatus::PendingPayment], true)) {
+            throw new \LogicException('Only an active seat can be cancelled.');
+        }
+
+        $this->status = RegistrationStatus::Cancelled;
+        $this->cancelledAt = $at;
         $this->updatedAt = $at;
         ++$this->version;
     }

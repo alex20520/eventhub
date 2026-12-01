@@ -251,6 +251,30 @@ export const createRegistrationGroupMutation = (
         (await createRegistrationGroup({ ...options, ...variables, throwOnError: true })).data,
 })
 import type {
+    CancelRegistrationOptions,
+    CancelRegistrationResponses,
+} from './types/CancelRegistration'
+
+import { cancelRegistration } from './clients/cancelRegistration'
+type CancelRegistrationError = Exclude<
+    RequestResult<CancelRegistrationResponses>['error'],
+    undefined
+>
+export const cancelRegistrationMutationKey = (
+    options: Partial<Options<CancelRegistrationOptions>> = {},
+) => createQueryKey('cancelRegistration', options, ['Registrations'])
+export const cancelRegistrationMutation = (
+    options: Partial<Options<CancelRegistrationOptions>> = {},
+): UseMutationOptions<
+    RequestResult<CancelRegistrationResponses, true>['data'],
+    CancelRegistrationError,
+    Options<CancelRegistrationOptions>
+> => ({
+    mutationKey: cancelRegistrationMutationKey(options),
+    mutationFn: async (variables) =>
+        (await cancelRegistration({ ...options, ...variables, throwOnError: true })).data,
+})
+import type {
     ListMyRegistrationsOptions,
     ListMyRegistrationsResponses,
 } from './types/ListMyRegistrations'

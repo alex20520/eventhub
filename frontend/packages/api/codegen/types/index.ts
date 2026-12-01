@@ -1,4 +1,21 @@
 export type {
+    CancelRegistrationOptions,
+    CancelRegistrationPath,
+    CancelRegistrationResponse2,
+    CancelRegistrationResponses,
+    CancelRegistrationStatus200,
+    CancelRegistrationStatus200Headers,
+    CancelRegistrationStatus401,
+    CancelRegistrationStatus401Headers,
+    CancelRegistrationStatus404,
+    CancelRegistrationStatus404Headers,
+    CancelRegistrationStatus409,
+    CancelRegistrationStatus409Headers,
+    CancelRegistrationStatus422,
+    CancelRegistrationStatus422Headers,
+} from './CancelRegistration'
+export type { CancelRegistrationResponse } from './CancelRegistrationResponse'
+export type {
     CreateGroupPaymentBody,
     CreateGroupPaymentHeaders,
     CreateGroupPaymentOptions,
@@ -146,6 +163,7 @@ export type { MyRegistrationsInputDTO } from './MyRegistrationsInputDTO'
 export type { MyRegistrationsPagination } from './MyRegistrationsPagination'
 export type { MyRegistrationsResponse } from './MyRegistrationsResponse'
 export type { ProgrammeItem } from './ProgrammeItem'
+export type { RegistrationCancellation } from './RegistrationCancellation'
 export type { RegistrationCreateRequest } from './RegistrationCreateRequest'
 export type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
 export type { RegistrationResponse } from './RegistrationResponse'

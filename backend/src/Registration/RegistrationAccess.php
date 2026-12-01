@@ -19,7 +19,8 @@ use App\Registration\Entity\RegistrationGroup;
  * у мест, оформленных до появления аккаунта.
  *
  * Роли администратора и организатора личный доступ не расширяют: маршруты /me
- * остаются личным кабинетом, а не общим реестром записей.
+ * остаются личным кабинетом, а не общим реестром записей. Шире личного чтения
+ * только право отмены — см. canCancelSeat().
  */
 final readonly class RegistrationAccess
 {
@@ -41,5 +42,21 @@ final readonly class RegistrationAccess
     public function canViewGroup(Participant $user, RegistrationGroup $group): bool
     {
         return $this->isGroupAuthor($user, $group);
+    }
+
+    /**
+     * Право отмены места: участие, авторство группы или административная роль.
+     *
+     * Роль организатора и назначение организатором права не дают: нужен
+     * собственный подтверждённый email или авторство группы.
+     */
+    public function canCancelSeat(Participant $user, Registration $seat): bool
+    {
+        return $this->canViewSeat($user, $seat) || $this->isAdministrator($user);
+    }
+
+    private function isAdministrator(Participant $user): bool
+    {
+        return in_array('ROLE_ADMIN', $user->getRoles(), true);
     }
 }

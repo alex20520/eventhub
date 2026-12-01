@@ -2,6 +2,13 @@
 
 import type { FactoryOptions } from '../factory-options'
 export {
+    fakeCancelRegistrationPath,
+    fakeCancelRegistrationResponse2,
+    fakeCancelRegistrationStatus200,
+    fakeCancelRegistrationStatus401,
+    fakeCancelRegistrationStatus404,
+    fakeCancelRegistrationStatus409,
+    fakeCancelRegistrationStatus422,
     fakeCreateGroupPaymentBody,
     fakeCreateGroupPaymentHeaders,
     fakeCreateGroupPaymentInputDto,
@@ -85,6 +92,7 @@ export {
     fakeMyRegistrationsPagination,
     fakeMyRegistrationsResponse,
     fakeProgrammeItem,
+    fakeRegistrationCancellation,
     fakeRegistrationCreateRequest,
     fakeRegistrationParticipantRequest,
     fakeRegistrationResponse,
@@ -160,6 +168,15 @@ export { fakeCreateRegistrationGroupStatus404 as fakeCreateRegistrationGroupResp
 export { fakeCreateRegistrationGroupStatus409 as fakeCreateRegistrationGroupResponse409 } from './faker'
 export { fakeCreateRegistrationGroupStatus422 as fakeCreateRegistrationGroupResponse422 } from './faker'
 export { fakeCreateRegistrationGroupStatus429 as fakeCreateRegistrationGroupResponse429 } from './faker'
+import { fakeCancelRegistrationPath } from './faker'
+export function fakeCancelRegistrationRequest(options: FactoryOptions = {}) {
+    return { path: fakeCancelRegistrationPath(options) }
+}
+export { fakeCancelRegistrationStatus200 as fakeCancelRegistrationResponse200 } from './faker'
+export { fakeCancelRegistrationStatus401 as fakeCancelRegistrationResponse401 } from './faker'
+export { fakeCancelRegistrationStatus404 as fakeCancelRegistrationResponse404 } from './faker'
+export { fakeCancelRegistrationStatus409 as fakeCancelRegistrationResponse409 } from './faker'
+export { fakeCancelRegistrationStatus422 as fakeCancelRegistrationResponse422 } from './faker'
 import { fakeListMyRegistrationsPath, fakeListMyRegistrationsQuery } from './faker'
 export function fakeListMyRegistrationsRequest(options: FactoryOptions = {}) {
     return {

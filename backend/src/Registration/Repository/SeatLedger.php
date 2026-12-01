@@ -6,6 +6,7 @@ namespace App\Registration\Repository;
 
 use App\Event\Occupancy;
 use App\Registration\Entity\Registration;
+use App\Registration\Entity\RegistrationCancellation;
 use App\Registration\Entity\RegistrationGroup;
 use App\Registration\Entity\RegistrationHistory;
 use App\Registration\Entity\RegistrationRequestKey;
@@ -30,12 +31,25 @@ final readonly class SeatLedger implements Occupancy
 
     public function lockEvent(string $eventId): ?LockedEvent
     {
+        $row = $this->lockEventRow($eventId);
+
+        return null === $row ? null : LockedEvent::fromRow($row, $this->currentTime());
+    }
+
+    /**
+     * Общая исключительная блокировка строки мероприятия; отмене нужна ещё
+     * `source_version` из этой же строки.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function lockEventRow(string $eventId): ?array
+    {
         $row = $this->connection->fetchAssociative(
             'SELECT * FROM event_content WHERE source_id = ? FOR UPDATE',
             [$eventId],
         );
 
-        return false === $row ? null : LockedEvent::fromRow($row, $this->currentTime());
+        return false === $row ? null : $row;
     }
 
     public function currentTime(): \DateTimeImmutable
@@ -43,12 +57,18 @@ final readonly class SeatLedger implements Occupancy
         return new \DateTimeImmutable((string) $this->connection->fetchOne("SELECT date_trunc('second', clock_timestamp())"));
     }
 
+    /** Точный clock_timestamp() без усечения: доли секунды списания и отмены должны оставаться различимыми. */
+    public function preciseCurrentTime(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable((string) $this->connection->fetchOne('SELECT clock_timestamp()'));
+    }
+
     public function newId(): string
     {
         return (string) $this->connection->fetchOne('SELECT gen_random_uuid()');
     }
 
-    public function save(Registration|RegistrationGroup|RegistrationRequestKey|RegistrationHistory $entity): void
+    public function save(Registration|RegistrationCancellation|RegistrationGroup|RegistrationRequestKey|RegistrationHistory $entity): void
     {
         $this->manager()->persist($entity);
     }

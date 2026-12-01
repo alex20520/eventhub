@@ -1,4 +1,14 @@
 export {
+    fakeCancelRegistrationPath,
+    fakeCancelRegistrationResponse2,
+    fakeCancelRegistrationStatus200,
+    fakeCancelRegistrationStatus401,
+    fakeCancelRegistrationStatus404,
+    fakeCancelRegistrationStatus409,
+    fakeCancelRegistrationStatus422,
+} from './createCancelRegistration'
+export { fakeCancelRegistrationResponse } from './createCancelRegistrationResponse'
+export {
     fakeCreateGroupPaymentBody,
     fakeCreateGroupPaymentHeaders,
     fakeCreateGroupPaymentPath,
@@ -111,6 +121,7 @@ export { fakeMyRegistrationsInputDto } from './createMyRegistrationsInputDTO'
 export { fakeMyRegistrationsPagination } from './createMyRegistrationsPagination'
 export { fakeMyRegistrationsResponse } from './createMyRegistrationsResponse'
 export { fakeProgrammeItem } from './createProgrammeItem'
+export { fakeRegistrationCancellation } from './createRegistrationCancellation'
 export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
 export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'
 export { fakeRegistrationResponse } from './createRegistrationResponse'
