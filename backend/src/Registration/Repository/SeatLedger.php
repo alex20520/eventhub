@@ -60,7 +60,8 @@ final readonly class SeatLedger implements Occupancy
     /** Точный clock_timestamp() без усечения: доли секунды списания и отмены должны оставаться различимыми. */
     public function preciseCurrentTime(): \DateTimeImmutable
     {
-        return new \DateTimeImmutable((string) $this->connection->fetchOne('SELECT clock_timestamp()'));
+        return new \DateTimeImmutable((string) $this->connection->fetchOne('SELECT clock_timestamp()'))
+            ->setTimezone(new \DateTimeZone('UTC'));
     }
 
     public function newId(): string
