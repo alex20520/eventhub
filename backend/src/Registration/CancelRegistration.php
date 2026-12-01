@@ -6,6 +6,7 @@ namespace App\Registration;
 
 use App\Identity\Participant;
 use App\Payment\ChangeGroupPaymentComposition;
+use App\Payment\PlanCancellationPayment;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationCancellation;
 use App\Registration\Entity\RegistrationHistory;
@@ -35,6 +36,7 @@ final class CancelRegistration
         private readonly ManagerRegistry $registry,
         private readonly RegistrationAccess $access,
         private readonly ChangeGroupPaymentComposition $paymentComposition,
+        private readonly PlanCancellationPayment $paymentPlan,
     ) {
     }
 
@@ -153,6 +155,7 @@ final class CancelRegistration
             $now,
         ));
         $this->paymentComposition->change($seat->getGroup(), $now);
+        $this->paymentPlan->plan($snapshot);
 
         return CancellationResult::fromSnapshot($snapshot);
     }

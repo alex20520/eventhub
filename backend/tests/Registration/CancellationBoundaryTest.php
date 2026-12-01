@@ -6,6 +6,10 @@ namespace App\Tests\Registration;
 
 use App\Event\ImportEvent;
 use App\Identity\Participant;
+use App\Payment\PlanCancellationPayment;
+use App\Payment\Repository\PaymentRepository;
+use App\Payment\Repository\RefundRepository;
+use App\Payment\ReserveRefundIntent;
 use App\Registration\CancelRegistration;
 use App\Registration\Exception\CancellationRejected;
 use App\Registration\RegistrationAccess;
@@ -119,6 +123,10 @@ final class CancellationBoundaryTest extends KernelTestCase
             $registry,
             self::getContainer()->get(RegistrationAccess::class),
             new \App\Payment\ChangeGroupPaymentComposition($manager),
+            new PlanCancellationPayment(
+                $registry, new PaymentRepository($connection),
+                new ReserveRefundIntent($registry, new PaymentRepository($connection), new RefundRepository($connection)),
+            ),
         );
         $before = $this->seat();
 

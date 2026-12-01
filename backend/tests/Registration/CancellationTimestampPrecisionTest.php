@@ -7,6 +7,10 @@ namespace App\Tests\Registration;
 use App\Doctrine\Platform\TimestampPrecisionPlatform;
 use App\Identity\Participant;
 use App\Payment\ChangeGroupPaymentComposition;
+use App\Payment\PlanCancellationPayment;
+use App\Payment\Repository\PaymentRepository;
+use App\Payment\Repository\RefundRepository;
+use App\Payment\ReserveRefundIntent;
 use App\Registration\CancelRegistration;
 use App\Registration\DTO\Output\RegistrationCancellationOutputDTO;
 use App\Registration\Entity\Registration;
@@ -88,7 +92,13 @@ final class CancellationTimestampPrecisionTest extends WebTestCase
         $registry = $this->createStub(ManagerRegistry::class);
         $registry->method('getManager')->willReturn($manager);
         $registry->method('resetManager')->willReturn($manager);
-        $command = new CancelRegistration($registry, self::getContainer()->get(RegistrationAccess::class), new ChangeGroupPaymentComposition($manager));
+        $command = new CancelRegistration(
+            $registry, self::getContainer()->get(RegistrationAccess::class), new ChangeGroupPaymentComposition($manager),
+            new PlanCancellationPayment(
+                $registry, new PaymentRepository($connection),
+                new ReserveRefundIntent($registry, new PaymentRepository($connection), new RefundRepository($connection)),
+            ),
+        );
         $instant = new \DateTimeImmutable($now)->setTimezone(new \DateTimeZone('UTC'));
 
         try {
