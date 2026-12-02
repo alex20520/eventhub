@@ -429,6 +429,48 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/me/events/{eventId}/registration':
+    get:
+      tags:
+        - Registrations
+      summary: 'Получить своё действующее место на мероприятии'
+      description: 'Адресное приватное чтение только по eventId и подтверждённому нормализованному email текущей сессии. Авторство группы и роли не дают собственного места. Возвращает confirmed или pending_payment строго до holdExpiresAt; отменённые и истёкшие записи исключены, включая ещё не обработанные фоновым обработчиком. При повторной записи возвращается действующее место. Отсутствие своего места и неизвестное событие дают одинаковый 200 с registration=null. Имена, email, состав группы и платёжные данные не выдаются. Чтение не изменяет данные, локализация не требуется.'
+      operationId: getMyActiveEventRegistration
+      parameters:
+        -
+          name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Собственное действующее место или null'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyActiveEventRegistrationResponse'
+        '401':
+          description: 'Требуется действующая Bearer-сессия'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   /api/v1/registrations:
     post:
       tags:
@@ -1640,6 +1682,75 @@ components:
           anyOf:
             -
               $ref: '#/components/schemas/GroupPaymentStatusOffer'
+            -
+              type: 'null'
+      type: object
+    MyActiveEventRegistration:
+      required:
+        - registrationId
+        - status
+        - holdExpiresAt
+      properties:
+        registrationId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - confirmed
+            - pending_payment
+        holdExpiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+      type: object
+      oneOf:
+        -
+          required:
+            - registrationId
+            - status
+            - holdExpiresAt
+          properties:
+            registrationId:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum:
+                - confirmed
+            holdExpiresAt:
+              type:
+                - string
+                - 'null'
+              format: date-time
+          additionalProperties: false
+        -
+          required:
+            - registrationId
+            - status
+            - holdExpiresAt
+          properties:
+            registrationId:
+              type: string
+              format: uuid
+            status:
+              type: string
+              enum:
+                - pending_payment
+            holdExpiresAt:
+              type: string
+              format: date-time
+          additionalProperties: false
+      additionalProperties: false
+    MyActiveEventRegistrationResponse:
+      required:
+        - registration
+      properties:
+        registration:
+          oneOf:
+            -
+              $ref: '#/components/schemas/MyActiveEventRegistration'
             -
               type: 'null'
       type: object

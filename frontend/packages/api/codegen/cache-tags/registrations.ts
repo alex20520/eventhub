@@ -6,11 +6,19 @@ import 'server-only'
 export const registrationsTag = 'Registrations' as const
 
 export function registrationTag(
-    params: { registrationId: string } | { locale: string } | { groupId: string },
+    params:
+        | { eventId: string }
+        | { registrationId: string }
+        | { locale: string }
+        | { groupId: string },
 ):
+    | `Registrations:eventId:${string}`
     | `Registrations:registrationId:${string}`
     | `Registrations:locale:${string}`
     | `Registrations:groupId:${string}` {
+    if ('eventId' in params) {
+        return `Registrations:eventId:${params.eventId}`
+    }
     if ('registrationId' in params) {
         return `Registrations:registrationId:${params.registrationId}`
     }
@@ -25,7 +33,11 @@ export async function revalidateRegistrations() {
 }
 
 export async function revalidateRegistration(
-    params: { registrationId: string } | { locale: string } | { groupId: string },
+    params:
+        | { eventId: string }
+        | { registrationId: string }
+        | { locale: string }
+        | { groupId: string },
 ): Promise<void> {
     updateTag(registrationTag(params))
 }

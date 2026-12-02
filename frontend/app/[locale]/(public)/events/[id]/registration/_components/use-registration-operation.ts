@@ -71,6 +71,25 @@ async function readRegistrationError(
     return interpretRegistrationError(response, labels, body.participants, locale)
 }
 
+function newRegistrationKey(): string {
+    if (typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID()
+    }
+
+    // На HTTP-стенде randomUUID недоступен. Формируем UUID v4 из криптографических байтов.
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    bytes[6] = (bytes[6]! & 0x0f) | 0x40
+    bytes[8] = (bytes[8]! & 0x3f) | 0x80
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    return [
+        hex.slice(0, 8),
+        hex.slice(8, 12),
+        hex.slice(12, 16),
+        hex.slice(16, 20),
+        hex.slice(20),
+    ].join('-')
+}
+
 /**
  * Submission, retry and recovery lifecycle of one registration attempt.
  *
@@ -80,6 +99,7 @@ async function readRegistrationError(
  */
 export function useRegistrationOperation({
     eventId,
+    initialMode = 'self',
     labels,
     locale,
     onFieldError,
@@ -87,6 +107,7 @@ export function useRegistrationOperation({
     visibleBody,
 }: {
     eventId: string
+    initialMode?: 'group' | 'self'
     labels: Messages['registration']
     locale: 'en' | 'ru'
     visibleBody: RegistrationCreateRequest
@@ -144,6 +165,14 @@ export function useRegistrationOperation({
             return
         }
 
+        if (context.eventId !== eventId && context.status === 'accepted') {
+            return
+        }
+
+        if (initialMode === 'group' && context.status === 'accepted') {
+            return
+        }
+
         // oxlint-disable-next-line react/set-state-in-effect -- sessionStorage is only available after hydration.
         setRecoveryContext(context)
 
@@ -170,7 +199,7 @@ export function useRegistrationOperation({
                 setCooldownUntil(context.retryAfterUntil)
             }
         }
-    }, [eventId, session.ownerUserId])
+    }, [eventId, initialMode, session.ownerUserId])
 
     useEffect(() => {
         if (cooldownUntil === null) {
@@ -368,7 +397,7 @@ export function useRegistrationOperation({
             return
         }
 
-        const key = crypto.randomUUID()
+        const key = newRegistrationKey()
         const operation = { body, key }
         pendingOperation.current = operation
         setOriginalOperation(operation)

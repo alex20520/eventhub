@@ -97,6 +97,16 @@ export {
     getGroupPaymentStatusStatus404Schema,
 } from './getGroupPaymentStatusSchema'
 export {
+    getMyActiveEventRegistrationErrorSchema,
+    getMyActiveEventRegistrationPathEventIdSchema,
+    getMyActiveEventRegistrationPathSchema,
+    getMyActiveEventRegistrationResponseSchema,
+    getMyActiveEventRegistrationStatus200HeadersSchema,
+    getMyActiveEventRegistrationStatus200Schema,
+    getMyActiveEventRegistrationStatus401HeadersSchema,
+    getMyActiveEventRegistrationStatus401Schema,
+} from './getMyActiveEventRegistrationSchema'
+export {
     getMyRegistrationGroupErrorSchema,
     getMyRegistrationGroupPathGroupIdSchema,
     getMyRegistrationGroupPathLocaleSchema,
@@ -170,6 +180,8 @@ export {
     listMyRegistrationsStatus422HeadersSchema,
     listMyRegistrationsStatus422Schema,
 } from './listMyRegistrationsSchema'
+export { myActiveEventRegistrationResponseSchema } from './myActiveEventRegistrationResponseSchema'
+export { myActiveEventRegistrationSchema } from './myActiveEventRegistrationSchema'
 export { myRegistrationEventSchema } from './myRegistrationEventSchema'
 export { myRegistrationGroupResponseSchema } from './myRegistrationGroupResponseSchema'
 export { myRegistrationGroupSchema } from './myRegistrationGroupSchema'

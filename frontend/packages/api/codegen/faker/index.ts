@@ -73,6 +73,12 @@ export {
     fakeGetGroupPaymentStatusStatus404,
 } from './createGetGroupPaymentStatus'
 export {
+    fakeGetMyActiveEventRegistrationPath,
+    fakeGetMyActiveEventRegistrationResponse,
+    fakeGetMyActiveEventRegistrationStatus200,
+    fakeGetMyActiveEventRegistrationStatus401,
+} from './createGetMyActiveEventRegistration'
+export {
     fakeGetMyRegistrationPath,
     fakeGetMyRegistrationResponse,
     fakeGetMyRegistrationStatus200,
@@ -114,6 +120,8 @@ export {
     fakeListMyRegistrationsStatus401,
     fakeListMyRegistrationsStatus422,
 } from './createListMyRegistrations'
+export { fakeMyActiveEventRegistration } from './createMyActiveEventRegistration'
+export { fakeMyActiveEventRegistrationResponse } from './createMyActiveEventRegistrationResponse'
 export { fakeMyRegistrationEvent } from './createMyRegistrationEvent'
 export { fakeMyRegistrationGroup } from './createMyRegistrationGroup'
 export { fakeMyRegistrationGroupResponse } from './createMyRegistrationGroupResponse'

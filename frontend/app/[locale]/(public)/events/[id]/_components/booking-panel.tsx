@@ -1,21 +1,66 @@
 import type { Locale } from '#/i18n/messages'
 
-import { Button } from '@repo/core/button'
+import { Button, buttonVariants } from '@repo/core/button'
 import { cn } from '@repo/core/cn'
+import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 
 export type BookingAvailability = 'closed' | 'free' | 'open' | 'scheduled' | 'soldOut'
 
+export type OwnBooking =
+    | { href: string; status: 'confirmed' | 'pending_payment' }
+    | { status: 'error'; retry: () => void }
+    | { status: 'loading' | 'none' }
+
+const noOwnBooking: OwnBooking = { status: 'none' }
+
+function OwnBookingAction({ booking, locale }: { booking: OwnBooking; locale: Locale }) {
+    const t = getMessages(locale).booking
+
+    if (booking.status === 'confirmed' || booking.status === 'pending_payment') {
+        return (
+            <Link
+                href={booking.href}
+                aria-label={`${booking.status === 'confirmed' ? t.registered : t.reserved}. ${t.openOwnBooking}`}
+                prefetch={false}
+                className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+            >
+                {booking.status === 'confirmed' ? t.registered : t.reserved}
+            </Link>
+        )
+    }
+
+    if (booking.status === 'error') {
+        return (
+            <div className="grid gap-2">
+                <p role="alert" className="text-xs">
+                    {t.readFailed}
+                </p>
+                <Button variant="outline" onClick={() => booking.retry()}>
+                    {t.retry}
+                </Button>
+            </div>
+        )
+    }
+    return (
+        <Button className="w-full" disabled>
+            {t.checking}
+        </Button>
+    )
+}
+
 export interface BookingPanelProps {
     availability: BookingAvailability
+    availabilityFresh?: boolean
     available: number
     capacity: number
     closedDescription?: string
     locale?: Locale
     opensAtLabel?: string
+    ownBooking?: OwnBooking
     priceLabel: string
-    onRegister?: () => void
+    registrationHref: string
 }
 
 function seatsMeterTone(availability: BookingAvailability, available: number) {
@@ -32,15 +77,35 @@ function seatsMeterTone(availability: BookingAvailability, available: number) {
 
 function BookingActions({
     availability,
+    availabilityFresh = true,
     closedDescription,
     locale = 'ru',
-    onRegister,
     opensAtLabel,
+    ownBooking = noOwnBooking,
+    registrationHref,
 }: Pick<
     BookingPanelProps,
-    'availability' | 'closedDescription' | 'locale' | 'onRegister' | 'opensAtLabel'
+    | 'availability'
+    | 'availabilityFresh'
+    | 'closedDescription'
+    | 'locale'
+    | 'opensAtLabel'
+    | 'ownBooking'
+    | 'registrationHref'
 >) {
     const t = getMessages(locale).booking
+    const hasOwnSeat = ownBooking.status === 'confirmed' || ownBooking.status === 'pending_payment'
+    const canRegister = availabilityFresh && (availability === 'open' || availability === 'free')
+    const ownUnavailable = ownBooking.status === 'loading' || ownBooking.status === 'error'
+
+    if (hasOwnSeat || ownUnavailable) {
+        return (
+            <>
+                <OwnBookingAction booking={ownBooking} locale={locale} />
+                {canRegister ? <ColleaguesLink href={registrationHref} locale={locale} /> : null}
+            </>
+        )
+    }
 
     if (availability === 'scheduled') {
         return (
@@ -74,25 +139,41 @@ function BookingActions({
     }
     return (
         <>
-            <Button className="w-full" size="lg" onClick={onRegister}>
+            <Link
+                href={registrationHref}
+                prefetch={false}
+                className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+            >
                 {t.register}
-            </Button>
-            <Button className="mt-2 w-full" size="sm" variant="ghost">
-                {t.registerColleagues}
-            </Button>
+            </Link>
+            <ColleaguesLink href={registrationHref} locale={locale} />
         </>
+    )
+}
+
+function ColleaguesLink({ href, locale }: { href: string; locale: Locale }) {
+    return (
+        <Link
+            href={`${href}?mode=group`}
+            prefetch={false}
+            className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), 'mt-2 w-full')}
+        >
+            {getMessages(locale).booking.registerColleagues}
+        </Link>
     )
 }
 
 export function BookingPanel({
     availability,
+    availabilityFresh,
     available,
     capacity,
     closedDescription,
     locale = 'ru',
-    onRegister,
     opensAtLabel,
+    ownBooking,
     priceLabel,
+    registrationHref,
 }: BookingPanelProps) {
     const t = getMessages(locale).booking
     const meterWidth = capacity <= 0 ? 0 : Math.min(100, Math.max(0, (available / capacity) * 100))
@@ -140,10 +221,12 @@ export function BookingPanel({
                 `} />
                 <BookingActions
                     availability={availability}
+                    availabilityFresh={availabilityFresh}
                     closedDescription={closedDescription}
                     locale={locale}
                     opensAtLabel={opensAtLabel}
-                    onRegister={onRegister}
+                    registrationHref={registrationHref}
+                    ownBooking={ownBooking}
                 />
                 <p className="mt-3 mb-0 text-xs text-muted-foreground">{t.honestSeats}</p>
             </div>
@@ -153,25 +236,32 @@ export function BookingPanel({
 
 export interface MobileBookingBarProps {
     availability: BookingAvailability
+    availabilityFresh?: boolean
     available: number
     capacity: number
     locale?: Locale
+    ownBooking?: OwnBooking
     priceLabel: string
-    onRegister?: () => void
+    registrationHref: string
 }
 
 export function MobileBookingBar({
     availability,
+    availabilityFresh,
     available,
     capacity,
     locale = 'ru',
-    onRegister,
+    ownBooking,
     priceLabel,
+    registrationHref,
 }: MobileBookingBarProps) {
     const t = getMessages(locale).booking
     const closed = availability === 'soldOut' || availability === 'closed'
 
-    if (closed || availability === 'scheduled') {
+    const hasOwnSeat =
+        ownBooking?.status === 'confirmed' || ownBooking?.status === 'pending_payment'
+
+    if ((closed || availability === 'scheduled') && !hasOwnSeat) {
         return null
     }
 
@@ -187,9 +277,15 @@ export function MobileBookingBar({
                     {available} {t.seatsLeft} {t.of} {capacity}
                 </span>
             </div>
-            <Button className="shrink-0" onClick={onRegister}>
-                {t.register}
-            </Button>
+            <div className="max-w-[70%] min-w-0">
+                <BookingActions
+                    availability={availability}
+                    availabilityFresh={availabilityFresh}
+                    locale={locale}
+                    registrationHref={registrationHref}
+                    ownBooking={ownBooking}
+                />
+            </div>
         </div>
     )
 }

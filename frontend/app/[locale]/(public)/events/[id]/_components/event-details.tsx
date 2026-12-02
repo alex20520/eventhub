@@ -15,10 +15,7 @@ import { eventPrice } from '#/modules/events/price'
 import { navigation } from '#/navigation/routes'
 import { formatDateTime, getCalendarDateParts } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
-import {
-    BookingPanel,
-    MobileBookingBar,
-} from '@/[locale]/(public)/events/[id]/_components/booking-panel'
+import { EventBooking } from '@/[locale]/(public)/events/[id]/_components/event-booking'
 import {
     eventFactsGridClassName,
     eventHeroClassName,
@@ -72,6 +69,10 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
             ? labels.booking.registrationClosedText
             : labels.booking.closedText
     const booking = {
+        registrationHref: localizedPath(
+            `/events/${encodeURIComponent(event.sourceId)}/registration`,
+            locale,
+        ),
         availability: state,
         available: event.availability.availableSeats,
         capacity: event.capacity,
@@ -85,7 +86,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
     }
     return (
         <article className={`
-            pb-20
+            pb-36
             md:pb-0
         `}>
             <nav
@@ -290,15 +291,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                         </section>
                     ) : null}
                 </div>
-                <div className={state === 'open' || state === 'free' ? `
-                    hidden
-                    md:block
-                ` : 'block'}>
-                    <BookingPanel {...booking} />
-                </div>
-            </div>
-            <div className="md:hidden">
-                <MobileBookingBar {...booking} />
+                <EventBooking {...booking} eventId={event.sourceId} />
             </div>
         </article>
     )

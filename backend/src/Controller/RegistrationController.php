@@ -10,6 +10,7 @@ use App\Registration\CancelRegistration;
 use App\Registration\CreateRegistration;
 use App\Registration\Documentation\CancelRegistrationDocumentation;
 use App\Registration\Documentation\CreateRegistrationDocumentation;
+use App\Registration\Documentation\GetMyActiveEventRegistrationDocumentation;
 use App\Registration\Documentation\GetMyRegistrationDocumentation;
 use App\Registration\Documentation\GetMyRegistrationGroupDocumentation;
 use App\Registration\Documentation\ListMyRegistrationsDocumentation;
@@ -20,6 +21,7 @@ use App\Registration\DTO\Output\CancelRegistrationResponseOutputDTO;
 use App\Registration\DTO\Output\RegistrationOutputDTO;
 use App\Registration\Exception\CancellationRejected;
 use App\Registration\Exception\RegistrationRejected;
+use App\Registration\GetMyActiveEventRegistration;
 use App\Registration\GetMyRegistration;
 use App\Registration\GetMyRegistrationGroup;
 use App\Registration\ListMyRegistrations;
@@ -38,6 +40,20 @@ use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 
 final class RegistrationController extends AbstractController
 {
+    #[Route('/api/v1/me/events/{eventId}/registration', name: 'getMyActiveEventRegistration', methods: ['GET'], format: 'json')]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[GetMyActiveEventRegistrationDocumentation]
+    public function ownActiveForEvent(
+        string $eventId,
+        #[CurrentUser] Participant $user,
+        GetMyActiveEventRegistration $get,
+    ): JsonResponse {
+        $response = $this->json($get->find($user, $eventId));
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
     #[Route('/api/v1/registrations', name: 'createRegistrationGroup', methods: ['POST'], format: 'json')]
     #[CreateRegistrationDocumentation]
     public function create(

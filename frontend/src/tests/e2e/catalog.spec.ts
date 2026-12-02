@@ -121,7 +121,7 @@ test.describe('публичная страница мероприятия', () =
             const html = await response?.text()
             expect(html).not.toContain('PRIVATE')
             expect(html).not.toContain('Conference hall')
-            await expect(page.getByRole('button', { name: 'Register', exact: true })).toHaveCount(0)
+            await expect(page.getByRole('link', { name: 'Register', exact: true })).toHaveCount(0)
         })
     }
 

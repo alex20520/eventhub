@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { getParticipantCabinet } from '#/server/cabinet-adapter'
 import { participantSessionCookie } from '#/server/participant-session'
+import { GET as readOwnEvent } from '@/api/participant/events/[eventId]/registration/route'
 import { GET as readGroup } from '@/api/participant/registration-groups/[groupId]/route'
 import { POST as cancel } from '@/api/participant/registrations/[registrationId]/cancellation/route'
 import { GET as readPlace } from '@/api/participant/registrations/[registrationId]/route'
@@ -157,6 +158,15 @@ const operations = [
         invoke: async (request: NextRequest) =>
             cancel(request, { params: Promise.resolve({ registrationId }) }),
     },
+    {
+        name: 'собственное активное место события',
+        method: 'GET',
+        path: '/events/event-42/registration',
+        upstream: '/me/events/event-42/registration',
+        body: { registration: { registrationId, status: 'confirmed', holdExpiresAt: null } },
+        invoke: async (request: NextRequest) =>
+            readOwnEvent(request, { params: Promise.resolve({ eventId: 'event-42' }) }),
+    },
 ]
 
 function makeRequest(operation = operations[0]!, body?: string) {
@@ -196,6 +206,43 @@ function apiError(
 
 describe('Серверный адаптер кабинета', () => {
     afterEach(() => vi.restoreAllMocks())
+
+    it('передаёт серверное время для отсчёта срока брони', async () => {
+        mockBackend(
+            Response.json(
+                {
+                    registration: {
+                        registrationId,
+                        status: 'pending_payment',
+                        holdExpiresAt: '2030-01-01T12:01:00Z',
+                    },
+                },
+                { headers: { Date: 'Tue, 01 Jan 2030 12:00:00 GMT' } },
+            ),
+        )
+        const operation = operations[4]!
+        const response = await operation.invoke(makeRequest(operation))
+        expect(response.status).toBe(200)
+        expect(response.headers.get('date')).toBe('Tue, 01 Jan 2030 12:00:00 GMT')
+    })
+
+    it('не пропускает бронь без обязательного срока через SDK и BFF', async () => {
+        mockBackend(
+            Response.json({
+                registration: {
+                    registrationId,
+                    status: 'pending_payment',
+                    holdExpiresAt: null,
+                },
+            }),
+        )
+        const operation = operations[4]!
+        const response = await operation.invoke(makeRequest(operation))
+        expect(response.status).toBe(502)
+        await expect(response.json()).resolves.toStrictEqual({
+            error: { code: 'cabinet_unavailable' },
+        })
+    })
 
     it.each(operations)(
         'возвращает $name через публичный SDK без credential и общего кэша',

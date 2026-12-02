@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { setTimeout } from 'node:timers/promises'
 
 import { handleCabinetFixture } from './cabinet.mjs'
+import { handleOwnEventBooking } from './own-event-booking.mjs'
 
 function event(locale) {
     return {
@@ -175,6 +176,10 @@ createServer(async (request, response) => {
     const eventPath = /^\/api\/v1\/(ru|en)\/events(?:\/([^/]+))?$/.exec(url.pathname)
     const locale = eventPath?.[1]
     const id = eventPath?.[2] === undefined ? null : decodeURIComponent(eventPath[2])
+
+    if (handleOwnEventBooking(request, response, url)) {
+        return
+    }
 
     if (await handleCabinetFixture(request, response, url)) {
         return

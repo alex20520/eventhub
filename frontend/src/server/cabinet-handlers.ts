@@ -40,6 +40,7 @@ const cabinetErrorCodes = new Set([
 
 function safeCabinetError(value: unknown) {
     const parsed = zErrorResponse.safeParse(value)
+
     if (!parsed.success || !cabinetErrorCodes.has(parsed.data.error.code)) {
         return null
     }
@@ -81,7 +82,12 @@ function cabinetResponse(result: CabinetResult) {
     }
 
     if (status === 200 && result.error === undefined && result.data !== undefined) {
-        return NextResponse.json(result.data, { headers: privateHeaders })
+        return NextResponse.json(result.data, {
+            headers: {
+                ...privateHeaders,
+                Date: result.response?.headers.get('date') ?? new Date().toUTCString(),
+            },
+        })
     }
 
     if (status !== 404 && status !== 409 && status !== 422 && status !== 429) {
@@ -89,6 +95,7 @@ function cabinetResponse(result: CabinetResult) {
     }
 
     const error = safeCabinetError(result.error)
+
     if (!error) {
         return errorResponse(502, 'cabinet_unavailable')
     }
@@ -179,6 +186,12 @@ export async function handleGetCabinetRegistration(request: NextRequest, registr
 
     return handleCabinetRequest(request, async (cabinet) =>
         cabinet.getRegistration(locale.data, registrationId),
+    )
+}
+
+export async function handleGetOwnActiveEventRegistration(request: NextRequest, eventId: string) {
+    return handleCabinetRequest(request, async (cabinet) =>
+        cabinet.getOwnActiveEventRegistration(eventId),
     )
 }
 

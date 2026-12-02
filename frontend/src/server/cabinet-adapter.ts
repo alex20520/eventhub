@@ -4,6 +4,7 @@ import type { SessionCookies } from '#/server/participant-session'
 
 import {
     cancelRegistration,
+    getMyActiveEventRegistration,
     getMyRegistration,
     getMyRegistrationGroup,
     listMyRegistrations,
@@ -61,6 +62,8 @@ export async function getParticipantCabinet({
 
     return {
         ownerUserId: session.data.user.id,
+        getOwnActiveEventRegistration: async (eventId: string) =>
+            getMyActiveEventRegistration({ client, path: { eventId } }),
         listRegistrations: async (
             locale: Locale,
             query: Pick<ListMyRegistrationsQuery, 'page' | 'period'> = {},

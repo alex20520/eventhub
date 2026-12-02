@@ -227,6 +227,39 @@ export const getGroupPaymentStatusOptions = (options: Options<GetGroupPaymentSta
             ).data,
     })
 import type {
+    GetMyActiveEventRegistrationOptions,
+    GetMyActiveEventRegistrationResponses,
+} from './types/GetMyActiveEventRegistration'
+
+import { getMyActiveEventRegistration } from './clients/getMyActiveEventRegistration'
+type GetMyActiveEventRegistrationError = Exclude<
+    RequestResult<GetMyActiveEventRegistrationResponses>['error'],
+    undefined
+>
+export const getMyActiveEventRegistrationQueryKey = (
+    options: Options<GetMyActiveEventRegistrationOptions>,
+) => createQueryKey('getMyActiveEventRegistration', options, ['Registrations'])
+export const getMyActiveEventRegistrationOptions = (
+    options: Options<GetMyActiveEventRegistrationOptions>,
+) =>
+    queryOptions<
+        RequestResult<GetMyActiveEventRegistrationResponses, true>['data'],
+        GetMyActiveEventRegistrationError,
+        RequestResult<GetMyActiveEventRegistrationResponses, true>['data'],
+        ReturnType<typeof getMyActiveEventRegistrationQueryKey>
+    >({
+        queryKey: getMyActiveEventRegistrationQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getMyActiveEventRegistration({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
     CreateRegistrationGroupOptions,
     CreateRegistrationGroupResponses,
 } from './types/CreateRegistrationGroup'

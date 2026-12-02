@@ -95,6 +95,16 @@ export type {
     GetGroupPaymentStatusStatus404Headers,
 } from './GetGroupPaymentStatus'
 export type {
+    GetMyActiveEventRegistrationOptions,
+    GetMyActiveEventRegistrationPath,
+    GetMyActiveEventRegistrationResponse,
+    GetMyActiveEventRegistrationResponses,
+    GetMyActiveEventRegistrationStatus200,
+    GetMyActiveEventRegistrationStatus200Headers,
+    GetMyActiveEventRegistrationStatus401,
+    GetMyActiveEventRegistrationStatus401Headers,
+} from './GetMyActiveEventRegistration'
+export type {
     GetMyRegistrationOptions,
     GetMyRegistrationPath,
     GetMyRegistrationResponse,
@@ -156,6 +166,8 @@ export type {
     ListMyRegistrationsStatus422,
     ListMyRegistrationsStatus422Headers,
 } from './ListMyRegistrations'
+export type { MyActiveEventRegistration } from './MyActiveEventRegistration'
+export type { MyActiveEventRegistrationResponse } from './MyActiveEventRegistrationResponse'
 export type { MyRegistrationEvent } from './MyRegistrationEvent'
 export type { MyRegistrationGroup } from './MyRegistrationGroup'
 export type { MyRegistrationGroupResponse } from './MyRegistrationGroupResponse'
@@ -220,6 +232,7 @@ export {
 } from './GroupPaymentStatusSeat'
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
+export { MyActiveEventRegistrationStatusEnum3 } from './MyActiveEventRegistration'
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'
 export { MyRegistrationItemStatusEnum } from './MyRegistrationItem'
 export { MyRegistrationsInputDTOPeriodEnum } from './MyRegistrationsInputDTO'

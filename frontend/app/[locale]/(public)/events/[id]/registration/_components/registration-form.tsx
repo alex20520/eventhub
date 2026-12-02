@@ -35,15 +35,17 @@ type PendingFocus = { id: string } | { last: true }
 // oxlint-disable-next-line sonarjs/cognitive-complexity
 export function RegistrationForm({
     eventId,
+    initialMode = 'self',
     labels,
     locale = 'en',
 }: {
     eventId: string
+    initialMode?: RegistrationMode
     labels: Messages['registration']
     locale?: 'en' | 'ru'
 }) {
     const modeId = useId()
-    const [mode, setMode] = useState<RegistrationMode>('self')
+    const [mode, setMode] = useState<RegistrationMode>(initialMode)
     const [serverEmailErrors, setServerEmailErrors] = useState<Record<string, string>>({})
     const nameInputs = useRef(new Map<string, HTMLInputElement>())
     const pendingFocus = useRef<PendingFocus | null>(null)
@@ -98,6 +100,7 @@ export function RegistrationForm({
         submission,
     } = useRegistrationOperation({
         eventId,
+        initialMode,
         labels,
         locale,
         visibleBody,
@@ -118,7 +121,7 @@ export function RegistrationForm({
         },
         onRestoreForm: (body) => {
             reset(body)
-            setMode(body.participants.length > 1 ? 'group' : 'self')
+            setMode(body.participants.length > 1 ? 'group' : initialMode)
         },
     })
 

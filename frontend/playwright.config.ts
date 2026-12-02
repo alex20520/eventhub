@@ -25,6 +25,7 @@ export default defineConfig({
             name: 'chromium',
             testIgnore: [
                 '**/catalog.spec.ts',
+                '**/event-booking.spec.ts',
                 '**/routing.spec.ts',
                 '**/registration-real.*.spec.ts',
             ],
@@ -32,7 +33,7 @@ export default defineConfig({
         },
         {
             name: 'catalog',
-            testMatch: ['**/catalog.spec.ts', '**/routing.spec.ts'],
+            testMatch: ['**/catalog.spec.ts', '**/routing.spec.ts', '**/event-booking.spec.ts'],
             use: { ...devices['Desktop Chrome'], baseURL: catalogBaseURL },
         },
     ],

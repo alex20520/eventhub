@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 
-import { expect, fn } from 'storybook/test'
+import { expect } from 'storybook/test'
 
 import {
     BookingPanel,
@@ -14,7 +14,7 @@ const meta = {
         availability: 'open',
         available: 7,
         capacity: 800,
-        onRegister: fn<() => void>(),
+        registrationHref: '/ru/events/1/registration',
         priceLabel: '4 900 ₽',
     },
 } satisfies Meta<typeof BookingPanel>
@@ -28,8 +28,8 @@ export const Open: Story = {
     play: async ({ canvas }) => {
         await expect(canvas.getByText('7 свободно')).toBeVisible()
         await expect(canvas.getByText('из 800')).toBeVisible()
-        await expect(canvas.getByRole('button', { name: 'Записаться' })).toBeEnabled()
-        await expect(canvas.getByRole('button', { name: 'Записать коллег' })).toBeVisible()
+        await expect(canvas.getByRole('link', { name: 'Записаться' })).toHaveAttribute('href', '/ru/events/1/registration')
+        await expect(canvas.getByRole('link', { name: 'Записать коллег' })).toBeVisible()
     },
 }
 
@@ -57,7 +57,7 @@ export const SoldOut: Story = {
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Мест нет')).toBeVisible()
         await expect(canvas.getByText('Запись завершена')).toBeVisible()
-        await expect(canvas.queryByRole('button', { name: 'Записаться' })).not.toBeInTheDocument()
+        await expect(canvas.queryByRole('link', { name: 'Записаться' })).not.toBeInTheDocument()
     },
 }
 
@@ -67,7 +67,7 @@ export const ClosedOverflow: Story = {
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Запись завершена')).toBeVisible()
         await expect(canvas.getByText(/Существующие записи сохранены/)).toBeVisible()
-        await expect(canvas.queryByRole('button', { name: 'Записаться' })).not.toBeInTheDocument()
+        await expect(canvas.queryByRole('link', { name: 'Записаться' })).not.toBeInTheDocument()
     },
 }
 
@@ -76,7 +76,7 @@ export const English: Story = {
     args: { locale: 'en', priceLabel: '4,900 ₽' },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('7 left')).toBeVisible()
-        await expect(canvas.getByRole('button', { name: 'Register' })).toBeVisible()
+        await expect(canvas.getByRole('link', { name: 'Register' })).toBeVisible()
     },
 }
 
@@ -96,10 +96,11 @@ export const MobileBar: StoryObj<typeof MobileBookingBar> = {
         availability: 'open',
         available: 7,
         capacity: 800,
+        registrationHref: '/ru/events/1/registration',
         priceLabel: '4 900 ₽',
     },
     play: async ({ canvas }) => {
-        await expect(canvas.getByRole('button', { name: 'Записаться' })).toBeVisible()
+        await expect(canvas.getByRole('link', { name: 'Записаться' })).toBeVisible()
         await expect(canvas.getByText('7 свободно из 800')).toBeVisible()
     },
 }

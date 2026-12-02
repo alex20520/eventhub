@@ -19,16 +19,22 @@ export async function generateMetadata(): Promise<Metadata> {
     }
 }
 
-export default function RegistrationPage({ params }: { params: Promise<{ id: string }> }) {
+interface RegistrationPageProps {
+    params: Promise<{ id: string }>
+    searchParams: Promise<{ mode?: string | string[] }>
+}
+
+export default function RegistrationPage(props: RegistrationPageProps) {
     return (
         <Suspense>
-            <LocalizedRegistrationPage params={params} />
+            <LocalizedRegistrationPage {...props} />
         </Suspense>
     )
 }
 
-async function LocalizedRegistrationPage({ params }: { params: Promise<{ id: string }> }) {
-    const [locale, { id }] = await Promise.all([getLocale(), params])
+async function LocalizedRegistrationPage({ params, searchParams }: RegistrationPageProps) {
+    const [locale, { id }, search] = await Promise.all([getLocale(), params, searchParams])
+    const initialMode = search.mode === 'group' ? 'group' : 'self'
     const labels = getMessages(locale)
     const eventPath = `/events/${encodeURIComponent(id)}`
 
@@ -42,11 +48,15 @@ async function LocalizedRegistrationPage({ params }: { params: Promise<{ id: str
                 <CardContent className="min-w-0">
                     <ParticipantSessionBoundary
                         labels={labels.auth}
-                        returnPath={localizedPath(`${eventPath}/registration`, locale)}
+                        returnPath={
+                            localizedPath(`${eventPath}/registration`, locale) +
+                            (initialMode === 'group' ? '?mode=group' : '')
+                        }
                     >
                         <RegistrationForm
-                            key={id}
+                            key={`${id}:${initialMode}`}
                             eventId={id}
+                            initialMode={initialMode}
                             labels={labels.registration}
                             locale={locale}
                         />

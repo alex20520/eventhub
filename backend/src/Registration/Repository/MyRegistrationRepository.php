@@ -31,6 +31,23 @@ final readonly class MyRegistrationRepository
     {
     }
 
+    /** @return array{registration_id: string, status: string, hold_expires_at: ?string}|null */
+    public function ownActiveForEvent(Participant $user, string $eventId): ?array
+    {
+        // Авторство группы не означает участие. Истёкшую бронь исключаем без ожидания фонового обработчика.
+        $row = $this->entityManager->getConnection()->fetchAssociative(
+            "SELECT id AS registration_id, status, hold_expires_at
+             FROM registration
+             WHERE event_id = ? AND normalized_email = ?
+               AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > clock_timestamp()))
+             ORDER BY created_at DESC, id DESC
+             LIMIT 1",
+            [$eventId, EmailAddress::normalize($user->email)],
+        );
+
+        return false === $row ? null : $row;
+    }
+
     /** @return list<Registration> */
     public function findVisibleTo(Participant $user): array
     {

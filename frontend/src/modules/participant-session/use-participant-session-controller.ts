@@ -79,6 +79,7 @@ export function useParticipantSessionController(requireVerification = false) {
 
     const acceptOwner = useCallback((ownerUserId: string, afterVerification: boolean) => {
         const ownerChanged = verifiedOwner.current !== null && verifiedOwner.current !== ownerUserId
+        const accessRestored = blocked.current
 
         if (ownerChanged) {
             revision.current += 1
@@ -91,14 +92,21 @@ export function useParticipantSessionController(requireVerification = false) {
         setParticipantAccessBlock(null)
         setState({ status: 'authenticated', ownerUserId, generation: revision.current })
 
-        if (afterVerification || ownerChanged) {
+        if (afterVerification || ownerChanged || accessRestored) {
             publishParticipantSession({ status: 'authenticated', ownerUserId }, revision)
         }
     }, [])
 
     const readSession = useCallback(
         async (afterVerification = false) => {
-            if (blocked.current && !afterVerification) {
+            // После гостевого 401 проверяем сессию снова; после незавершённого выхода нужен вход по коду.
+            if (
+                blocked.current &&
+                !afterVerification &&
+                (requireVerification ||
+                    signingOut.current ||
+                    getParticipantAccessBlock() !== 'expired')
+            ) {
                 return null
             }
 
@@ -149,7 +157,7 @@ export function useParticipantSessionController(requireVerification = false) {
             }
             return null
         },
-        [acceptOwner],
+        [acceptOwner, requireVerification],
     )
 
     useEffect(() => {

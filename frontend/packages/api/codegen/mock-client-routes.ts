@@ -8,6 +8,7 @@ import {
     fakeCreateSessionResponse201,
     fakeGetEventResponse200,
     fakeGetGroupPaymentStatusResponse200,
+    fakeGetMyActiveEventRegistrationResponse200,
     fakeGetMyRegistrationGroupResponse200,
     fakeGetMyRegistrationResponse200,
     fakeGetSessionResponse200,
@@ -72,6 +73,13 @@ export const mockRoutes = [
         operationId: 'createGroupPayment',
         tag: 'Payments',
         create: fakeCreateGroupPaymentResponse200,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/me\/events\/[^/]+\/registration$/,
+        operationId: 'getMyActiveEventRegistration',
+        tag: 'Registrations',
+        create: fakeGetMyActiveEventRegistrationResponse200,
     },
     {
         method: 'GET',
