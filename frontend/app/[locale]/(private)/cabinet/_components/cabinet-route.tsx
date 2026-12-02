@@ -3,16 +3,17 @@ import type { ReactNode } from 'react'
 import type { Locale } from '#/i18n/messages'
 
 import Link from 'next/link'
+import { connection } from 'next/server'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
 import { navigation } from '#/navigation/routes'
 import { cabinetAuthHref } from '@/[locale]/(private)/cabinet/_components/cabinet-read'
+import { CabinetSessionBoundary } from '@/[locale]/(private)/cabinet/_components/cabinet-session-boundary'
 
 import 'server-only'
 
-export function CabinetRouteShell({
+export async function CabinetRouteShell({
     children,
     loadingFallback,
     locale,
@@ -29,9 +30,12 @@ export function CabinetRouteShell({
     showNavigation?: boolean
     title: string
 }) {
+    await connection()
     const labels = getMessages(locale)
     return (
-        <ParticipantSessionBoundary
+        <CabinetSessionBoundary
+            key={returnPath}
+            snapshotId={crypto.randomUUID()}
             authHref={cabinetAuthHref(locale, returnPath)}
             expectedOwnerUserId={ownerUserId}
             labels={labels.auth}
@@ -59,7 +63,7 @@ export function CabinetRouteShell({
                     </nav>
                 ) : null}
             </section>
-        </ParticipantSessionBoundary>
+        </CabinetSessionBoundary>
     )
 }
 

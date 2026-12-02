@@ -19,6 +19,22 @@ type SessionState =
 
 const sessionRequest = { credentials: 'same-origin', cache: 'no-store' } as const
 
+function sessionOwner(identity: unknown): string | null {
+    if (
+        typeof identity === 'object' &&
+        identity !== null &&
+        'user' in identity &&
+        typeof identity.user === 'object' &&
+        identity.user !== null &&
+        'id' in identity.user &&
+        typeof identity.user.id === 'string' &&
+        identity.user.id !== ''
+    ) {
+        return identity.user.id
+    }
+    return null
+}
+
 async function ownerPreconditionFailed(response: Response) {
     if (response.status !== 409 && response.status !== 428) {
         return false
@@ -34,7 +50,9 @@ async function ownerPreconditionFailed(response: Response) {
             typeof payload.error === 'object' &&
             payload.error !== null &&
             'code' in payload.error &&
-            ((response.status === 409 && payload.error.code === 'participant_owner_mismatch') ||
+            ((response.status === 409 &&
+                (payload.error.code === 'participant_owner_mismatch' ||
+                    payload.error.code === 'session_context_changed')) ||
                 (response.status === 428 &&
                     payload.error.code === 'participant_owner_precondition_required'))
         )
@@ -53,83 +71,98 @@ async function ownerPreconditionFailed(response: Response) {
 export function useParticipantSessionController(requireVerification = false) {
     const [state, setState] = useState<SessionState>({ status: 'loading' })
     const revision = useRef(0)
+    const verifiedOwner = useRef<string | null>(null)
     const sessionReadSequence = useRef(0)
     const busy = useRef(false)
     const signingOut = useRef(false)
     const blocked = useRef(requireVerification)
 
-    const readSession = useCallback(async (afterVerification = false) => {
-        if (blocked.current && !afterVerification) {
-            return null
+    const acceptOwner = useCallback((ownerUserId: string, afterVerification: boolean) => {
+        const ownerChanged = verifiedOwner.current !== null && verifiedOwner.current !== ownerUserId
+
+        if (ownerChanged) {
+            revision.current += 1
+            clearParticipantOperationContext()
         }
 
-        const currentRevision = revision.current
-        const currentRead = ++sessionReadSequence.current
+        verifiedOwner.current = ownerUserId
+        reconcileParticipantOperationOwner(ownerUserId)
+        blocked.current = false
+        setParticipantAccessBlock(null)
+        setState({ status: 'authenticated', ownerUserId, generation: revision.current })
 
-        try {
-            const response = await fetch('/api/participant/session', sessionRequest)
+        if (afterVerification || ownerChanged) {
+            publishParticipantSession({ status: 'authenticated', ownerUserId }, revision)
+        }
+    }, [])
 
-            if (
-                currentRevision !== revision.current ||
-                currentRead !== sessionReadSequence.current
-            ) {
+    const readSession = useCallback(
+        async (afterVerification = false) => {
+            if (blocked.current && !afterVerification) {
                 return null
             }
 
-            if (response.status === 401) {
-                // Запоздалый GET не меняет cookie: здесь блокируется только доступ вкладки.
-                blocked.current = true
-                setParticipantAccessBlock('expired')
-                setState({ status: 'expired' })
-                publishParticipantSession({ status: 'expired' }, revision)
-                return null
-            }
+            const currentRevision = revision.current
+            const currentRead = ++sessionReadSequence.current
 
-            if (response.status === 200) {
-                const identity: unknown = await response.json()
+            try {
+                const response = await fetch('/api/participant/session', sessionRequest)
 
                 if (
-                    currentRevision === revision.current &&
-                    currentRead === sessionReadSequence.current &&
-                    typeof identity === 'object' &&
-                    identity !== null &&
-                    'user' in identity &&
-                    typeof identity.user === 'object' &&
-                    identity.user !== null &&
-                    'id' in identity.user &&
-                    typeof identity.user.id === 'string' &&
-                    identity.user.id !== ''
+                    currentRevision !== revision.current ||
+                    currentRead !== sessionReadSequence.current
                 ) {
-                    const ownerUserId = identity.user.id
-                    reconcileParticipantOperationOwner(ownerUserId)
-                    blocked.current = false
-                    setParticipantAccessBlock(null)
-                    setState({ status: 'authenticated', ownerUserId, generation: currentRevision })
-
-                    if (afterVerification) {
-                        publishParticipantSession(
-                            { status: 'authenticated', ownerUserId },
-                            revision,
-                        )
-                    }
-                    return ownerUserId
+                    return null
                 }
-            }
-        } catch {
-            // Neither a failed read nor a client cookie proves current access.
-        }
 
-        if (currentRevision === revision.current && currentRead === sessionReadSequence.current) {
-            setState({ status: 'unavailable' })
-        }
-        return null
-    }, [])
+                if (response.status === 401) {
+                    // Запоздалый GET не меняет cookie: здесь блокируется только доступ вкладки.
+                    revision.current += 1
+                    blocked.current = true
+                    setParticipantAccessBlock('expired')
+                    setState({ status: 'expired' })
+                    publishParticipantSession({ status: 'expired' }, revision)
+                    return null
+                }
+
+                if (response.status === 200) {
+                    const ownerUserId = sessionOwner(await response.json())
+
+                    if (
+                        currentRevision === revision.current &&
+                        currentRead === sessionReadSequence.current &&
+                        ownerUserId !== null
+                    ) {
+                        acceptOwner(ownerUserId, afterVerification)
+                        return ownerUserId
+                    }
+                }
+            } catch {
+                // Neither a failed read nor a client cookie proves current access.
+            }
+
+            if (
+                currentRevision === revision.current &&
+                currentRead === sessionReadSequence.current
+            ) {
+                setState({ status: 'unavailable' })
+            }
+            return null
+        },
+        [acceptOwner],
+    )
 
     useEffect(() => {
         // Шапка и границы страниц скрывают данные одновременно, даже пока DELETE ещё выполняется.
         const unsubscribe = subscribeParticipantSession(revision, (change) => {
             revision.current += 1
             blocked.current = change.status !== 'authenticated'
+
+            if (change.status === 'authenticated') {
+                verifiedOwner.current = change.ownerUserId
+                reconcileParticipantOperationOwner(change.ownerUserId)
+            }
+
             setState(
                 change.status === 'authenticated'
                     ? { ...change, generation: revision.current }

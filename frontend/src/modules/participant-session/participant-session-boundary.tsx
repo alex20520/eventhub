@@ -22,6 +22,7 @@ interface ParticipantSessionBoundaryProps {
     reloadAfterVerification?: boolean
     requireVerification?: boolean
     returnPath: string
+    snapshotId?: string
 }
 
 export function ParticipantSessionBoundary(props: ParticipantSessionBoundaryProps) {
@@ -29,7 +30,7 @@ export function ParticipantSessionBoundary(props: ParticipantSessionBoundaryProp
     // Новые серверные данные другого владельца требуют новой проверки, даже при сохранённом дереве маршрута.
     return (
         <ParticipantSessionContent
-            key={props.expectedOwnerUserId}
+            key={props.snapshotId ?? props.expectedOwnerUserId}
             {...props}
             refreshedOwners={refreshedOwners}
         />

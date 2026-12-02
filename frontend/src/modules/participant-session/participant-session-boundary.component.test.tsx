@@ -119,6 +119,12 @@ it('drops private form state and refuses the old operation if the owner changes 
 
 it.each([
     {
+        code: 'session_context_changed',
+        currentOwner: otherOwner,
+        reconciliationStatus: 200,
+        status: 409,
+    },
+    {
         code: 'participant_owner_mismatch',
         currentOwner: otherOwner,
         reconciliationStatus: 200,
