@@ -9,6 +9,7 @@ import { fakeCancellationFinancial } from './createCancellationFinancial'
 import { fakeCancellationPayment } from './createCancellationPayment'
 import { fakeCancellationRefund } from './createCancellationRefund'
 import { fakeMyRegistrationParticipant } from './createMyRegistrationParticipant'
+import { fakeRegistrationActions } from './createRegistrationActions'
 import { fakeRegistrationCancellation } from './createRegistrationCancellation'
 
 export function fakeMyRegistrationGroupSeat(
@@ -46,6 +47,7 @@ export function fakeMyRegistrationGroupSeat(
             () => fakeCancellationRefund(options),
             { count: 1 },
         ),
+        actions: fakeRegistrationActions(options),
     }
     return {
         ...defaultFakeData,

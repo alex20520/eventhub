@@ -11,7 +11,6 @@ use App\Payment\Entity\Refund;
 use App\Payment\Repository\PaymentRepository;
 use App\Payment\Repository\PaymentWebhookInbox;
 use App\Payment\Repository\RefundRecoveryRepository;
-use App\Registration\CancellationRefundDecision;
 use App\Registration\CancellationRefundPolicy;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationHistory;
@@ -633,14 +632,12 @@ final class ApplyPaymentNotification
         foreach ($cancelled as $seat) {
             $snapshot = $snapshots[$seat['registration_id']] ?? throw PaymentApplicationRejected::cancellationSnapshotMissing($seat['registration_id']);
             $cancelledAt = new \DateTimeImmutable($snapshot['cancelled_at']);
-            $decision = $capturedAt > $cancelledAt
-                ? CancellationRefundDecision::fullRefund($seat['snapshot_amount_minor'])
-                : CancellationRefundPolicy::decide(
-                    $capturedAt,
-                    $cancelledAt,
-                    new \DateTimeImmutable($snapshot['starts_at_at_cancellation']),
-                    $seat['snapshot_amount_minor'],
-                );
+            $decision = CancellationRefundPolicy::decide(
+                $capturedAt,
+                $cancelledAt,
+                new \DateTimeImmutable($snapshot['starts_at_at_cancellation']),
+                $seat['snapshot_amount_minor'],
+            );
             if ($decision->refundAmountMinor <= 0) {
                 continue;
             }

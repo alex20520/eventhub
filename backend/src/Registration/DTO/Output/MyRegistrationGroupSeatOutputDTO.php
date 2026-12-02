@@ -11,7 +11,7 @@ use OpenApi\Attributes as OA;
  * Место в полном составе группы автора: снимок имени, email, статуса и
  * сохранённой цены. Действующее состояние резерва уже учитывает момент чтения.
  */
-#[OA\Schema(required: ['registrationId', 'participant', 'status', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund'])]
+#[OA\Schema(required: ['registrationId', 'participant', 'status', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund', 'actions'])]
 final readonly class MyRegistrationGroupSeatOutputDTO
 {
     public function __construct(
@@ -43,6 +43,8 @@ final readonly class MyRegistrationGroupSeatOutputDTO
         /** @var null|list<CancellationRefundOutputDTO> */
         #[OA\Property(description: 'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.', type: 'array', minItems: 1, items: new OA\Items(ref: new Model(type: CancellationRefundOutputDTO::class, name: 'CancellationRefund')), nullable: true)]
         public ?array $refund,
+        #[OA\Property(ref: new Model(type: RegistrationActionsOutputDTO::class, name: 'RegistrationActions'))]
+        public RegistrationActionsOutputDTO $actions,
     ) {
     }
 
@@ -65,6 +67,7 @@ final readonly class MyRegistrationGroupSeatOutputDTO
             financial: $row['financial'] ?? null,
             payment: $row['payment'] ?? null,
             refund: $row['refund'] ?? null,
+            actions: $row['actions'],
         );
     }
 }

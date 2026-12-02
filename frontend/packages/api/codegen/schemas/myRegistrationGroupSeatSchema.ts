@@ -6,6 +6,7 @@ import { cancellationFinancialSchema } from './cancellationFinancialSchema'
 import { cancellationPaymentSchema } from './cancellationPaymentSchema'
 import { cancellationRefundSchema } from './cancellationRefundSchema'
 import { myRegistrationParticipantSchema } from './myRegistrationParticipantSchema'
+import { registrationActionsSchema } from './registrationActionsSchema'
 import { registrationCancellationSchema } from './registrationCancellationSchema'
 
 export const myRegistrationGroupSeatSchema = z.object({
@@ -46,4 +47,5 @@ export const myRegistrationGroupSeatSchema = z.object({
         .describe(
             'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.',
         ),
+    actions: registrationActionsSchema,
 })

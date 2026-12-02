@@ -4,6 +4,7 @@ import type { CancellationFinancial } from './CancellationFinancial'
 import type { CancellationPayment } from './CancellationPayment'
 import type { CancellationRefund } from './CancellationRefund'
 import type { MyRegistrationParticipant } from './MyRegistrationParticipant'
+import type { RegistrationActions } from './RegistrationActions'
 import type { RegistrationCancellation } from './RegistrationCancellation'
 
 export const MyRegistrationGroupSeatStatusEnum = {
@@ -62,4 +63,5 @@ export type MyRegistrationGroupSeat = {
      * @type array
      */
     refund: CancellationRefund[] | null
+    actions: RegistrationActions
 }

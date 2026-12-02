@@ -27,7 +27,7 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 final class CancelRegistration
 {
-    public const int CUTOFF_MINUTES = 15;
+    public const int CUTOFF_MINUTES = CancellationAvailability::CUTOFF_MINUTES;
     private const string OPERATION = 'cancelRegistration';
 
     private const string UUID = '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i';
@@ -125,13 +125,13 @@ final class CancelRegistration
 
             return CancellationResult::fromSnapshot($stored);
         }
-        if (!$this->holdsSeat($seat, $now)) {
-            throw CancellationRejected::notCancellable('expired');
-        }
         $event = LockedEvent::fromRow($eventRow, $now);
-        // Граница включительно: отмена ровно за 15 минут до начала принимается.
-        if ($now > $event->startsAt->modify('-'.self::CUTOFF_MINUTES.' minutes')) {
+        $reason = CancellationAvailability::reason($seat->getStatus()->value, $seat->getHoldExpiresAt(), $event->startsAt, $now);
+        if ('cancellation_closed' === $reason) {
             throw CancellationRejected::closed();
+        }
+        if (null !== $reason) {
+            throw CancellationRejected::notCancellable($reason);
         }
 
         $from = $seat->getStatus();
@@ -158,16 +158,6 @@ final class CancelRegistration
         $this->paymentPlan->plan($snapshot);
 
         return CancellationResult::fromSnapshot($snapshot);
-    }
-
-    /** Действующее место — подтверждённое либо неоплаченная бронь с неистёкшим сроком. */
-    private function holdsSeat(Registration $seat, \DateTimeImmutable $now): bool
-    {
-        return match ($seat->getStatus()) {
-            RegistrationStatus::Confirmed => true,
-            RegistrationStatus::PendingPayment => null !== $seat->getHoldExpiresAt() && $seat->getHoldExpiresAt() > $now,
-            default => false,
-        };
     }
 
     private function manager(): EntityManagerInterface

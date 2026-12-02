@@ -102,17 +102,20 @@ final class MyRegistrationApiTest extends WebTestCase
 
         self::assertSame(['registration'], array_keys($body), 'Ответ деталей — именованная оболочка без состава группы.');
         self::assertSame(
-            ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial'],
+            ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund', 'actions'],
             array_keys($body['registration']),
             'Ответ содержит только собственное место и его отмену.',
         );
         self::assertNull($registration['cancellation']);
         self::assertNull($registration['financial']);
+        self::assertNull($registration['payment']);
+        self::assertNull($registration['refund']);
+        self::assertTrue($registration['actions']['cancel']['allowed']);
         self::assertSame('Коллега', $registration['participant']['name']);
         self::assertSame($colleagueEmail, $registration['participant']['email']);
         self::assertSame(0, $registration['amountMinor'], 'Возвращается цена собственного места.');
         self::assertNull($registration['currency']);
-        foreach ([$authorEmail, $strangerEmail, 'Представитель', 'Сосед', 'payment', 'refund', 'seats', 'participants'] as $hidden) {
+        foreach ([$authorEmail, $strangerEmail, 'Представитель', 'Сосед', 'seats', 'participants'] as $hidden) {
             self::assertStringNotContainsString($hidden, $json, 'Ответ не раскрывает данные других мест и группы.');
         }
     }

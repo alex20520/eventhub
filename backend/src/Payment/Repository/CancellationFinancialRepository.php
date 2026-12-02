@@ -24,8 +24,17 @@ final readonly class CancellationFinancialRepository
         }
 
         return $this->connection->fetchAllAssociative(
-            <<<'SQL'
-            SELECT c.*, r.id AS registration_id, r.group_id, r.price_amount_minor,
+            self::projectionSql().' WHERE r.id IN (?)',
+            [$ids], [ArrayParameterType::STRING],
+        );
+    }
+
+    /** Общая проекция для отдельного чтения и единого снимка персонального GET. */
+    public static function projectionSql(): string
+    {
+        return <<<'SQL'
+            SELECT c.cancellation_id, c.actor_id, c.cancelled_at, c.starts_at_at_cancellation, c.event_source_version, c.refund_window,
+                r.id AS registration_id, r.group_id, r.price_amount_minor,
                 COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'payment_id', p.id, 'status', p.status,
@@ -57,9 +66,6 @@ final readonly class CancellationFinancialRepository
                 ), '[]'::jsonb)::text AS refunds
             FROM registration r
             LEFT JOIN registration_cancellation c ON c.registration_id = r.id
-            WHERE r.id IN (?)
-            SQL,
-            [$ids], [ArrayParameterType::STRING],
-        );
+            SQL;
     }
 }

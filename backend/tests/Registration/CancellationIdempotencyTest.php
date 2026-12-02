@@ -222,7 +222,7 @@ final class CancellationIdempotencyTest extends WebTestCase
     }
 
     #[DataProvider('lateRefundCases')]
-    #[TestDox('Позднее завершение настоящей операции Payment меняет только refunds, повтор не создаёт возврат')]
+    #[TestDox('Позднее завершение возврата меняет финансовые состояния, сохраняя остальные факты повтора')]
     public function testLateRefundSettlementOnlyChangesFinancialPart(RefundReason $reason, int $shareAmount, int|string $wireAmount): void
     {
         $first = $this->cancel($this->seatId, 'refund-key');
@@ -256,6 +256,7 @@ final class CancellationIdempotencyTest extends WebTestCase
         self::assertSame($wireAmount, $pending['refunds'][0]['amountMinor'], 'Чужая доля не раскрывается даже при полном возврате платежа.');
         self::assertSame($wireAmount, $pending['financial']['payments'][0]['amountMinor']);
         self::assertCount(1, $pending['financial']['payments']);
+        self::assertSame('not_required', $pending['financial']['payments'][0]['reviewStatus']);
 
         self::assertSame(RefundSettlement::Recorded, self::getContainer()->get(SettleRefund::class)->settle(
             $manager->find(Payment::class, $paymentId), $manager->find(Refund::class, $intent->refund->getId()), 'gw-refund-'.$paymentId, new \DateTimeImmutable(),
@@ -264,10 +265,12 @@ final class CancellationIdempotencyTest extends WebTestCase
         $settled = $this->cancel($this->seatId, 'refund-key');
         self::assertSame($pending['cancellation'], $settled['cancellation']);
         self::assertSame('succeeded', $settled['refunds'][0]['status']);
+        self::assertSame('resolved_refunded', $settled['financial']['payments'][0]['reviewStatus']);
         $pending['refunds'][0]['status'] = 'succeeded';
         $pending['financial']['refunds'][0]['status'] = 'succeeded';
         $pending['financial']['status'] = 'refunded';
-        self::assertSame($pending, $settled);
+        $pending['financial']['payments'][0]['reviewStatus'] = 'resolved_refunded';
+        self::assertSame($pending, $settled, 'Помимо подтверждения возврата и закрытия его сверки все факты Payment и снимок отмены неизменны.');
         self::assertSame($snapshot, $this->snapshot());
         self::assertSame(1, (int) $this->db->fetchOne('SELECT count(*) FROM refund WHERE payment_id = ?', [$paymentId]));
         $this->assertOneEffect();

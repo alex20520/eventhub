@@ -18,7 +18,7 @@ use App\Registration\Repository\MyRegistrationRepository;
  */
 final readonly class ListMyRegistrations
 {
-    public function __construct(private MyRegistrationRepository $seats, private ReadCancellationFinancialState $financial)
+    public function __construct(private MyRegistrationRepository $seats, private ReadRegistrationActions $actions)
     {
     }
 
@@ -29,6 +29,6 @@ final readonly class ListMyRegistrations
         $offset = ($query->page() - 1) * $query->pageSize();
         $rows = $this->seats->page($user, $query->period(), $locale, $query->pageSize(), $offset);
 
-        return MyRegistrationsResponseOutputDTO::fromRows($this->financial->enrich($rows), $query->page(), $query->pageSize());
+        return MyRegistrationsResponseOutputDTO::fromRows($this->actions->enrich($rows), $query->page(), $query->pageSize());
     }
 }

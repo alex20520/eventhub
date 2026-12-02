@@ -17,6 +17,7 @@ export {
     cancelRegistrationStatus422HeadersSchema,
     cancelRegistrationStatus422Schema,
 } from './cancelRegistrationSchema'
+export { cancellationConsequenceSchema } from './cancellationConsequenceSchema'
 export { cancellationFinancialSchema } from './cancellationFinancialSchema'
 export { cancellationPaymentSchema } from './cancellationPaymentSchema'
 export { cancellationRefundSchema } from './cancellationRefundSchema'
@@ -181,6 +182,8 @@ export { myRegistrationsInputDTOSchema } from './myRegistrationsInputDTOSchema'
 export { myRegistrationsPaginationSchema } from './myRegistrationsPaginationSchema'
 export { myRegistrationsResponseSchema } from './myRegistrationsResponseSchema'
 export { programmeItemSchema } from './programmeItemSchema'
+export { registrationActionsSchema } from './registrationActionsSchema'
+export { registrationCancelActionSchema } from './registrationCancelActionSchema'
 export { registrationCancellationSchema } from './registrationCancellationSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'

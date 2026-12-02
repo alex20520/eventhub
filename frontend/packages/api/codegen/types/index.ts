@@ -16,6 +16,7 @@ export type {
     CancelRegistrationStatus422Headers,
 } from './CancelRegistration'
 export type { CancelRegistrationResponse } from './CancelRegistrationResponse'
+export type { CancellationConsequence } from './CancellationConsequence'
 export type { CancellationFinancial } from './CancellationFinancial'
 export type { CancellationPayment } from './CancellationPayment'
 export type { CancellationRefund } from './CancellationRefund'
@@ -167,6 +168,8 @@ export type { MyRegistrationsInputDTO } from './MyRegistrationsInputDTO'
 export type { MyRegistrationsPagination } from './MyRegistrationsPagination'
 export type { MyRegistrationsResponse } from './MyRegistrationsResponse'
 export type { ProgrammeItem } from './ProgrammeItem'
+export type { RegistrationActions } from './RegistrationActions'
+export type { RegistrationCancelAction } from './RegistrationCancelAction'
 export type { RegistrationCancellation } from './RegistrationCancellation'
 export type { RegistrationCreateRequest } from './RegistrationCreateRequest'
 export type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
@@ -188,6 +191,10 @@ export type {
     RevokeSessionStatus204,
     RevokeSessionStatus401,
 } from './RevokeSession'
+export {
+    CancellationConsequenceReasonEnum,
+    CancellationConsequenceStatusEnum,
+} from './CancellationConsequence'
 export {
     CancellationFinancialReasonEnum,
     CancellationFinancialStatusEnum,
@@ -215,5 +222,6 @@ export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRe
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'
 export { MyRegistrationItemStatusEnum } from './MyRegistrationItem'
 export { MyRegistrationsInputDTOPeriodEnum } from './MyRegistrationsInputDTO'
+export { RegistrationCancelActionReasonEnum } from './RegistrationCancelAction'
 export { RegistrationCancellationRefundWindowEnum } from './RegistrationCancellation'
 export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

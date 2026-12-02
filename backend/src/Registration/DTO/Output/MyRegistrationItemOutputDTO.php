@@ -12,7 +12,7 @@ use OpenApi\Attributes as OA;
  * вместе с общим числом доступных мест, поэтому фактическое состояние брони
  * (`effective_status`) уже учитывает момент чтения.
  */
-#[OA\Schema(required: ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund'])]
+#[OA\Schema(required: ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund', 'actions'])]
 final readonly class MyRegistrationItemOutputDTO
 {
     public function __construct(
@@ -53,6 +53,8 @@ final readonly class MyRegistrationItemOutputDTO
         /** @var null|list<CancellationRefundOutputDTO> */
         #[OA\Property(description: 'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.', type: 'array', minItems: 1, items: new OA\Items(ref: new Model(type: CancellationRefundOutputDTO::class, name: 'CancellationRefund')), nullable: true)]
         public ?array $refund,
+        #[OA\Property(ref: new Model(type: RegistrationActionsOutputDTO::class, name: 'RegistrationActions'))]
+        public RegistrationActionsOutputDTO $actions,
     ) {
     }
 
@@ -84,6 +86,7 @@ final readonly class MyRegistrationItemOutputDTO
             financial: $row['financial'] ?? null,
             payment: $row['payment'] ?? null,
             refund: $row['refund'] ?? null,
+            actions: $row['actions'],
         );
     }
 }

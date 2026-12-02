@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
-#[TestDox('Правило возврата при отмене места после списания не позднее отмены')]
+#[TestDox('Общая точная политика возврата для списания до, одновременно и после отмены')]
 final class CancellationRefundPolicyTest extends TestCase
 {
     private const STARTS_AT = '2026-12-02T10:00:00+00:00';
@@ -147,16 +147,17 @@ final class CancellationRefundPolicyTest extends TestCase
         self::assertSame($capturedShareAmountMinor, $decision->refundAmountMinor);
     }
 
-    #[TestDox('Списание после отмены не относится к этому правилу и не превращается в отказ от возврата')]
-    public function testCaptureAfterCancellationIsNotClassifiedHere(): void
+    #[TestDox('Списание после отмены возвращается полностью даже внутри 24 часов')]
+    public function testCaptureAfterCancellationReceivesFullRefund(): void
     {
-        $this->expectException(\DomainException::class);
-
-        CancellationRefundPolicy::decide(
-            new \DateTimeImmutable('2026-12-01T10:00:01+00:00'),
-            new \DateTimeImmutable('2026-12-01T10:00:00+00:00'),
-            new \DateTimeImmutable(self::STARTS_AT),
+        $decision = CancellationRefundPolicy::decide(
+            new \DateTimeImmutable('2030-01-15T12:00:00.750000Z'),
+            new \DateTimeImmutable('2030-01-15T12:00:00.250000Z'),
+            new \DateTimeImmutable('2030-01-16T11:00:00Z'),
             9900,
         );
+
+        self::assertSame(CancellationRefundOutcome::FullRefund, $decision->outcome);
+        self::assertSame(9900, $decision->refundAmountMinor);
     }
 }

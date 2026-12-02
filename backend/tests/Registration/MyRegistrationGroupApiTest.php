@@ -80,7 +80,7 @@ final class MyRegistrationGroupApiTest extends WebTestCase
         self::assertSame(1, count(array_keys(array_column($seats, 'registrationId'), $ownSeat)), 'Собственное место автора не дублируется.');
         self::assertCount(3, array_unique(array_column(array_column($seats, 'participant'), 'email')), 'Места не дублируются по email.');
         self::assertSame(
-            ['registrationId', 'participant', 'status', 'amountMinor', 'currency', 'cancellation', 'financial'],
+            ['registrationId', 'participant', 'status', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund', 'actions'],
             array_keys($seats[0]),
             'Место группы содержит только снимок своего места и сохранённую цену.',
         );
@@ -93,8 +93,11 @@ final class MyRegistrationGroupApiTest extends WebTestCase
         self::assertSame(21300, $groupBody['amountMinor'], 'Сумма оставшихся мест по сохранённым ценам.');
         self::assertSame($this->groupHoldAsWire($group), $groupBody['holdExpiresAt'], 'Возвращается первоначальный срок брони группы.');
         self::assertSame('confirmed', $byId[$ownSeat]['status']);
-        self::assertStringNotContainsString('payment', (string) $this->client->getResponse()->getContent(), 'Финансовых заглушек будущего Payment нет.');
-        self::assertStringNotContainsString('actions', (string) $this->client->getResponse()->getContent());
+        foreach ($seats as $seat) {
+            self::assertNull($seat['payment']);
+            self::assertNull($seat['refund']);
+            self::assertTrue($seat['actions']['cancel']['allowed']);
+        }
     }
 
     #[TestDox('Представитель без собственного места читает группу, бесплатная группа без срока брони')]

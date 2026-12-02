@@ -23,9 +23,27 @@ final readonly class ReadCancellationFinancialState
      */
     public function enrich(array $rows): array
     {
-        $ids = array_values(array_filter(array_column($rows, 'registration_id')));
+        $ids = [];
+        $facts = [];
+        foreach ($rows as $row) {
+            if (null === $row['registration_id']) {
+                continue;
+            }
+            if (array_key_exists('financial_snapshot', $row)) {
+                // Персональные GET уже прочитали деньги и снимок отмены вместе
+                // с местом одним SQL. Повторный SELECT смешал бы разные MVCC-снимки.
+                $fact = json_decode($row['financial_snapshot'], true, flags: JSON_THROW_ON_ERROR);
+                if (!is_array($fact)) {
+                    throw new \LogicException('Отсутствует финансовый снимок доступного места.');
+                }
+                $facts[] = $fact;
+            } else {
+                // Ответ команды отмены читает все финансовые факты одним SELECT.
+                $ids[] = $row['registration_id'];
+            }
+        }
         $states = [];
-        foreach ($this->facts->forSeats($ids) as $fact) {
+        foreach (array_merge($facts, $this->facts->forSeats($ids)) as $fact) {
             $payments = array_map(CancellationPaymentOutputDTO::fromRow(...), json_decode($fact['payments'], true, flags: JSON_THROW_ON_ERROR));
             $refunds = array_map(CancellationRefundOutputDTO::fromRow(...), json_decode($fact['refunds'], true, flags: JSON_THROW_ON_ERROR));
             // Состав операций не выбирает заново учтённый платёж Payment.
@@ -90,9 +108,7 @@ final readonly class ReadCancellationFinancialState
                 }
                 $captured = new \DateTimeImmutable($payment['captured_at']);
                 $cancelled = new \DateTimeImmutable($fact['cancelled_at']);
-                $decision = $captured > $cancelled
-                    ? CancellationRefundDecision::fullRefund((int) $payment['amount_minor'])
-                    : CancellationRefundPolicy::decide($captured, $cancelled, new \DateTimeImmutable($fact['starts_at_at_cancellation']), (int) $payment['amount_minor']);
+                $decision = CancellationRefundPolicy::decide($captured, $cancelled, new \DateTimeImmutable($fact['starts_at_at_cancellation']), (int) $payment['amount_minor']);
                 $noRefund = $noRefund || ((int) $payment['amount_minor'] > 0 && 0 === $decision->refundAmountMinor);
                 $uncovered = $uncovered || $covered < $decision->refundAmountMinor;
             } elseif ('succeeded' === $payment['status'] && null !== $payment['captured_at']) {

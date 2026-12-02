@@ -1982,6 +1982,87 @@ components:
             -
               type: 'null'
       type: object
+    CancellationConsequence:
+      required:
+        - status
+        - reason
+        - amountMinor
+        - currency
+      properties:
+        status:
+          type: string
+          enum:
+            - not_required
+            - full_refund
+            - no_refund
+            - awaiting_reconciliation
+        reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free_seat
+            - unpaid
+            - less_than_24_hours
+            - null
+        amountMinor:
+          description: 'Прогноз суммы возврата доли места из учтённой попытки: 0 без возврата, null до сверки. Большие суммы — точные десятичные строки.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]+$'
+              maxLength: 19
+            -
+              type: 'null'
+        currency:
+          description: 'Валюта доли места; null у бесплатного места.'
+          type:
+            - string
+            - 'null'
+      type: object
+    RegistrationCancelAction:
+      required:
+        - allowed
+        - reason
+        - cutoffAt
+        - financialConsequence
+      properties:
+        allowed:
+          description: 'Снимок разрешения на точный момент чтения. Команда повторно проверяет право и время после блокировки; принятая отмена сразу освобождает место независимо от возврата.'
+          type: boolean
+        reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - cancelled
+            - expired
+            - cancellation_closed
+            - null
+        cutoffAt:
+          description: 'Актуальное начало минус 15 минут; точное совпадение с границей допускает отмену.'
+          type: string
+          format: date-time
+        financialConsequence:
+          oneOf:
+            -
+              $ref: '#/components/schemas/CancellationConsequence'
+              description: 'Прогноз предстоящей отмены по точному моменту preview, без внешних вызовов; null при запрете. Получатель возврата — плательщик группы.'
+            -
+              type: 'null'
+          description: 'Прогноз предстоящей отмены по точному моменту preview, без внешних вызовов; null при запрете. Получатель возврата — плательщик группы.'
+      type: object
+    RegistrationActions:
+      required:
+        - cancel
+      properties:
+        cancel:
+          $ref: '#/components/schemas/RegistrationCancelAction'
+      type: object
     MyRegistrationItem:
       required:
         - registrationId
@@ -1999,6 +2080,7 @@ components:
         - financial
         - payment
         - refund
+        - actions
       properties:
         registrationId:
           type: string
@@ -2077,6 +2159,8 @@ components:
           items:
             $ref: '#/components/schemas/CancellationRefund'
           minItems: 1
+        actions:
+          $ref: '#/components/schemas/RegistrationActions'
       type: object
     MyRegistrationsPagination:
       required:
@@ -2128,6 +2212,7 @@ components:
         - financial
         - payment
         - refund
+        - actions
       properties:
         registrationId:
           type: string
@@ -2193,6 +2278,8 @@ components:
           items:
             $ref: '#/components/schemas/CancellationRefund'
           minItems: 1
+        actions:
+          $ref: '#/components/schemas/RegistrationActions'
       type: object
     MyRegistrationGroup:
       required:

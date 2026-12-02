@@ -5,6 +5,7 @@ import type { CancellationPayment } from './CancellationPayment'
 import type { CancellationRefund } from './CancellationRefund'
 import type { MyRegistrationEvent } from './MyRegistrationEvent'
 import type { MyRegistrationParticipant } from './MyRegistrationParticipant'
+import type { RegistrationActions } from './RegistrationActions'
 import type { RegistrationCancellation } from './RegistrationCancellation'
 
 export const MyRegistrationItemStatusEnum = {
@@ -84,4 +85,5 @@ export type MyRegistrationItem = {
      * @type array
      */
     refund: CancellationRefund[] | null
+    actions: RegistrationActions
 }

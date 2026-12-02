@@ -6,6 +6,7 @@ namespace App\Registration\Repository;
 
 use App\Identity\EmailAddress;
 use App\Identity\Participant;
+use App\Payment\Repository\CancellationFinancialRepository;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationGroup;
 use Doctrine\DBAL\ParameterType;
@@ -19,6 +20,9 @@ use Doctrine\ORM\EntityManagerInterface;
  * отменённые и истёкшие места, а также места прошедших мероприятий остаются
  * доступны для чтения. Одиночное условие OR не дублирует место, где пользователь
  * одновременно участник и автор.
+ * Место, событие, снимок отмены и Payment читаются одним SQL, поэтому имеют
+ * общий MVCC-снимок даже в существующей транзакции READ COMMITTED. Финансовая
+ * проекция списка присоединяется после пагинации и не размножает места.
  */
 final readonly class MyRegistrationRepository
 {
@@ -53,6 +57,8 @@ final readonly class MyRegistrationRepository
      * Момент чтения — текущее время БД с точностью до секунды, как в каталоге
      * событий. Материализованный CTE даёт один момент на всю проекцию; время
      * начала уже открытой транзакции моментом чтения не является.
+     * Отдельный preview_at сохраняет микросекунды для действий и прогноза
+     * отмены, не меняя секундных границ периода и эффективного статуса.
      *
      * Период определяется концом мероприятия, а при его отсутствии — началом:
      * `past` включает точное совпадение с моментом чтения, `current` — строго
@@ -73,9 +79,10 @@ final readonly class MyRegistrationRepository
             default => 'true',
         };
         $direction = 'past' === $period ? 'DESC' : 'ASC';
+        $financial = CancellationFinancialRepository::projectionSql();
 
         return $this->entityManager->getConnection()->fetchAllAssociative(
-            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at),
+            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at),
              accessible AS (
                 SELECT seat.id AS registration_id, seat.group_id, seat.event_id,
                     seat.participant_email_snapshot, seat.participant_name_snapshot,
@@ -88,7 +95,7 @@ final readonly class MyRegistrationRepository
                     $title AS title,
                     (seat_group.created_by = ?) AS is_group_author,
                     COALESCE(projection.ends_at, projection.starts_at) AS boundary,
-                    instant.read_at,
+                    instant.read_at, instant.preview_at,
                     CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                         THEN 'expired' ELSE seat.status END AS effective_status
                 FROM registration seat
@@ -107,13 +114,17 @@ final readonly class MyRegistrationRepository
                 WHERE seat.normalized_email = ? OR seat_group.created_by = ?
              ),
              matches AS (SELECT * FROM accessible WHERE $periodFilter)
-             SELECT items.*, totals.total_items
+             SELECT items.*, totals.total_items, finances.financial_snapshot
              FROM (SELECT count(*) AS total_items FROM matches) totals
              LEFT JOIN LATERAL (
                 SELECT * FROM matches
                 ORDER BY starts_at $direction, created_at $direction, registration_id ASC
                 LIMIT ? OFFSET ?
              ) items ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(fact) AS financial_snapshot
+                FROM ($financial WHERE r.id = items.registration_id) fact
+             ) finances ON true
              ORDER BY items.starts_at $direction, items.created_at $direction, items.registration_id ASC",
             [$user->id, EmailAddress::normalize($user->email), $user->id, $limit, $offset],
             [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER],
@@ -163,7 +174,7 @@ final readonly class MyRegistrationRepository
      * (включая снятое с публикации), сохранённые цена и срок брони, действенность
      * резерва на фактический момент чтения и авторство группы для текущего
      * пользователя. Право на место проверяет вызывающая сторона через
-     * `RegistrationAccess`.
+     * `RegistrationAccess`; SQL повторяет ограничение внутри снимка выдачи.
      *
      * Как и страница списка, проекция использует один момент чтения,
      * материализованный из `clock_timestamp()`, а не время начала транзакции.
@@ -176,8 +187,9 @@ final readonly class MyRegistrationRepository
     public function details(Participant $user, string $registrationId, string $locale): ?array
     {
         $title = $this->titleExpression($locale);
+        $financial = CancellationFinancialRepository::projectionSql();
         $row = $this->entityManager->getConnection()->fetchAssociative(
-            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at)
+            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at)
              SELECT seat.id AS registration_id, seat.group_id, seat.event_id,
                 seat.participant_email_snapshot, seat.participant_name_snapshot,
                 seat.status, seat.price_amount_minor, seat.price_currency, seat.hold_expires_at, seat.created_at,
@@ -186,7 +198,7 @@ final readonly class MyRegistrationRepository
                 last_reschedule.new_starts_at AS reschedule_new_starts_at,
                 last_reschedule.old_timezone AS reschedule_old_timezone,
                 last_reschedule.new_timezone AS reschedule_new_timezone,
-                $title AS title,
+                $title AS title, instant.preview_at, finances.financial_snapshot,
                 (seat_group.created_by = ?) AS is_group_author,
                 CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                     THEN 'expired' ELSE seat.status END AS effective_status
@@ -203,9 +215,13 @@ final readonly class MyRegistrationRepository
                 ORDER BY fact.source_version DESC
                 LIMIT 1
              ) last_reschedule ON true
-             WHERE seat.id = ?",
-            [$user->id, $registrationId],
-            [ParameterType::STRING, ParameterType::STRING],
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(fact) AS financial_snapshot
+                FROM ($financial WHERE r.id = seat.id) fact
+             ) finances ON true
+             WHERE seat.id = ? AND (seat.normalized_email = ? OR seat_group.created_by = ?)",
+            [$user->id, $registrationId, EmailAddress::normalize($user->email), $user->id],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
         );
 
         return false === $row ? null : $row;
@@ -230,13 +246,14 @@ final readonly class MyRegistrationRepository
     public function groupDetails(Participant $user, string $groupId, string $locale): array
     {
         $title = $this->titleExpression($locale);
+        $financial = CancellationFinancialRepository::projectionSql();
 
         return $this->entityManager->getConnection()->fetchAllAssociative(
-            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at),
+            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at),
              group_seats AS MATERIALIZED (
                 SELECT seat.id AS registration_id, seat.group_id,
                     seat.participant_name_snapshot, seat.participant_email_snapshot,
-                    seat.status, seat.price_amount_minor, seat.price_currency, seat.created_at, seat.hold_expires_at,
+                    seat.status, seat.price_amount_minor, seat.price_currency, seat.created_at, seat.hold_expires_at, instant.preview_at,
                     CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                         THEN 'expired' ELSE seat.status END AS effective_status
                 FROM registration seat
@@ -252,7 +269,7 @@ final readonly class MyRegistrationRepository
              SELECT seats.registration_id, seats.group_id, seat_group.event_id,
                 seats.participant_name_snapshot, seats.participant_email_snapshot,
                 seats.status, seats.price_amount_minor, seats.price_currency, seats.created_at, seats.hold_expires_at,
-                seats.effective_status,
+                seats.effective_status, seats.preview_at,
                 seat_group.hold_expires_at AS group_hold_expires_at,
                 remaining.amount_minor AS group_amount_minor, group_currency.currency AS group_currency,
                 (seat_group.created_by = ?) AS is_group_author,
@@ -261,7 +278,7 @@ final readonly class MyRegistrationRepository
                 last_reschedule.new_starts_at AS reschedule_new_starts_at,
                 last_reschedule.old_timezone AS reschedule_old_timezone,
                 last_reschedule.new_timezone AS reschedule_new_timezone,
-                $title AS title
+                $title AS title, finances.financial_snapshot
              FROM group_seats seats
              JOIN registration_group seat_group ON seat_group.id = seats.group_id
              JOIN event_content projection ON projection.source_id = seat_group.event_id
@@ -276,9 +293,14 @@ final readonly class MyRegistrationRepository
                 ORDER BY fact.source_version DESC
                 LIMIT 1
              ) last_reschedule ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(fact) AS financial_snapshot
+                FROM ($financial WHERE r.id = seats.registration_id) fact
+             ) finances ON true
+             WHERE seat_group.created_by = ?
              ORDER BY seats.created_at ASC, seats.registration_id ASC",
-            [$groupId, $user->id],
-            [ParameterType::STRING, ParameterType::STRING],
+            [$groupId, $user->id, $user->id],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
         );
     }
 

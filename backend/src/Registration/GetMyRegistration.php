@@ -23,7 +23,7 @@ final readonly class GetMyRegistration
     public function __construct(
         private MyRegistrationRepository $seats,
         private RegistrationAccess $access,
-        private ReadCancellationFinancialState $financial,
+        private ReadRegistrationActions $actions,
     ) {
     }
 
@@ -40,6 +40,6 @@ final readonly class GetMyRegistration
         }
         $row = $this->seats->details($user, $registrationId, $locale);
 
-        return null === $row ? null : MyRegistrationResponseOutputDTO::fromRow($this->financial->enrich([$row])[0]);
+        return null === $row ? null : MyRegistrationResponseOutputDTO::fromRow($this->actions->enrich([$row])[0]);
     }
 }

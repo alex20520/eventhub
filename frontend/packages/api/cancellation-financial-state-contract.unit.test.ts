@@ -88,6 +88,19 @@ describe('Финансовое состояние отмены в generated SDK'
             financial: null,
             payment: null,
             refund: null,
+            actions: {
+                cancel: {
+                    allowed: true,
+                    reason: null,
+                    cutoffAt: '2030-01-01T11:45:00.000000+00:00',
+                    financialConsequence: {
+                        status: 'not_required',
+                        reason: 'unpaid',
+                        amountMinor: 0,
+                        currency: 'RUB',
+                    },
+                },
+            },
         }
         expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
         const { financial: _financial, ...incomplete } = seat
@@ -115,6 +128,14 @@ describe('Финансовое состояние отмены в generated SDK'
                     currency: 'RUB',
                 },
             ],
+            actions: {
+                cancel: {
+                    allowed: false,
+                    reason: 'expired',
+                    cutoffAt: '2030-01-01T11:45:00.000000+00:00',
+                    financialConsequence: null,
+                },
+            },
         }
         expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
         expect(myRegistrationGroupSeatSchema.safeParse({ ...seat, payment: [] }).success).toBe(

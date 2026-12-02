@@ -6,7 +6,6 @@ namespace App\Payment;
 
 use App\Payment\Entity\Payment;
 use App\Payment\Repository\PaymentRepository;
-use App\Registration\CancellationRefundDecision;
 use App\Registration\CancellationRefundPolicy;
 use App\Registration\Entity\RegistrationCancellation;
 use Doctrine\DBAL\LockMode;
@@ -54,14 +53,12 @@ final readonly class PlanCancellationPayment
             if ($share['registration_id'] !== $seat->getId()) {
                 continue;
             }
-            $decision = $capturedAt > $cancellation->getCancelledAt()
-                ? CancellationRefundDecision::fullRefund($share['snapshot_amount_minor'])
-                : CancellationRefundPolicy::decide(
-                    $capturedAt,
-                    $cancellation->getCancelledAt(),
-                    $cancellation->getStartsAtAtCancellation(),
-                    $share['snapshot_amount_minor'],
-                );
+            $decision = CancellationRefundPolicy::decide(
+                $capturedAt,
+                $cancellation->getCancelledAt(),
+                $cancellation->getStartsAtAtCancellation(),
+                $share['snapshot_amount_minor'],
+            );
             if ($decision->refundAmountMinor > 0) {
                 $this->refunds->reserve(new RefundRequest(
                     $paymentId, RefundReason::CancelledShare, $seat->getId(), $decision->refundAmountMinor,
