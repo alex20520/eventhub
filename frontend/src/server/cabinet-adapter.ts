@@ -11,6 +11,7 @@ import {
 } from '@repo/api'
 import { cookies } from 'next/headers'
 
+import { CABINET_PAGE_SIZE } from '#/constants/cabinet'
 import {
     getParticipantSessionWithToken,
     participantClient,
@@ -71,7 +72,11 @@ export async function getParticipantCabinet({
             listMyRegistrations({
                 client,
                 path: { locale },
-                query: { page: query.page ?? 1, period: query.period ?? 'current', page_size: 20 },
+                query: {
+                    page: query.page ?? 1,
+                    period: query.period ?? 'current',
+                    page_size: CABINET_PAGE_SIZE,
+                },
             }),
         getRegistration: async (locale: Locale, registrationId: string) =>
             getMyRegistration({ client, path: { locale, registrationId } }),

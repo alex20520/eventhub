@@ -13,11 +13,18 @@ export const messages = {
     ru: {
         cabinet: {
             title: 'Мои события',
+            eyebrow: 'Личный кабинет',
+            viewDetails: 'Подробнее о записи',
+            openEvent: 'Открыть мероприятие',
             intro: 'Здесь доступны ваши места и заявки, оформленные вами.',
             registration: 'Место участника',
             group: 'Групповая заявка',
             unavailable: 'Запись недоступна',
             failed: 'Не удалось загрузить записи. Повторите попытку позже.',
+            refreshFailed:
+                'Не удалось обновить записи. Показаны последние загруженные данные, они могут быть устаревшими.',
+            retryRead: 'Повторить загрузку',
+            refreshing: 'Обновляем список…',
             navigation: 'Навигация кабинета',
             back: 'В кабинет',
             loading: 'Загружаем ваши события…',
@@ -27,7 +34,6 @@ export const messages = {
                 'Здесь появятся предстоящие события, на которые вы записались с подтверждённым email, и места, оформленные вами.',
             emptyPastDescription:
                 'Здесь появятся прошедшие события, на которые вы записались с подтверждённым email, и места, оформленные вами.',
-            browseEvents: 'Перейти в афишу',
             viewPast: 'Прошедшие события',
             viewCurrent: 'Предстоящие события',
             emptyPage:
@@ -306,11 +312,18 @@ export const messages = {
     en: {
         cabinet: {
             title: 'My events',
+            eyebrow: 'Personal account',
+            viewDetails: 'Registration details',
+            openEvent: 'Open event',
             intro: 'Your seats and the registrations you created are available here.',
             registration: 'Participant seat',
             group: 'Group registration',
             unavailable: 'Registration unavailable',
             failed: 'Could not load registrations. Please try again later.',
+            refreshFailed:
+                'Could not refresh registrations. The last loaded data is shown and may be out of date.',
+            retryRead: 'Retry loading',
+            refreshing: 'Refreshing list…',
             navigation: 'Account navigation',
             back: 'Back to my events',
             loading: 'Loading your events…',
@@ -320,7 +333,6 @@ export const messages = {
                 'Upcoming events booked with your verified email and seats you booked for others will appear here.',
             emptyPastDescription:
                 'Past events booked with your verified email and seats you booked for others will appear here.',
-            browseEvents: 'Browse events',
             viewPast: 'Past events',
             viewCurrent: 'Upcoming events',
             emptyPage:

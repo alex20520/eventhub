@@ -161,6 +161,8 @@ async function handleList(response, url, token, locale) {
         }
 
         const place = registration(locale, token)
+        place.eventId = 'catalog-one'
+        place.event.url = `/api/v1/${locale}/events/catalog-one`
         place.event.title = `${locale}: ${period}, page ${page}`
         response.end(
             JSON.stringify({

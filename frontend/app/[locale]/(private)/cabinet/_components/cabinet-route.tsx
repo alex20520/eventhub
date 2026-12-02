@@ -15,6 +15,7 @@ import 'server-only'
 
 export async function CabinetRouteShell({
     children,
+    header,
     loadingFallback,
     locale,
     ownerUserId,
@@ -23,6 +24,7 @@ export async function CabinetRouteShell({
     title,
 }: {
     children: ReactNode
+    header?: ReactNode
     loadingFallback?: ReactNode
     locale: Locale
     ownerUserId: string | undefined
@@ -43,7 +45,7 @@ export async function CabinetRouteShell({
             returnPath={returnPath}
         >
             <section className="grid gap-6">
-                <h1 className="font-display text-3xl">{title}</h1>
+                {header ?? <h1 className="font-display text-3xl">{title}</h1>}
                 {children}
                 {showNavigation ? (
                     <nav aria-label={labels.cabinet.navigation} className="flex flex-wrap gap-4">

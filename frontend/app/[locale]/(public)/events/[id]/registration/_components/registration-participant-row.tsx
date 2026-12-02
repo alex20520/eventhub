@@ -92,7 +92,6 @@ export function RegistrationParticipantRow({
                     error={showNameError ? nameError : undefined}
                     label={labels.name}
                     autoComplete="name"
-                    className="min-h-28 min-w-0"
                     aria-required="true"
                     disabled={disabled}
                     required
@@ -104,7 +103,6 @@ export function RegistrationParticipantRow({
                     label={labels.email}
                     autoCapitalize="none"
                     autoComplete="email"
-                    className="min-h-28 min-w-0"
                     inputMode="email"
                     spellCheck={false}
                     type="text"

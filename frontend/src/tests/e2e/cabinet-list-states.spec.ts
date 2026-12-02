@@ -24,6 +24,23 @@ async function expectNoOverflow(page: Page) {
     )
 }
 
+test('после успешного повторного чтения кнопка повтора исчезает', async ({ context, page }) => {
+    await setSession(context, 'cabinet-list-malformed')
+    const labels = getMessages('ru').cabinet
+    await page.goto('/ru/cabinet')
+    const main = page.getByRole('main')
+    await expect(main.getByRole('alert')).toHaveText(labels.failed)
+    await page.route('**/api/participant/registrations?*', async (route) => {
+        expect(route.request().method()).toBe('GET')
+        await route.fulfill({
+            json: { items: [], pagination: { page: 1, pageSize: 20, totalItems: 0 } },
+        })
+    })
+    await main.getByRole('button', { name: labels.retryRead }).click()
+    await expect(main.getByRole('heading', { name: labels.emptyCurrentTitle })).toBeVisible()
+    await expect(main.getByRole('button', { name: labels.retryRead })).toHaveCount(0)
+})
+
 // oxlint-disable-next-line vitest/prefer-each -- Playwright не поддерживает test.each.
 for (const locale of ['ru', 'en'] as const) {
     const labels = getMessages(locale)
@@ -49,11 +66,9 @@ for (const locale of ['ru', 'en'] as const) {
                         : labels.cabinet.emptyPastDescription
                     await expect(main.getByRole('heading', { name: title })).toBeVisible()
                     await expect(main.getByText(description, { exact: true })).toBeVisible()
-                    const catalog = main.getByRole('link', { name: labels.cabinet.browseEvents })
                     const other = main.getByRole('link', {
                         name: isCurrent ? labels.cabinet.viewPast : labels.cabinet.viewCurrent,
                     })
-                    await expect(catalog).toHaveAttribute('href', `/${locale}`)
                     await expect(other).toHaveAttribute(
                         'href',
                         `/${locale}/cabinet?period=${isCurrent ? 'past' : 'current'}`,
@@ -65,9 +80,12 @@ for (const locale of ['ru', 'en'] as const) {
                     )
                     await expect(page).toHaveTitle(`${labels.cabinet.title} · EventHub`)
                     await expectNoOverflow(page)
-                    await catalog.focus()
-                    await expect(catalog).toBeFocused()
-                    await page.keyboard.press('Tab')
+                    const active = main.getByRole('link', {
+                        name: isCurrent ? labels.cabinet.viewCurrent : labels.cabinet.viewPast,
+                    })
+                    await expect(active).toHaveAttribute('aria-current', 'page')
+                    await active.focus()
+                    await page.keyboard.press(isCurrent ? 'Tab' : 'Shift+Tab')
                     await expect(other).toBeFocused()
                     await page.screenshot({
                         path: testInfo.outputPath('empty.png'),

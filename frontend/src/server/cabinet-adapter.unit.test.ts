@@ -8,6 +8,7 @@ import type {
 import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { CABINET_PAGE_SIZE } from '#/constants/cabinet'
 import { getParticipantCabinet } from '#/server/cabinet-adapter'
 import { participantSessionCookie } from '#/server/participant-session'
 import { GET as readOwnEvent } from '@/api/participant/events/[eventId]/registration/route'
@@ -127,7 +128,7 @@ const operations = [
         name: 'список',
         method: 'GET',
         path: '/registrations?locale=en',
-        upstream: '/en/me/registrations?page=1&period=current&page_size=20',
+        upstream: `/en/me/registrations?page=1&period=current&page_size=${CABINET_PAGE_SIZE}`,
         body: list,
         invoke: readList,
     },
@@ -290,7 +291,7 @@ describe('Серверный адаптер кабинета', () => {
         const result = await cabinet.listRegistrations('ru', { period: 'past', page: 2 })
         expect(result.data).toStrictEqual(list)
         expect(vi.mocked(fetch).mock.calls[1]?.[0]).toBe(
-            'http://backend.example.test/api/v1/ru/me/registrations?page=2&period=past&page_size=20',
+            `http://backend.example.test/api/v1/ru/me/registrations?page=2&period=past&page_size=${CABINET_PAGE_SIZE}`,
         )
 
         for (const [, init] of vi.mocked(fetch).mock.calls) {
@@ -452,7 +453,7 @@ describe('Серверный адаптер кабинета', () => {
         const response = await readList(incoming)
         expect(response.status).toBe(200)
         expect(vi.mocked(fetch).mock.calls[1]?.[0]).toBe(
-            'http://backend.example.test/api/v1/ru/me/registrations?page=2&period=past&page_size=20',
+            `http://backend.example.test/api/v1/ru/me/registrations?page=2&period=past&page_size=${CABINET_PAGE_SIZE}`,
         )
     })
 
@@ -587,16 +588,13 @@ describe('Серверный адаптер кабинета', () => {
         new Response('invalid json'),
         Response.json({ error: { code: 'registration_not_found' } }, { status: 404 }),
         apiError(token, 503),
-    ])(
-        'не выдаёт успех или персональные ошибки при невалидном ответе API',
-        async (upstream) => {
-            mockBackend(upstream)
-            const response = await readList(makeRequest())
-            expect(response.status).toBe(502)
-            expect(response.headers.get('cache-control')).toBe('no-store')
-            await expect(response.json()).resolves.toStrictEqual({
-                error: { code: 'cabinet_unavailable' },
-            })
-        },
-    )
+    ])('не выдаёт успех или персональные ошибки при невалидном ответе API', async (upstream) => {
+        mockBackend(upstream)
+        const response = await readList(makeRequest())
+        expect(response.status).toBe(502)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        await expect(response.json()).resolves.toStrictEqual({
+            error: { code: 'cabinet_unavailable' },
+        })
+    })
 })

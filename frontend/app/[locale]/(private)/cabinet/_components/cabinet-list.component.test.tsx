@@ -1,15 +1,26 @@
 import type { MyRegistrationItem, MyRegistrationsResponse } from '@repo/api'
 
 import { zMyRegistrationsResponse } from '@repo/api/schemas'
+import { Suspense, use } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { page as browserPage, userEvent } from 'vitest/browser'
 
+import { LocaleToggle } from '#/components/eventhub/locale-toggle'
+import { setLocale } from '#/i18n/actions'
 import { getMessages } from '#/i18n/messages'
+import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { nextNavigationMock } from '#/tests/mocks/next-navigation'
 import { CabinetList } from '@/[locale]/(private)/cabinet/_components/cabinet-list'
+import { CabinetListHeader } from '@/[locale]/(private)/cabinet/_components/cabinet-list-header'
+import { CabinetListReader } from '@/[locale]/(private)/cabinet/_components/cabinet-list-reader'
+import { CabinetListSkeleton } from '@/[locale]/(private)/cabinet/_components/cabinet-list-state'
 import { CabinetSessionBoundary } from '@/[locale]/(private)/cabinet/_components/cabinet-session-boundary'
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const groupId = '019b1000-0000-7000-8000-000000000004'
+
+vi.mock('#/i18n/actions', () => ({ setLocale: vi.fn() }))
 
 // Сценарии области доступа повторяют MyRegistrationsApiTest::testAccessScopeAndPrivacy.
 function seat(id: number, overrides: Partial<MyRegistrationItem> = {}): MyRegistrationItem {
@@ -82,8 +93,376 @@ beforeEach(() => {
     sessionStorage.clear()
 })
 
+function SuspendedList({ read }: { read: Promise<MyRegistrationsResponse> }) {
+    return <CabinetList data={use(read)} locale="ru" period="current" />
+}
+
+function interactiveList({
+    data,
+    locale = 'ru',
+    owner = ownerUserId,
+    page = 1,
+    period = 'current',
+}: {
+    data?: MyRegistrationsResponse
+    locale?: 'en' | 'ru'
+    owner?: string
+    page?: number
+    period?: 'current' | 'past'
+}) {
+    return (
+        <ParticipantSessionContext
+            value={{ ownerUserId: owner, runProtected: async (_owner, operation) => operation() }}
+        >
+            <CabinetListReader initialData={data} locale={locale} page={page} period={period} />
+        </ParticipantSessionContext>
+    )
+}
+
+describe('Состояния чтения списка', () => {
+    it('показывает нейтральный Suspense-скелетон до результата без пустого раздела', async () => {
+        const labels = getMessages('ru').cabinet
+        let finish: (data: MyRegistrationsResponse) => void = () => undefined
+        const read = new Promise<MyRegistrationsResponse>((resolve) => {
+            finish = resolve
+        })
+        const screen = await render(
+            <Suspense fallback={<CabinetListSkeleton locale="ru" />}>
+                <SuspendedList read={read} />
+            </Suspense>,
+        )
+
+        await expect.element(screen.getByRole('status')).toHaveTextContent(labels.loading)
+        await expect.element(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+        await expect.element(screen.getByText(labels.emptyCurrentTitle)).not.toBeInTheDocument()
+        await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+        finish(response([]))
+        await expect
+            .element(screen.getByRole('heading', { name: labels.emptyCurrentTitle }))
+            .toBeVisible()
+        await expect.element(screen.getByRole('status')).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['ru', 'current'],
+        ['ru', 'past'],
+        ['en', 'current'],
+        ['en', 'past'],
+    ] as const)(
+        'объясняет пустой раздел %s/%s и показывает переключатель разделов',
+        async (locale, period) => {
+            const labels = getMessages(locale).cabinet
+            const current = period === 'current'
+            const screen = await render(
+                <CabinetList data={response([])} locale={locale} period={period} />,
+            )
+
+            await expect
+                .element(
+                    screen.getByText(
+                        current ? labels.emptyCurrentDescription : labels.emptyPastDescription,
+                    ),
+                )
+                .toBeVisible()
+            await expect
+                .element(
+                    screen.getByRole('link', {
+                        name: current ? labels.viewCurrent : labels.viewPast,
+                    }),
+                )
+                .toHaveAttribute('aria-current', 'page')
+            await expect
+                .element(
+                    screen.getByRole('link', {
+                        name: current ? labels.viewPast : labels.viewCurrent,
+                    }),
+                )
+                .toHaveAttribute(
+                    'href',
+                    `/${locale}/cabinet?period=${current ? 'past' : 'current'}`,
+                )
+            await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+            expect(fetch).not.toHaveBeenCalled()
+        },
+    )
+
+    it.each(['ru', 'en'] as const)(
+        'отличает первую ошибку от пустоты и повторяет только GET: %s',
+        async (locale) => {
+            const labels = getMessages(locale).cabinet
+            const screen = await render(interactiveList({ locale, period: 'past', page: 2 }))
+
+            await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
+            await expect.element(screen.getByText(labels.emptyPastTitle)).not.toBeInTheDocument()
+            let finish: (result: Response) => void = () => undefined
+            vi.mocked(fetch).mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finish = resolve
+                }),
+            )
+            await screen.getByRole('button', { name: labels.retryRead }).click()
+            await expect
+                .element(screen.getByRole('button', { name: labels.refreshing }))
+                .toBeDisabled()
+            finish(Response.json(response([seat(3)])))
+
+            await expect.element(screen.getByText(seat(3).participant.email)).toBeVisible()
+            await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+            const signal = vi.mocked(fetch).mock.calls[0]?.[1]?.signal
+            expect(signal).toBeInstanceOf(AbortSignal)
+            expect(fetch).toHaveBeenCalledExactlyOnceWith(
+                `/api/participant/registrations?locale=${locale}&period=past&page=2`,
+                {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: { 'x-participant-owner-id': ownerUserId },
+                    signal,
+                },
+            )
+        },
+    )
+
+    it.each(['network', '5xx', 'malformed'])(
+        'позволяет повторить чтение после %s и скрывает кнопку при успехе',
+        async (failure) => {
+            const labels = getMessages('ru').cabinet
+            const own = seat(3)
+            const screen = await render(interactiveList({}))
+
+            if (failure === 'network') {
+                vi.mocked(fetch).mockRejectedValueOnce(new TypeError('network'))
+            } else {
+                vi.mocked(fetch).mockResolvedValueOnce(
+                    failure === '5xx'
+                        ? new Response(null, { status: 503 })
+                        : Response.json({ items: [], pagination: { totalItems: 0 } }),
+                )
+            }
+
+            await screen.getByRole('button', { name: labels.retryRead }).click()
+            await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
+            await expect.element(screen.getByText(own.participant.email)).not.toBeInTheDocument()
+            await expect.element(screen.getByText(labels.emptyCurrentTitle)).not.toBeInTheDocument()
+
+            vi.mocked(fetch).mockResolvedValueOnce(Response.json(response([])))
+            await screen.getByRole('button', { name: labels.retryRead }).click()
+            await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+            await expect.element(screen.getByText(own.participant.email)).not.toBeInTheDocument()
+            await expect
+                .element(screen.getByRole('heading', { name: labels.emptyCurrentTitle }))
+                .toBeVisible()
+            await expect.element(screen.getByRole('button')).not.toBeInTheDocument()
+            expect(fetch).toHaveBeenCalledTimes(2)
+
+            for (const [, init] of vi.mocked(fetch).mock.calls) {
+                expect(init?.method).toBe('GET')
+            }
+        },
+    )
+
+    it.each([
+        { owner: groupId },
+        { locale: 'en' as const },
+        { period: 'past' as const },
+        { page: 2 },
+    ])(
+        'не переносит старые данные в другой контекст %j и отбрасывает запоздалый GET',
+        async (context) => {
+            const own = seat(3)
+            const labels = getMessages('ru').cabinet
+            let finish: (result: Response) => void = () => undefined
+            vi.mocked(fetch).mockReturnValueOnce(
+                new Promise((resolve) => {
+                    finish = resolve
+                }),
+            )
+            const screen = await render(interactiveList({}))
+            await screen.getByRole('button', { name: labels.retryRead }).click()
+            await screen.rerender(interactiveList(context))
+
+            await expect.element(screen.getByText(own.participant.email)).not.toBeInTheDocument()
+            finish(Response.json(response([own])))
+            await expect
+                .element(screen.getByRole('alert'))
+                .toHaveTextContent(getMessages(context.locale ?? 'ru').cabinet.failed)
+            await screen.rerender(interactiveList({}))
+            await expect.element(screen.getByText(own.participant.email)).not.toBeInTheDocument()
+            await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
+        },
+    )
+
+    it('убирает прежнюю выдачу при 401 повторного GET через общую границу сессии', async () => {
+        const labels = getMessages('ru')
+        const own = seat(3)
+        vi.mocked(fetch).mockImplementation(async (input) =>
+            input === '/api/participant/session'
+                ? Response.json({ user: { id: ownerUserId } })
+                : new Response(null, { status: 401 }),
+        )
+        const screen = await render(
+            <CabinetSessionBoundary
+                snapshotId="reader-session"
+                expectedOwnerUserId={ownerUserId}
+                labels={labels.auth}
+                returnPath="/ru/cabinet"
+            >
+                <CabinetListReader locale="ru" period="current" page={1} />
+            </CabinetSessionBoundary>,
+        )
+
+        await screen.getByRole('button', { name: labels.cabinet.retryRead }).click()
+        await expect.element(screen.getByText(labels.auth.sessionExpired)).toBeVisible()
+        await expect.element(screen.getByText(own.participant.email)).not.toBeInTheDocument()
+        await expect.element(screen.getByText(labels.cabinet.refreshFailed)).not.toBeInTheDocument()
+    })
+})
+
 afterEach(() => {
     sessionStorage.clear()
+    document.documentElement.removeAttribute('data-theme')
+})
+
+describe('Список в теме v3', () => {
+    it.each([
+        ['ru', 'light'],
+        ['ru', 'dark'],
+        ['en', 'light'],
+        ['en', 'dark'],
+    ] as const)('сохраняет длинные значения и доступные действия: %s/%s', async (locale, theme) => {
+        document.documentElement.dataset.theme = theme
+        const labels = getMessages(locale)
+        const title = 'ДлинноеНазваниеМероприятия'.repeat(8)
+        const name = 'ОченьДлинноеИмяУчастника'.repeat(6)
+        const own = seat(3, {
+            participant: { name, email: `${'participant'.repeat(15)}@example.test` },
+        })
+        const data = response(
+            [
+                {
+                    ...own,
+                    event: {
+                        ...own.event,
+                        title,
+                        startsAt: '2099-12-10T23:30:00Z',
+                        timezone: 'Asia/Vladivostok',
+                    },
+                },
+            ],
+            { page: 2, pageSize: 20, totalItems: 45 },
+        )
+        const screen = await render(
+            <main className="eventhub-container grid gap-6">
+                <CabinetListHeader locale={locale} />
+                <CabinetList data={data} locale={locale} period="past" />
+            </main>,
+        )
+
+        try {
+            for (const width of [320, 390, 768, 1440, 1920]) {
+                await browserPage.viewport(width, 900)
+                await expect.element(screen.getByRole('heading', { name: title })).toBeVisible()
+                await expect.element(screen.getByText(name, { exact: true })).toBeVisible()
+                await expect
+                    .element(screen.getByText(labels.status.states.placeConfirmed))
+                    .toBeVisible()
+                expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+                const activePeriod = screen
+                    .getByRole('link', { name: labels.cabinet.viewPast })
+                    .element()
+                expect(getComputedStyle(activePeriod).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+
+                for (const link of screen.getByRole('link').elements()) {
+                    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+                }
+
+                const time = screen.container.querySelector('time')
+                expect(time?.textContent).toContain('11')
+                expect(time?.textContent).toContain(locale === 'ru' ? '09:30' : '9:30 AM')
+                expect(time?.parentElement?.textContent).toContain('UTC+10')
+                expect(time?.textContent).not.toContain('23:30')
+                const card = screen.getByRole('list', { name: labels.cabinet.title }).element()
+                expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth)
+            }
+        } finally {
+            await browserPage.viewport(1280, 720)
+        }
+    })
+
+    it.each(['ru', 'en'] as const)(
+        'показывает каждый серверный статус текстом: %s',
+        async (locale) => {
+            const labels = getMessages(locale).status.states
+            const data = response([
+                seat(1, { status: 'confirmed' }),
+                seat(2, { status: 'pending_payment' }),
+                seat(3, { status: 'cancelled' }),
+                seat(4, { status: 'expired' }),
+            ])
+            const screen = await render(
+                <CabinetList data={data} locale={locale} period="current" />,
+            )
+
+            for (const label of [
+                labels.placeConfirmed,
+                labels.bookingPending,
+                labels.bookingCancelled,
+                labels.bookingExpired,
+            ]) {
+                await expect.element(screen.getByText(label, { exact: true })).toBeVisible()
+            }
+
+            expect(screen.container.querySelectorAll('time')).toHaveLength(4)
+        },
+    )
+
+    it.each(['ru', 'en'] as const)(
+        'пагинация доступна с клавиатуры и сохраняет период: %s',
+        async (locale) => {
+            const labels = getMessages(locale).cabinet
+            const screen = await render(
+                <CabinetList
+                    data={response([seat(1)], { page: 2, pageSize: 20, totalItems: 45 })}
+                    locale={locale}
+                    period="past"
+                />,
+            )
+            const previous = screen
+                .getByRole('link', {
+                    name: labels.pagePosition.replace('{page}', '3').replace('{pages}', '3'),
+                })
+                .element()
+            const next = screen.getByRole('link', { name: labels.nextPage }).element()
+            const activate = vi.fn((event: Event) => event.preventDefault())
+            next.addEventListener('click', activate, { once: true })
+            previous.focus()
+            await userEvent.keyboard('{Tab}')
+            expect(document.activeElement).toBe(next)
+            expect(getComputedStyle(next).outlineStyle).not.toBe('none')
+            await userEvent.keyboard('{Enter}')
+            expect(activate).toHaveBeenCalledTimes(1)
+            expect(next).toHaveAttribute('href', `/${locale}/cabinet?period=past&page=3`)
+        },
+    )
+
+    it.each(['ru', 'en'] as const)(
+        'передаёт раздел и страницу при смене языка: %s',
+        async (locale) => {
+            const other = locale === 'ru' ? 'en' : 'ru'
+            nextNavigationMock.pathname = `/${locale}/cabinet`
+            nextNavigationMock.searchParams = new URLSearchParams('period=past&page=2')
+            const screen = await render(
+                <LocaleToggle labels={getMessages(locale).shell} locale={locale} />,
+            )
+            await screen
+                .getByRole('button', { name: other === 'ru' ? 'RU, Русский' : 'EN, English' })
+                .click()
+            expect(setLocale).toHaveBeenCalledExactlyOnceWith(
+                other,
+                `/${locale}/cabinet?period=past&page=2`,
+            )
+        },
+    )
 })
 
 describe('Список собственных и оформленных мест', () => {
@@ -111,11 +490,11 @@ describe('Список собственных и оформленных мест
                 .toHaveAttribute('aria-current', 'page')
             await expect
                 .element(
-                    screen.getByText(
-                        labels.pagePosition.replace('{page}', '2').replace('{pages}', '3'),
-                    ),
+                    screen.getByRole('link', {
+                        name: labels.pagePosition.replace('{page}', '2').replace('{pages}', '3'),
+                    }),
                 )
-                .toBeVisible()
+                .toHaveAttribute('aria-current', 'page')
             expect(fetch).not.toHaveBeenCalled()
         },
     )
@@ -148,7 +527,11 @@ describe('Список собственных и оформленных мест
         await expect.element(screen.getByText(own.participant.name)).toBeVisible()
         await expect.element(screen.getByText(own.participant.email)).toBeVisible()
         await expect
-            .element(screen.getByRole('link', { name: own.event.title }))
+            .element(
+                screen.getByRole('link', {
+                    name: `${getMessages('ru').cabinet.viewDetails}: ${own.event.title}, ${own.participant.name}`,
+                }),
+            )
             .toHaveAttribute('href', `/ru/cabinet/registrations/${own.registrationId}`)
         expect(screen.getByRole('listitem').elements()).toHaveLength(1)
         expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/participant/session', {
@@ -170,7 +553,7 @@ describe('Список собственных и оформленных мест
         expect(
             screen
                 .getByRole('list')
-                .getByRole('link')
+                .getByRole('link', { name: /^Подробнее о записи/ })
                 .elements()
                 .map((link) => link.getAttribute('href')),
         ).toStrictEqual(
@@ -190,7 +573,7 @@ describe('Список собственных и оформленных мест
         expect(
             screen
                 .getByRole('list')
-                .getByRole('link')
+                .getByRole('link', { name: /^Подробнее о записи/ })
                 .elements()
                 .map((link) => link.getAttribute('href')),
         ).toStrictEqual(
@@ -245,7 +628,7 @@ describe('Список собственных и оформленных мест
             expect(
                 screen
                     .getByRole('list')
-                    .getByRole('link')
+                    .getByRole('link', { name: /^Подробнее о записи/ })
                     .elements()
                     .map((link) => link.getAttribute('href')),
             ).toStrictEqual(items.map((item) => `/ru/cabinet/registrations/${item.registrationId}`))

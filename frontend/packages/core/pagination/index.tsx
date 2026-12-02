@@ -3,6 +3,7 @@ import type * as React from 'react'
 
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import Link from 'next/link'
+import { Fragment } from 'react'
 
 import { buttonVariants } from '../button/variants'
 import { cn } from '../cn'
@@ -52,8 +53,6 @@ function PaginationLink({ className, isActive, size = 'icon', ...props }: Pagina
     )
 }
 
-const paginationTextClass = 'hidden sm:block'
-
 function PaginationPrevious({
     className,
     text = 'Previous',
@@ -62,12 +61,11 @@ function PaginationPrevious({
     return (
         <PaginationLink
             aria-label={text}
-            size="default"
-            className={cn('pl-2!', className)}
+            size="icon"
+            className={cn('min-h-11 min-w-11', className)}
             {...props}
         >
             <ChevronLeftIcon aria-hidden="true" />
-            <span className={paginationTextClass}>{text}</span>
         </PaginationLink>
     )
 }
@@ -80,13 +78,89 @@ function PaginationNext({
     return (
         <PaginationLink
             aria-label={text}
-            size="default"
-            className={cn('pr-2!', className)}
+            size="icon"
+            className={cn('min-h-11 min-w-11', className)}
             {...props}
         >
-            <span className={paginationTextClass}>{text}</span>
             <ChevronRightIcon aria-hidden="true" />
         </PaginationLink>
+    )
+}
+
+export function NumberedPagination({
+    hrefForPage,
+    label,
+    nextLabel,
+    page,
+    pageLabel,
+    prefetch,
+    previousLabel,
+    totalPages,
+}: {
+    label: string
+    nextLabel: string
+    page: number
+    prefetch?: boolean
+    previousLabel: string
+    totalPages: number
+    hrefForPage: (page: number) => string
+    pageLabel: (page: number) => string
+}) {
+    if (totalPages <= 1) {
+        return null
+    }
+
+    const start = Math.max(1, Math.min(page - 1, totalPages - 2))
+    const numbers = [1, start, start + 1, start + 2, totalPages]
+    const pages = [...new Set(numbers.filter((n) => n <= totalPages))]
+    return (
+        <Pagination aria-label={label}>
+            <PaginationContent className="flex-wrap justify-center">
+                {page > 1 && (
+                    <PaginationItem>
+                        <PaginationPrevious
+                            text={previousLabel}
+                            href={hrefForPage(page - 1)}
+                            rel="prev"
+                            prefetch={prefetch}
+                        />
+                    </PaginationItem>
+                )}
+                {pages.map((number, index) => {
+                    const previous = pages[index - 1]
+                    return (
+                        <Fragment key={number}>
+                            {previous !== undefined && number - previous > 1 && (
+                                <PaginationItem aria-hidden="true">
+                                    <span className="px-1">…</span>
+                                </PaginationItem>
+                            )}
+                            <PaginationItem>
+                                <PaginationLink
+                                    href={hrefForPage(number)}
+                                    aria-label={pageLabel(number)}
+                                    isActive={number === page}
+                                    className="min-h-11 min-w-11"
+                                    prefetch={prefetch}
+                                >
+                                    {number}
+                                </PaginationLink>
+                            </PaginationItem>
+                        </Fragment>
+                    )
+                })}
+                {page < totalPages && (
+                    <PaginationItem>
+                        <PaginationNext
+                            text={nextLabel}
+                            href={hrefForPage(page + 1)}
+                            rel="next"
+                            prefetch={prefetch}
+                        />
+                    </PaginationItem>
+                )}
+            </PaginationContent>
+        </Pagination>
     )
 }
 

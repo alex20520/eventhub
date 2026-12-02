@@ -1,14 +1,10 @@
 import type { Locale } from '#/i18n/messages'
 
-import { buttonVariants } from '@repo/core/button'
 import { Card } from '@repo/core/card'
 import { Skeleton } from '@repo/core/skeleton'
 import { TicketIcon } from 'lucide-react'
-import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
-import { localizedPath } from '#/i18n/paths'
-import { navigation } from '#/navigation/routes'
 
 export function CabinetListSkeleton({ locale }: { locale: Locale }) {
     return (
@@ -65,7 +61,6 @@ export function CabinetListEmpty({
     const isCurrent = period === 'current'
     const title = isCurrent ? labels.emptyCurrentTitle : labels.emptyPastTitle
     const description = isCurrent ? labels.emptyCurrentDescription : labels.emptyPastDescription
-    const otherPeriod = isCurrent ? 'past' : 'current'
 
     return (
         <Card className={`
@@ -84,24 +79,6 @@ export function CabinetListEmpty({
                     mx-auto max-w-[48ch] text-sm/relaxed text-muted-foreground
                     sm:text-base
                 `}>{description}</p>
-            </div>
-            <div className={`
-                mt-1 flex w-full flex-col items-stretch gap-3
-                sm:w-auto sm:flex-row sm:items-center
-            `}>
-                <Link
-                    className={buttonVariants()}
-                    href={localizedPath(navigation.catalog.href, locale)}
-                >
-                    {labels.browseEvents}
-                </Link>
-                <Link
-                    className={buttonVariants({ variant: 'outline' })}
-                    href={localizedPath(`${navigation.cabinet.href}?period=${otherPeriod}`, locale)}
-                    prefetch={false}
-                >
-                    {isCurrent ? labels.viewPast : labels.viewCurrent}
-                </Link>
             </div>
         </Card>
     )

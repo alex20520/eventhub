@@ -5,7 +5,7 @@ import type { Locale } from '#/i18n/messages'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
-import { localizedPath } from '#/i18n/paths'
+import { CabinetListCard } from '@/[locale]/(private)/cabinet/_components/cabinet-list-card'
 import {
     CabinetPagination,
     CabinetPeriodNavigation,
@@ -22,6 +22,15 @@ export function CabinetList({
     locale: Locale
     period: 'current' | 'past'
 }) {
+    return (
+        <>
+            <CabinetPeriodNavigation locale={locale} period={period} />
+            <CabinetListContent data={data} locale={locale} period={period} />
+        </>
+    )
+}
+
+function CabinetListContent({ data, locale, period }: Parameters<typeof CabinetList>[0]) {
     const labels = getMessages(locale).cabinet
 
     if (data.pagination.totalItems === 0) {
@@ -31,7 +40,6 @@ export function CabinetList({
     if (data.items.length === 0) {
         return (
             <div className="grid gap-3">
-                <CabinetPeriodNavigation locale={locale} period={period} />
                 <p>{labels.emptyPage}</p>
                 <Link
                     className="text-primary underline"
@@ -56,23 +64,10 @@ export function CabinetList({
 
     return (
         <>
-            <CabinetPeriodNavigation locale={locale} period={period} />
-            <p className="text-muted-foreground">{labels.intro}</p>
-            <ul aria-label={labels.title} className="grid gap-3">
+            <ul aria-label={labels.title} className="grid gap-4">
                 {items.map((item) => (
-                    <li key={item.registrationId} className="grid gap-1 wrap-anywhere">
-                        <Link
-                            className="text-primary underline"
-                            href={localizedPath(
-                                `/cabinet/registrations/${encodeURIComponent(item.registrationId)}`,
-                                locale,
-                            )}
-                            prefetch={false}
-                        >
-                            {item.event.title}
-                        </Link>
-                        <p>{item.participant.name}</p>
-                        <p className="text-sm text-muted-foreground">{item.participant.email}</p>
+                    <li key={item.registrationId} className="min-w-0">
+                        <CabinetListCard item={item} locale={locale} />
                     </li>
                 ))}
             </ul>
