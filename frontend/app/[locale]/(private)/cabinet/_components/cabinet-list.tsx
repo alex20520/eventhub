@@ -6,8 +6,12 @@ import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { navigation } from '#/navigation/routes'
+import {
+    CabinetPagination,
+    CabinetPeriodNavigation,
+} from '@/[locale]/(private)/cabinet/_components/cabinet-list-navigation'
 import { CabinetListEmpty } from '@/[locale]/(private)/cabinet/_components/cabinet-list-state'
+import { cabinetListHref } from '@/[locale]/(private)/cabinet/_components/cabinet-navigation'
 
 export function CabinetList({
     data,
@@ -27,10 +31,11 @@ export function CabinetList({
     if (data.items.length === 0) {
         return (
             <div className="grid gap-3">
+                <CabinetPeriodNavigation locale={locale} period={period} />
                 <p>{labels.emptyPage}</p>
                 <Link
                     className="text-primary underline"
-                    href={localizedPath(`${navigation.cabinet.href}?period=${period}`, locale)}
+                    href={cabinetListHref(locale, period)}
                     prefetch={false}
                 >
                     {labels.firstPage}
@@ -51,8 +56,9 @@ export function CabinetList({
 
     return (
         <>
+            <CabinetPeriodNavigation locale={locale} period={period} />
             <p className="text-muted-foreground">{labels.intro}</p>
-            <ul className="grid gap-3">
+            <ul aria-label={labels.title} className="grid gap-3">
                 {items.map((item) => (
                     <li key={item.registrationId} className="grid gap-1 wrap-anywhere">
                         <Link
@@ -70,6 +76,7 @@ export function CabinetList({
                     </li>
                 ))}
             </ul>
+            <CabinetPagination locale={locale} period={period} pagination={data.pagination} />
         </>
     )
 }

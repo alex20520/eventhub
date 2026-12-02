@@ -144,6 +144,33 @@ async function handleList(response, url, token, locale) {
     }
 
     const page = Number(url.searchParams.get('page'))
+
+    if (token === 'cabinet-navigation') {
+        const period = url.searchParams.get('period')
+        const validQuery =
+            (period === 'current' || period === 'past') &&
+            Number.isInteger(page) &&
+            page >= 1 &&
+            page <= 2_147_483_647 &&
+            url.searchParams.get('page_size') === '20' &&
+            url.searchParams.size === 3
+
+        if (!validQuery) {
+            sendError(response, 422, 'invalid_registration_query')
+            return
+        }
+
+        const place = registration(locale, token)
+        place.event.title = `${locale}: ${period}, page ${page}`
+        response.end(
+            JSON.stringify({
+                items: page <= 3 ? [place] : [],
+                pagination: { page, pageSize: 20, totalItems: 45 },
+            }),
+        )
+        return
+    }
+
     const emptyPeriod = token === 'cabinet-list-empty'
     const emptyPage = token === 'cabinet-list-empty-page' && page > 1
     const populatedTotalItems = emptyPage ? 21 : 1

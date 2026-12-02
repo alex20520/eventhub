@@ -33,6 +33,11 @@ export const messages = {
             emptyPage:
                 'На этой странице нет записей. В этом разделе есть события на других страницах.',
             firstPage: 'На первую страницу',
+            periodNavigation: 'Разделы событий',
+            pagination: 'Страницы событий',
+            previousPage: 'Предыдущая страница',
+            nextPage: 'Следующая страница',
+            pagePosition: 'Страница {page} из {pages}',
         },
         auth: {
             eyebrow: 'Вход без пароля',
@@ -315,6 +320,11 @@ export const messages = {
             emptyPage:
                 'There are no registrations on this page. This period has events on other pages.',
             firstPage: 'Go to the first page',
+            periodNavigation: 'Event periods',
+            pagination: 'Event pages',
+            previousPage: 'Previous page',
+            nextPage: 'Next page',
+            pagePosition: 'Page {page} of {pages}',
         },
         auth: {
             eyebrow: 'Passwordless sign in',

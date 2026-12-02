@@ -55,10 +55,13 @@ function seat(id: number, overrides: Partial<MyRegistrationItem> = {}): MyRegist
     }
 }
 
-function response(items: MyRegistrationItem[]): MyRegistrationsResponse {
+function response(
+    items: MyRegistrationItem[],
+    pagination?: MyRegistrationsResponse['pagination'],
+): MyRegistrationsResponse {
     return zMyRegistrationsResponse.parse({
         items,
-        pagination: { page: 1, pageSize: 20, totalItems: items.length },
+        pagination: pagination ?? { page: 1, pageSize: 20, totalItems: items.length },
     })
 }
 
@@ -84,6 +87,52 @@ afterEach(() => {
 })
 
 describe('Список собственных и оформленных мест', () => {
+    it.each(['ru', 'en'] as const)(
+        'показывает серверную пагинацию короткой страницы без повторного деления строк: %s',
+        async (locale) => {
+            const labels = getMessages(locale).cabinet
+            const data = response([seat(3)], { page: 2, pageSize: 20, totalItems: 45 })
+            const screen = await render(<CabinetList data={data} locale={locale} period="past" />)
+
+            expect(
+                screen.getByRole('list', { name: labels.title }).getByRole('listitem').elements(),
+            ).toHaveLength(1)
+            await expect
+                .element(screen.getByRole('link', { name: labels.previousPage }))
+                .toHaveAttribute('href', `/${locale}/cabinet?period=past`)
+            await expect
+                .element(screen.getByRole('link', { name: labels.nextPage }))
+                .toHaveAttribute('href', `/${locale}/cabinet?period=past&page=3`)
+            await expect
+                .element(screen.getByRole('link', { name: labels.viewCurrent }))
+                .toHaveAttribute('href', `/${locale}/cabinet?period=current`)
+            await expect
+                .element(screen.getByRole('link', { name: labels.viewPast }))
+                .toHaveAttribute('aria-current', 'page')
+            await expect
+                .element(
+                    screen.getByText(
+                        labels.pagePosition.replace('{page}', '2').replace('{pages}', '3'),
+                    ),
+                )
+                .toBeVisible()
+            expect(fetch).not.toHaveBeenCalled()
+        },
+    )
+
+    it('сохраняет пустую страницу с ненулевым totalItems до явного перехода на первую', async () => {
+        const labels = getMessages('ru').cabinet
+        const data = response([], { page: 9, pageSize: 20, totalItems: 21 })
+        const screen = await render(<CabinetList data={data} locale="ru" period="past" />)
+
+        await expect.element(screen.getByText(labels.emptyPage)).toBeVisible()
+        await expect.element(screen.getByText(labels.emptyPastTitle)).not.toBeInTheDocument()
+        await expect
+            .element(screen.getByRole('link', { name: labels.firstPage }))
+            .toHaveAttribute('href', '/ru/cabinet?period=past')
+        expect(fetch).not.toHaveBeenCalled()
+    })
+
     it('показывает собственное место коллеги после первого подтверждённого входа без чтения группы', async () => {
         const own = seat(3)
         let confirmSession: (value: Response) => void = () => undefined
@@ -120,6 +169,7 @@ describe('Список собственных и оформленных мест
         await expect.element(screen.getByText(second.participant.email)).toBeVisible()
         expect(
             screen
+                .getByRole('list')
                 .getByRole('link')
                 .elements()
                 .map((link) => link.getAttribute('href')),
@@ -139,6 +189,7 @@ describe('Список собственных и оформленных мест
         expect(screen.getByText(own.participant.email).elements()).toHaveLength(1)
         expect(
             screen
+                .getByRole('list')
                 .getByRole('link')
                 .elements()
                 .map((link) => link.getAttribute('href')),
@@ -193,6 +244,7 @@ describe('Список собственных и оформленных мест
 
             expect(
                 screen
+                    .getByRole('list')
                     .getByRole('link')
                     .elements()
                     .map((link) => link.getAttribute('href')),
