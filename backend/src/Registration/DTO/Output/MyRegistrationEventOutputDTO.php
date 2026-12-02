@@ -13,11 +13,13 @@ use OpenApi\Attributes as OA;
  * принятый перенос присоединяется к той же строке события; без записанного
  * переноса поле явно null.
  */
-#[OA\Schema(required: ['title', 'startsAt', 'endsAt', 'timezone', 'published', 'lastReschedule'])]
+#[OA\Schema(required: ['title', 'startsAt', 'endsAt', 'timezone', 'published', 'lastReschedule', 'url'])]
 final readonly class MyRegistrationEventOutputDTO
 {
     public function __construct(
         public string $title,
+        #[OA\Property(format: 'uri-reference', description: 'Путь актуального события в API каталога. Сохраняет eventId и локаль; доступ к снятому событию повторно проверяет каталог.')]
+        public string $url,
         #[OA\Property(format: 'date-time')]
         public string $startsAt,
         #[OA\Property(format: 'date-time')]
@@ -47,6 +49,7 @@ final readonly class MyRegistrationEventOutputDTO
 
         return new self(
             title: (string) $row['title'],
+            url: '/api/v1/'.$row['locale'].'/events/'.rawurlencode((string) $row['event_id']),
             startsAt: (new \DateTimeImmutable((string) $row['starts_at']))->setTimezone($timezone)->format(\DateTimeInterface::RFC3339),
             endsAt: null === $row['ends_at'] ? null : (new \DateTimeImmutable((string) $row['ends_at']))->setTimezone($timezone)->format(\DateTimeInterface::RFC3339),
             timezone: $timezone->getName(),

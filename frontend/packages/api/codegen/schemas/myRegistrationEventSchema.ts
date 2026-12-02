@@ -6,6 +6,11 @@ import { myRegistrationRescheduleSchema } from './myRegistrationRescheduleSchema
 
 export const myRegistrationEventSchema = z.object({
     title: z.string(),
+    url: z
+        .string()
+        .describe(
+            'Путь актуального события в API каталога. Сохраняет eventId и локаль; доступ к снятому событию повторно проверяет каталог.',
+        ),
     startsAt: z.iso.datetime({ offset: true }),
     endsAt: z.iso.datetime({ offset: true }).nullable(),
     timezone: z.string(),

@@ -21,6 +21,7 @@ export type GetEventPath = {
      * Идентификатор события в источнике контента
      *
      * @type string
+     * @pattern .+
      */
     sourceId: string
 }

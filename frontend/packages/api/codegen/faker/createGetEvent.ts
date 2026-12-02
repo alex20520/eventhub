@@ -21,7 +21,7 @@ export function fakeGetEventPath(
         locale: (options.faker ?? defaultFaker).helpers.arrayElement(['ru', 'en'] as Array<
             NonNullable<GetEventPath>['locale']
         >),
-        sourceId: (options.faker ?? defaultFaker).string.alpha(),
+        sourceId: (options.faker ?? defaultFaker).helpers.fromRegExp(/.+/),
     }
     return {
         ...defaultFakeData,

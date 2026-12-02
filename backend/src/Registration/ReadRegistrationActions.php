@@ -13,6 +13,7 @@ use App\Registration\DTO\Output\CancellationPaymentOutputDTO;
 use App\Registration\DTO\Output\CancellationRefundOutputDTO;
 use App\Registration\DTO\Output\RegistrationActionsOutputDTO;
 use App\Registration\DTO\Output\RegistrationCancelActionOutputDTO;
+use App\Registration\DTO\Output\RegistrationPayActionOutputDTO;
 
 /** Проекция только уже доступных мест и сохранённых фактов Payment. */
 final readonly class ReadRegistrationActions
@@ -41,7 +42,7 @@ final readonly class ReadRegistrationActions
                 null === $reason, $reason,
                 CancellationAvailability::cutoffAt($startsAt)->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.uP'),
                 null === $reason ? $this->consequence($row, $now, $startsAt) : null,
-            ));
+            ), RegistrationPayActionOutputDTO::fromSnapshot($row['payment_continuation'] ?? null));
         }
 
         return $rows;

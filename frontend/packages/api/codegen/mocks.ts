@@ -102,6 +102,7 @@ export {
     fakeRegistrationCancellation,
     fakeRegistrationCreateRequest,
     fakeRegistrationParticipantRequest,
+    fakeRegistrationPayAction,
     fakeRegistrationResponse,
     fakeRegistrationSeatView,
     fakeRequestEmailCodeBody,

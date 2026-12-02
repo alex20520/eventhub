@@ -131,6 +131,7 @@ export { fakeRegistrationCancelAction } from './createRegistrationCancelAction'
 export { fakeRegistrationCancellation } from './createRegistrationCancellation'
 export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
 export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'
+export { fakeRegistrationPayAction } from './createRegistrationPayAction'
 export { fakeRegistrationResponse } from './createRegistrationResponse'
 export { fakeRegistrationSeatView } from './createRegistrationSeatView'
 export {

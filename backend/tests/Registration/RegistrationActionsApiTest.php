@@ -131,7 +131,7 @@ final class RegistrationActionsApiTest extends WebTestCase
         foreach ($this->allReads() as $seat) {
             self::assertSame(['allowed' => true, 'reason' => null, 'cutoffAt' => '2030-01-16T11:45:00.000000+00:00', 'financialConsequence' => $expected], $seat['actions']['cancel']);
             self::assertSame(100, $seat['amountMinor'], 'Цена места не заменяется ценой события или долей фактической попытки.');
-            self::assertFalse(isset($seat['actions']['pay']), 'Продолжение оплаты относится к 1.7.');
+            self::assertArrayHasKey('pay', $seat['actions']);
         }
     }
 

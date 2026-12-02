@@ -7,6 +7,7 @@ namespace App\Registration\Repository;
 use App\Identity\EmailAddress;
 use App\Identity\Participant;
 use App\Payment\Repository\CancellationFinancialRepository;
+use App\Payment\Repository\PaymentStatusRepository;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationGroup;
 use Doctrine\DBAL\ParameterType;
@@ -73,6 +74,7 @@ final readonly class MyRegistrationRepository
     public function page(Participant $user, string $period, string $locale, int $limit, int $offset): array
     {
         $title = $this->titleExpression($locale);
+        $language = 'en' === $locale ? 'en' : 'ru';
         $periodFilter = match ($period) {
             'past' => 'boundary <= read_at',
             'current' => 'boundary > read_at',
@@ -80,6 +82,7 @@ final readonly class MyRegistrationRepository
         };
         $direction = 'past' === $period ? 'DESC' : 'ASC';
         $financial = CancellationFinancialRepository::projectionSql();
+        $payment = PaymentStatusRepository::projectionSql('items.group_id', 'items.read_at');
 
         return $this->entityManager->getConnection()->fetchAllAssociative(
             "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at),
@@ -92,7 +95,7 @@ final readonly class MyRegistrationRepository
                     last_reschedule.new_starts_at AS reschedule_new_starts_at,
                     last_reschedule.old_timezone AS reschedule_old_timezone,
                     last_reschedule.new_timezone AS reschedule_new_timezone,
-                    $title AS title,
+                    '$language' AS locale, $title AS title,
                     (seat_group.created_by = ?) AS is_group_author,
                     COALESCE(projection.ends_at, projection.starts_at) AS boundary,
                     instant.read_at, instant.preview_at,
@@ -114,7 +117,7 @@ final readonly class MyRegistrationRepository
                 WHERE seat.normalized_email = ? OR seat_group.created_by = ?
              ),
              matches AS (SELECT * FROM accessible WHERE $periodFilter)
-             SELECT items.*, totals.total_items, finances.financial_snapshot
+             SELECT items.*, totals.total_items, finances.financial_snapshot, continuation.payment_continuation
              FROM (SELECT count(*) AS total_items FROM matches) totals
              LEFT JOIN LATERAL (
                 SELECT * FROM matches
@@ -125,6 +128,11 @@ final readonly class MyRegistrationRepository
                 SELECT to_jsonb(fact) AS financial_snapshot
                 FROM ($financial WHERE r.id = items.registration_id) fact
              ) finances ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(state) AS payment_continuation
+                FROM ($payment LIMIT 1) state
+                WHERE items.is_group_author
+             ) continuation ON true
              ORDER BY items.starts_at $direction, items.created_at $direction, items.registration_id ASC",
             [$user->id, EmailAddress::normalize($user->email), $user->id, $limit, $offset],
             [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER],
@@ -187,7 +195,9 @@ final readonly class MyRegistrationRepository
     public function details(Participant $user, string $registrationId, string $locale): ?array
     {
         $title = $this->titleExpression($locale);
+        $language = 'en' === $locale ? 'en' : 'ru';
         $financial = CancellationFinancialRepository::projectionSql();
+        $payment = PaymentStatusRepository::projectionSql('seat_group.id', 'instant.read_at');
         $row = $this->entityManager->getConnection()->fetchAssociative(
             "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at)
              SELECT seat.id AS registration_id, seat.group_id, seat.event_id,
@@ -198,7 +208,7 @@ final readonly class MyRegistrationRepository
                 last_reschedule.new_starts_at AS reschedule_new_starts_at,
                 last_reschedule.old_timezone AS reschedule_old_timezone,
                 last_reschedule.new_timezone AS reschedule_new_timezone,
-                $title AS title, instant.preview_at, finances.financial_snapshot,
+                '$language' AS locale, $title AS title, instant.preview_at, finances.financial_snapshot, continuation.payment_continuation,
                 (seat_group.created_by = ?) AS is_group_author,
                 CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                     THEN 'expired' ELSE seat.status END AS effective_status
@@ -219,9 +229,14 @@ final readonly class MyRegistrationRepository
                 SELECT to_jsonb(fact) AS financial_snapshot
                 FROM ($financial WHERE r.id = seat.id) fact
              ) finances ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(state) AS payment_continuation
+                FROM ($payment LIMIT 1) state
+                WHERE seat_group.created_by = ?
+             ) continuation ON true
              WHERE seat.id = ? AND (seat.normalized_email = ? OR seat_group.created_by = ?)",
-            [$user->id, $registrationId, EmailAddress::normalize($user->email), $user->id],
-            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
+            [$user->id, $user->id, $registrationId, EmailAddress::normalize($user->email), $user->id],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
         );
 
         return false === $row ? null : $row;
@@ -246,7 +261,9 @@ final readonly class MyRegistrationRepository
     public function groupDetails(Participant $user, string $groupId, string $locale): array
     {
         $title = $this->titleExpression($locale);
+        $language = 'en' === $locale ? 'en' : 'ru';
         $financial = CancellationFinancialRepository::projectionSql();
+        $payment = PaymentStatusRepository::projectionSql('seat_group.id', 'instant.read_at');
 
         return $this->entityManager->getConnection()->fetchAllAssociative(
             "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at),
@@ -278,12 +295,13 @@ final readonly class MyRegistrationRepository
                 last_reschedule.new_starts_at AS reschedule_new_starts_at,
                 last_reschedule.old_timezone AS reschedule_old_timezone,
                 last_reschedule.new_timezone AS reschedule_new_timezone,
-                $title AS title, finances.financial_snapshot
+                '$language' AS locale, $title AS title, finances.financial_snapshot, continuation.payment_continuation
              FROM group_seats seats
              JOIN registration_group seat_group ON seat_group.id = seats.group_id
              JOIN event_content projection ON projection.source_id = seat_group.event_id
              CROSS JOIN remaining
              CROSS JOIN group_currency
+             CROSS JOIN instant
              LEFT JOIN event_translation ru ON ru.event_id = projection.source_id AND ru.locale = 'ru'
              LEFT JOIN event_translation en ON en.event_id = projection.source_id AND en.locale = 'en'
              LEFT JOIN LATERAL (
@@ -297,6 +315,10 @@ final readonly class MyRegistrationRepository
                 SELECT to_jsonb(fact) AS financial_snapshot
                 FROM ($financial WHERE r.id = seats.registration_id) fact
              ) finances ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(state) AS payment_continuation
+                FROM ($payment LIMIT 1) state
+             ) continuation ON true
              WHERE seat_group.created_by = ?
              ORDER BY seats.created_at ASC, seats.registration_id ASC",
             [$groupId, $user->id, $user->id],

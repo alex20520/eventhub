@@ -5,6 +5,15 @@ import type { MyRegistrationReschedule } from './MyRegistrationReschedule'
 export type MyRegistrationEvent = {
     title: string
     /**
+     * Путь актуального события в API каталога. Сохраняет eventId и локаль; доступ к снятому событию
+     * повторно проверяет каталог.
+     *
+     * Format: `uri-reference`
+     *
+     * @type string
+     */
+    url: string
+    /**
      * Format: `date-time`
      *
      * @type string

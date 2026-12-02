@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Payment\DTO\Output;
 
 use App\Payment\Money;
+use App\Payment\PaymentContinuationAvailability;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 
@@ -95,12 +96,6 @@ final readonly class GroupPaymentStatusOutputDTO
             $seats[] = GroupPaymentStatusSeatOutputDTO::fromRow($row);
         }
         $payment = null === $first['fact_payment_id'] ? null : GroupPaymentStatusPaymentOutputDTO::fromRow($first);
-        $pendingSeats = 0;
-        foreach ($seats as $seat) {
-            if ('pending_payment' === $seat->effectiveStatus) {
-                ++$pendingSeats;
-            }
-        }
 
         return new self(
             groupId: (string) $first['group_id'],
@@ -111,7 +106,7 @@ final readonly class GroupPaymentStatusOutputDTO
             holdExpiresAt: null === $first['hold_expires_at'] ? null : (new \DateTimeImmutable((string) $first['hold_expires_at']))->format(\DateTimeInterface::RFC3339),
             seats: $seats,
             payment: $payment,
-            offer: self::offer($first, $pendingSeats),
+            offer: self::offer($first),
         );
     }
 
@@ -132,14 +127,12 @@ final readonly class GroupPaymentStatusOutputDTO
      *
      * @param array<string, mixed> $row
      */
-    private static function offer(array $row, int $pendingSeats): ?GroupPaymentStatusOfferOutputDTO
+    private static function offer(array $row): ?GroupPaymentStatusOfferOutputDTO
     {
         if (null === $row['offered_payment_id']
             || 'pending' !== $row['offered_status']
             || null === $row['offered_redirect_url']
-            || 0 !== (int) $row['blocked_attempts']
-            || $pendingSeats < 1
-            || !self::flag($row['hold_active'])
+            || null !== PaymentContinuationAvailability::reason($row)
             || !self::flag($row['offered_hold_active'])
         ) {
             return null;

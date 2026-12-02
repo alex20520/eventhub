@@ -166,6 +166,7 @@ export { registrationCancelActionSchema as zRegistrationCancelAction } from './s
 export { registrationCancellationSchema as zRegistrationCancellation } from './schemas'
 export { registrationCreateRequestSchema as zRegistrationCreateRequest } from './schemas'
 export { registrationParticipantRequestSchema as zRegistrationParticipantRequest } from './schemas'
+export { registrationPayActionSchema as zRegistrationPayAction } from './schemas'
 export { registrationResponseSchema as zRegistrationResponse } from './schemas'
 export { registrationSeatViewSchema as zRegistrationSeatView } from './schemas'
 export { requestEmailCodeBodySchema as zRequestEmailCodeBody } from './schemas'

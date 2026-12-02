@@ -3,7 +3,13 @@
 import * as z from 'zod'
 
 import { registrationCancelActionSchema } from './registrationCancelActionSchema'
+import { registrationPayActionSchema } from './registrationPayActionSchema'
 
 export const registrationActionsSchema = z.object({
     cancel: registrationCancelActionSchema,
+    pay: z
+        .union([registrationPayActionSchema, z.null().nullable()])
+        .describe(
+            'Продолжение оплаты исходной группы только для её автора; null для остальных пользователей, без данных соседних мест.',
+        ),
 })

@@ -11,6 +11,7 @@ export const getEventPathLocaleSchema = z
 
 export const getEventPathSourceIdSchema = z
     .string()
+    .regex(/.+/)
     .describe('Идентификатор события в источнике контента')
 
 export const getEventStatus200Schema = eventResponseSchema
@@ -25,5 +26,5 @@ export const getEventPathSchema = z.object({
     locale: z
         .enum(['ru', 'en'])
         .describe('Локаль отображаемого текста. Допустимы только `ru` и `en`.'),
-    sourceId: z.string().describe('Идентификатор события в источнике контента'),
+    sourceId: z.string().regex(/.+/).describe('Идентификатор события в источнике контента'),
 })

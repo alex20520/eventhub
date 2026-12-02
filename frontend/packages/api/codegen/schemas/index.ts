@@ -187,6 +187,7 @@ export { registrationCancelActionSchema } from './registrationCancelActionSchema
 export { registrationCancellationSchema } from './registrationCancellationSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'
+export { registrationPayActionSchema } from './registrationPayActionSchema'
 export { registrationResponseSchema } from './registrationResponseSchema'
 export { registrationSeatViewSchema } from './registrationSeatViewSchema'
 export {

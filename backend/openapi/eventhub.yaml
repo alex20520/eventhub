@@ -131,6 +131,7 @@ paths:
           required: true
           schema:
             type: string
+            pattern: .+
       responses:
         '200':
           description: 'Опубликованное событие'
@@ -1954,6 +1955,7 @@ components:
     MyRegistrationEvent:
       required:
         - title
+        - url
         - startsAt
         - endsAt
         - timezone
@@ -1962,6 +1964,10 @@ components:
       properties:
         title:
           type: string
+        url:
+          description: 'Путь актуального события в API каталога. Сохраняет eventId и локаль; доступ к снятому событию повторно проверяет каталог.'
+          type: string
+          format: uri-reference
         startsAt:
           type: string
           format: date-time
@@ -2056,12 +2062,77 @@ components:
               type: 'null'
           description: 'Прогноз предстоящей отмены по точному моменту preview, без внешних вызовов; null при запрете. Получатель возврата — плательщик группы.'
       type: object
+    RegistrationPayAction:
+      required:
+        - allowed
+        - reason
+        - groupId
+        - paymentVersion
+        - amountMinor
+        - currency
+        - holdExpiresAt
+        - paymentStatusUrl
+      properties:
+        allowed:
+          type: boolean
+        reason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - hold_expired
+            - no_pending_seats
+            - payment_already_accounted
+            - awaiting_reconciliation
+            - null
+        groupId:
+          type: string
+          format: uuid
+        paymentVersion:
+          description: 'Текущая версия состава для POST /api/v1/registration-groups/{groupId}/payments. Команда повторно проверяет доступность оплаты.'
+          type: integer
+          minimum: 1
+        amountMinor:
+          description: 'Сумма оставшихся мест по сохранённым ценам, без отменённых и истёкших мест.'
+          oneOf:
+            -
+              type: integer
+              maximum: 9007199254740991
+              minimum: 0
+            -
+              type: string
+              pattern: '^[0-9]{1,19}$'
+              maxLength: 19
+        currency:
+          type:
+            - string
+            - 'null'
+        holdExpiresAt:
+          description: 'Первоначальный срок группы; чтение его не продлевает.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        paymentStatusUrl:
+          description: 'GET состояния той же группы. Ссылка шлюза выдаётся только в offer этого платёжного API; GET кабинета не создаёт попытку.'
+          type: string
+          format: uri-reference
+      type: object
     RegistrationActions:
       required:
         - cancel
+        - pay
       properties:
         cancel:
           $ref: '#/components/schemas/RegistrationCancelAction'
+        pay:
+          description: 'Продолжение оплаты исходной группы только для её автора; null для остальных пользователей, без данных соседних мест.'
+          anyOf:
+            -
+              $ref: '#/components/schemas/RegistrationPayAction'
+            -
+              type: 'null'
       type: object
     MyRegistrationItem:
       required:

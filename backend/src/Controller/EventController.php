@@ -29,7 +29,7 @@ final class EventController extends AbstractController
         return $response;
     }
 
-    #[Route('/api/v1/{locale}/events/{sourceId}', name: 'getEvent', methods: ['GET'], requirements: ['locale' => 'ru|en'])]
+    #[Route('/api/v1/{locale}/events/{sourceId}', name: 'getEvent', methods: ['GET'], requirements: ['locale' => 'ru|en', 'sourceId' => '.+'])]
     #[GetEventDocumentation]
     public function show(string $locale, string $sourceId, GetEvent $getEvent): JsonResponse
     {

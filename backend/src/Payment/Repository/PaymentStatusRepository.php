@@ -45,27 +45,32 @@ final readonly class PaymentStatusRepository
      */
     public function groupStatus(string $groupId): array
     {
-        return $this->connection->fetchAllAssociative(
-            <<<'SQL'
-            WITH instant AS MATERIALIZED (
-                SELECT date_trunc('second', clock_timestamp()) AS read_at
+        return $this->connection->fetchAllAssociative(self::projectionSql(), [$groupId]);
+    }
+
+    /** SQL-выражения передаёт только код репозитория, не пользователь. */
+    public static function projectionSql(string $groupId = '?', string $readAt = "date_trunc('second', clock_timestamp())"): string
+    {
+        return <<<SQL
+            WITH payment_instant AS MATERIALIZED (
+                SELECT $readAt AS read_at
             ),
             grp AS MATERIALIZED (
                 SELECT g.id, g.event_id, g.created_by, g.payment_version, g.hold_expires_at
                 FROM registration_group g
-                WHERE g.id = ?
+                WHERE g.id = $groupId
             ),
             seats AS MATERIALIZED (
                 SELECT r.id::text AS registration_id,
                     r.status AS seat_status,
-                    CASE WHEN r.status = 'pending_payment' AND r.hold_expires_at <= instant.read_at
+                    CASE WHEN r.status = 'pending_payment' AND r.hold_expires_at <= payment_instant.read_at
                         THEN 'expired' ELSE r.status END AS effective_status,
                     r.price_amount_minor::text AS seat_amount_minor,
                     r.price_currency AS seat_currency,
                     r.created_at AS seat_created_at
                 FROM registration r
                 JOIN grp ON r.group_id = grp.id
-                CROSS JOIN instant
+                CROSS JOIN payment_instant
             ),
             attempts AS MATERIALIZED (
                 SELECT p.id::text AS payment_id,
@@ -128,7 +133,8 @@ final readonly class PaymentStatusRepository
             money AS MATERIALIZED (
                 SELECT COALESCE(sum(seat_amount_minor::numeric)
                         FILTER (WHERE effective_status IN ('pending_payment', 'confirmed')), 0)::text AS amount_minor,
-                    min(seat_currency) AS currency
+                    min(seat_currency) AS currency,
+                    count(*) FILTER (WHERE effective_status = 'pending_payment') AS pending_seats
                 FROM seats
             ),
             blocking AS MATERIALIZED (
@@ -136,8 +142,8 @@ final readonly class PaymentStatusRepository
             )
             SELECT grp.id::text AS group_id, grp.event_id, grp.created_by::text AS created_by,
                 grp.payment_version, grp.hold_expires_at,
-                (grp.hold_expires_at > instant.read_at) AS hold_active,
-                money.amount_minor, money.currency,
+                (grp.hold_expires_at > payment_instant.read_at) AS hold_active,
+                money.amount_minor, money.currency, money.pending_seats,
                 seats.registration_id, seats.seat_status, seats.effective_status,
                 seats.seat_amount_minor, seats.seat_currency,
                 selected.payment_id AS fact_payment_id,
@@ -154,22 +160,20 @@ final readonly class PaymentStatusRepository
                 selected.signed_success_at AS fact_signed_success_at,
                 selected.refunded_amount_minor AS fact_refunded_amount_minor,
                 selected.pending_refund_amount_minor AS fact_pending_refund_amount_minor,
-                (selected.hold_expires_at > instant.read_at) AS fact_hold_active,
+                (selected.hold_expires_at > payment_instant.read_at) AS fact_hold_active,
                 offered.payment_id AS offered_payment_id,
                 offered.status AS offered_status,
                 offered.redirect_url AS offered_redirect_url,
-                (offered.hold_expires_at > instant.read_at) AS offered_hold_active,
+                (offered.hold_expires_at > payment_instant.read_at) AS offered_hold_active,
                 blocking.blocked_attempts
             FROM grp
-            CROSS JOIN instant
+            CROSS JOIN payment_instant
             CROSS JOIN money
             CROSS JOIN blocking
             LEFT JOIN seats ON true
             LEFT JOIN selected ON true
             LEFT JOIN offered ON true
             ORDER BY seats.seat_created_at, seats.registration_id
-            SQL,
-            [$groupId],
-        );
+            SQL;
     }
 }

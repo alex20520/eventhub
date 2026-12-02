@@ -13,6 +13,7 @@ export function fakeMyRegistrationEvent(
 ): MyRegistrationEvent {
     const defaultFakeData = {
         title: (options.faker ?? defaultFaker).string.alpha(),
+        url: (options.faker ?? defaultFaker).string.alpha(),
         startsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         endsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         timezone: (options.faker ?? defaultFaker).string.alpha(),
