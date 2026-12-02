@@ -294,6 +294,8 @@ final class CancellationFinancialStateApiTest extends WebTestCase
                 self::assertSame('cancelled', $seat['status']);
                 self::assertSame($result['cancellation'], $seat['cancellation']);
                 self::assertSame($result['financial'], $seat['financial']);
+                self::assertSame($result['financial']['payments'] ?: null, $seat['payment']);
+                self::assertSame($result['financial']['refunds'] ?: null, $seat['refund']);
             }
         }
         $this->request('GET', '/api/v1/ru/me/registration-groups/'.$this->groupId, 'ErrorResponse', 404);
@@ -302,6 +304,8 @@ final class CancellationFinancialStateApiTest extends WebTestCase
         self::assertCount(2, $group['seats']);
         $seat = array_column($group['seats'], null, 'registrationId')[$this->seatId];
         self::assertSame($result['financial'], $seat['financial']);
+        self::assertSame($result['financial']['payments'] ?: null, $seat['payment']);
+        self::assertSame($result['financial']['refunds'] ?: null, $seat['refund']);
         self::assertSame($result['cancellation'], $seat['cancellation']);
         $this->authenticate($this->email);
     }

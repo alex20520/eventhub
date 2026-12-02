@@ -26,7 +26,20 @@ final readonly class ReadCancellationFinancialState
         $ids = array_values(array_filter(array_column($rows, 'registration_id')));
         $states = [];
         foreach ($this->facts->forSeats($ids) as $fact) {
+            $payments = array_map(CancellationPaymentOutputDTO::fromRow(...), json_decode($fact['payments'], true, flags: JSON_THROW_ON_ERROR));
+            $refunds = array_map(CancellationRefundOutputDTO::fromRow(...), json_decode($fact['refunds'], true, flags: JSON_THROW_ON_ERROR));
+            // Состав операций не выбирает заново учтённый платёж Payment.
+            // Без снимка отмены доступны факты денег, но не результат отмены.
+            if (null === $fact['cancellation_id']) {
+                $states[$fact['registration_id']] = [
+                    'cancellation' => null, 'financial' => null,
+                    'payment' => $payments ?: null, 'refund' => $refunds ?: null,
+                ];
+                continue;
+            }
             $states[$fact['registration_id']] = [
+                'payment' => $payments ?: null,
+                'refund' => $refunds ?: null,
                 'cancellation' => RegistrationCancellationOutputDTO::fromResult(new CancellationResult(
                     $fact['cancellation_id'], $fact['registration_id'], $fact['group_id'],
                     (new \DateTimeImmutable($fact['cancelled_at']))->setTimezone(new \DateTimeZone('UTC')), $fact['actor_id'],

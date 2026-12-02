@@ -19,4 +19,23 @@ export const cancellationPaymentSchema = z.object({
         .datetime({ offset: true })
         .nullable()
         .describe('Известный точный момент списания; null, пока факт не установлен.'),
+    accountedAt: z.iso
+        .datetime({ offset: true })
+        .nullable()
+        .describe('Момент учёта Payment; null, пока попытка не учтена. Не заменяет статус места.'),
+    signedSuccessReceivedAt: z.iso
+        .datetime({ offset: true })
+        .nullable()
+        .describe(
+            'Принятый подписанный успех, в том числе ещё не применённый; null без такого уведомления.',
+        ),
+    reviewStatus: z
+        .enum([
+            'not_required',
+            'open',
+            'refund_pending',
+            'resolved_refunded',
+            'resolved_by_decision',
+        ])
+        .describe('Сохранённое состояние сверки Payment.'),
 })

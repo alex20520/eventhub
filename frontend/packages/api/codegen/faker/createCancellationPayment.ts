@@ -25,6 +25,15 @@ export function fakeCancellationPayment(
         ]),
         currency: (options.faker ?? defaultFaker).string.alpha(),
         capturedAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        accountedAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        signedSuccessReceivedAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+        reviewStatus: (options.faker ?? defaultFaker).helpers.arrayElement([
+            'not_required',
+            'open',
+            'refund_pending',
+            'resolved_refunded',
+            'resolved_by_decision',
+        ] as Array<NonNullable<CancellationPayment>['reviewStatus']>),
     }
     return {
         ...defaultFakeData,

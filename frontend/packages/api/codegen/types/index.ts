@@ -192,7 +192,10 @@ export {
     CancellationFinancialReasonEnum,
     CancellationFinancialStatusEnum,
 } from './CancellationFinancial'
-export { CancellationPaymentStatusEnum } from './CancellationPayment'
+export {
+    CancellationPaymentReviewStatusEnum,
+    CancellationPaymentStatusEnum,
+} from './CancellationPayment'
 export { CancellationRefundReasonEnum, CancellationRefundStatusEnum } from './CancellationRefund'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'

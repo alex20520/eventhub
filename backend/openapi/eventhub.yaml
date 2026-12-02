@@ -1807,6 +1807,9 @@ components:
         - amountMinor
         - currency
         - capturedAt
+        - accountedAt
+        - signedSuccessReceivedAt
+        - reviewStatus
       properties:
         paymentId:
           type: string
@@ -1839,6 +1842,27 @@ components:
             - string
             - 'null'
           format: date-time
+        accountedAt:
+          description: 'Момент учёта Payment; null, пока попытка не учтена. Не заменяет статус места.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        signedSuccessReceivedAt:
+          description: 'Принятый подписанный успех, в том числе ещё не применённый; null без такого уведомления.'
+          type:
+            - string
+            - 'null'
+          format: date-time
+        reviewStatus:
+          description: 'Сохранённое состояние сверки Payment.'
+          type: string
+          enum:
+            - not_required
+            - open
+            - refund_pending
+            - resolved_refunded
+            - resolved_by_decision
       type: object
     CancellationFinancial:
       required:
@@ -1973,6 +1997,8 @@ components:
         - currency
         - cancellation
         - financial
+        - payment
+        - refund
       properties:
         registrationId:
           type: string
@@ -2035,6 +2061,22 @@ components:
             -
               type: 'null'
           description: 'Текущая обработка сохранённой отмены; null без снимка отмены.'
+        payment:
+          description: 'Все сохранённые попытки, включавшие только долю этого места, по номеру попытки. null — операций нет; created/uncertain — результат существующей попытки неизвестен. Чтение не выбирает учтённый платёж.'
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CancellationPayment'
+          minItems: 1
+        refund:
+          description: 'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.'
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CancellationRefund'
+          minItems: 1
       type: object
     MyRegistrationsPagination:
       required:
@@ -2079,10 +2121,13 @@ components:
         - registrationId
         - participant
         - status
+        - holdExpiresAt
         - amountMinor
         - currency
         - cancellation
         - financial
+        - payment
+        - refund
       properties:
         registrationId:
           type: string
@@ -2096,6 +2141,12 @@ components:
             - confirmed
             - expired
             - cancelled
+        holdExpiresAt:
+          description: 'Исходный срок брони места; null для бесплатного места.'
+          type:
+            - string
+            - 'null'
+          format: date-time
         amountMinor:
           description: 'Сохранённая стоимость места в копейках: число до 9007199254740991 включительно, выше точная десятичная строка.'
           oneOf:
@@ -2126,6 +2177,22 @@ components:
             -
               type: 'null'
           description: 'Текущая обработка сохранённой отмены; null без снимка отмены.'
+        payment:
+          description: 'Все сохранённые попытки, включавшие только долю этого места, по номеру попытки. null — операций нет; created/uncertain — результат существующей попытки неизвестен. Чтение не выбирает учтённый платёж.'
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CancellationPayment'
+          minItems: 1
+        refund:
+          description: 'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.'
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/CancellationRefund'
+          minItems: 1
       type: object
     MyRegistrationGroup:
       required:

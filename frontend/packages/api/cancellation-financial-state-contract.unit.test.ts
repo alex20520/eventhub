@@ -11,6 +11,9 @@ const payment = {
     amountMinor: '9007199254740992',
     currency: 'RUB',
     capturedAt: null,
+    accountedAt: null,
+    signedSuccessReceivedAt: null,
+    reviewStatus: 'not_required',
 } as const
 
 describe('Финансовое состояние отмены в generated SDK', () => {
@@ -78,13 +81,47 @@ describe('Финансовое состояние отмены в generated SDK'
             registrationId: payment.paymentId,
             participant: { name: 'Участник', email: 'member@example.org' },
             status: 'confirmed',
+            holdExpiresAt: null,
             amountMinor: 100,
             currency: 'RUB',
             cancellation: null,
             financial: null,
+            payment: null,
+            refund: null,
         }
         expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
         const { financial: _financial, ...incomplete } = seat
         expect(myRegistrationGroupSeatSchema.safeParse(incomplete).success).toBe(false)
+    })
+
+    it('читает активное место с неизвестной оплатой и возвратом независимо от отмены', () => {
+        const seat = {
+            registrationId: payment.paymentId,
+            participant: { name: 'Участник', email: 'member@example.org' },
+            status: 'expired',
+            holdExpiresAt: '2030-01-01T10:00:00+00:00',
+            amountMinor: payment.amountMinor,
+            currency: 'RUB',
+            cancellation: null,
+            financial: null,
+            payment: [{ ...payment, reviewStatus: 'open' }],
+            refund: [
+                {
+                    refundId: '00000000-0000-4000-8000-000000000002',
+                    paymentId: payment.paymentId,
+                    status: 'uncertain',
+                    reason: 'excess_payment',
+                    amountMinor: payment.amountMinor,
+                    currency: 'RUB',
+                },
+            ],
+        }
+        expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
+        expect(myRegistrationGroupSeatSchema.safeParse({ ...seat, payment: [] }).success).toBe(
+            false,
+        )
+        expect(myRegistrationGroupSeatSchema.safeParse({ ...seat, refund: [] }).success).toBe(false)
+        const { payment: _payment, ...withoutPayment } = seat
+        expect(myRegistrationGroupSeatSchema.safeParse(withoutPayment).success).toBe(false)
     })
 })

@@ -3,6 +3,8 @@
 import * as z from 'zod'
 
 import { cancellationFinancialSchema } from './cancellationFinancialSchema'
+import { cancellationPaymentSchema } from './cancellationPaymentSchema'
+import { cancellationRefundSchema } from './cancellationRefundSchema'
 import { myRegistrationEventSchema } from './myRegistrationEventSchema'
 import { myRegistrationParticipantSchema } from './myRegistrationParticipantSchema'
 import { registrationCancellationSchema } from './registrationCancellationSchema'
@@ -40,4 +42,18 @@ export const myRegistrationItemSchema = z.object({
     financial: z
         .union([cancellationFinancialSchema.strict(), z.null().nullable()])
         .describe('Текущая обработка сохранённой отмены; null без снимка отмены.'),
+    payment: z
+        .array(cancellationPaymentSchema)
+        .min(1)
+        .nullable()
+        .describe(
+            'Все сохранённые попытки, включавшие только долю этого места, по номеру попытки. null — операций нет; created/uncertain — результат существующей попытки неизвестен. Чтение не выбирает учтённый платёж.',
+        ),
+    refund: z
+        .array(cancellationRefundSchema)
+        .min(1)
+        .nullable()
+        .describe(
+            'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.',
+        ),
 })

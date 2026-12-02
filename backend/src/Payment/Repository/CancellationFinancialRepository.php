@@ -25,12 +25,17 @@ final readonly class CancellationFinancialRepository
 
         return $this->connection->fetchAllAssociative(
             <<<'SQL'
-            SELECT c.*, r.group_id, r.price_amount_minor,
+            SELECT c.*, r.id AS registration_id, r.group_id, r.price_amount_minor,
                 COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'payment_id', p.id, 'status', p.status,
                         'amount_minor', b.price_amount_minor::text, 'currency', p.currency,
                         'captured_at', p.captured_at, 'accounted_at', p.accounted_at,
+                        'review_status', p.review_status,
+                        'signed_success_received_at', (SELECT min(w.received_at) FROM payment_webhook w
+                            WHERE w.event_type = 'payment.succeeded'
+                                AND (w.payment_id = p.id OR (w.payment_id IS NULL
+                                    AND w.gateway_payment_id = p.gateway_payment_id))),
                         'signed_success', EXISTS (SELECT 1 FROM payment_webhook w
                             WHERE w.event_type = 'payment.succeeded'
                                 AND (w.payment_id = p.id OR (w.payment_id IS NULL
@@ -51,7 +56,7 @@ final readonly class CancellationFinancialRepository
                     WHERE b.registration_id = r.id
                 ), '[]'::jsonb)::text AS refunds
             FROM registration r
-            JOIN registration_cancellation c ON c.registration_id = r.id
+            LEFT JOIN registration_cancellation c ON c.registration_id = r.id
             WHERE r.id IN (?)
             SQL,
             [$ids], [ArrayParameterType::STRING],

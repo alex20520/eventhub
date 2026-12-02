@@ -106,6 +106,30 @@ final class CancellationRefundPolicyTest extends TestCase
         self::assertSame($expectedRefundAmountMinor, $decision->refundAmountMinor);
     }
 
+    /** @return iterable<string, array{string, CancellationRefundOutcome, int}> */
+    public static function fractionalWindowInstants(): iterable
+    {
+        yield 'микросекунда до дробной границы' => ['2030-01-15T12:00:00.749999Z', CancellationRefundOutcome::FullRefund, 9900];
+        yield 'точно на дробной границе' => ['2030-01-15T12:00:00.750000Z', CancellationRefundOutcome::FullRefund, 9900];
+        yield 'микросекунда после дробной границы' => ['2030-01-15T12:00:00.750001Z', CancellationRefundOutcome::NoRefund, 0];
+    }
+
+    #[DataProvider('fractionalWindowInstants')]
+    #[TestDox('Равные списание и отмена с ненулевой дробью следуют точной границе 24 часов')]
+    public function testEqualFractionalInstantsFollowTheExactWindow(
+        string $instant,
+        CancellationRefundOutcome $expectedOutcome,
+        int $expectedRefundAmountMinor,
+    ): void {
+        $at = new \DateTimeImmutable($instant);
+        $decision = CancellationRefundPolicy::decide(
+            $at, $at, new \DateTimeImmutable('2030-01-16T12:00:00.750000Z'), 9900,
+        );
+
+        self::assertSame($expectedOutcome, $decision->outcome);
+        self::assertSame($expectedRefundAmountMinor, $decision->refundAmountMinor);
+    }
+
     #[TestDox('Большая оплаченная доля возвращается точно, целыми minor units без float')]
     public function testLargeCapturedShareStaysExact(): void
     {

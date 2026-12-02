@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Registration\DTO\Output;
 
 use App\Payment\Money;
+use App\Payment\PaymentReviewStatus;
 use App\Payment\PaymentStatus;
 use OpenApi\Attributes as OA;
 
-#[OA\Schema(required: ['paymentId', 'status', 'amountMinor', 'currency', 'capturedAt'])]
+#[OA\Schema(required: ['paymentId', 'status', 'amountMinor', 'currency', 'capturedAt', 'accountedAt', 'signedSuccessReceivedAt', 'reviewStatus'])]
 final readonly class CancellationPaymentOutputDTO
 {
     public function __construct(
@@ -24,6 +25,12 @@ final readonly class CancellationPaymentOutputDTO
         public string $currency,
         #[OA\Property(format: 'date-time', description: 'Известный точный момент списания; null, пока факт не установлен.')]
         public ?string $capturedAt,
+        #[OA\Property(format: 'date-time', description: 'Момент учёта Payment; null, пока попытка не учтена. Не заменяет статус места.')]
+        public ?string $accountedAt,
+        #[OA\Property(format: 'date-time', description: 'Принятый подписанный успех, в том числе ещё не применённый; null без такого уведомления.')]
+        public ?string $signedSuccessReceivedAt,
+        #[OA\Property(description: 'Сохранённое состояние сверки Payment.', enum: ['not_required', 'open', 'refund_pending', 'resolved_refunded', 'resolved_by_decision'])]
+        public string $reviewStatus,
     ) {
     }
 
@@ -34,6 +41,9 @@ final readonly class CancellationPaymentOutputDTO
             (string) $row['payment_id'], PaymentStatus::from($row['status'])->value,
             Money::wireNumeric($row['amount_minor']), $row['currency'],
             null === $row['captured_at'] ? null : (new \DateTimeImmutable($row['captured_at']))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.uP'),
+            null === $row['accounted_at'] ? null : (new \DateTimeImmutable($row['accounted_at']))->format(\DateTimeInterface::RFC3339),
+            null === $row['signed_success_received_at'] ? null : (new \DateTimeImmutable($row['signed_success_received_at']))->format(\DateTimeInterface::RFC3339),
+            PaymentReviewStatus::from($row['review_status'])->value,
         );
     }
 }

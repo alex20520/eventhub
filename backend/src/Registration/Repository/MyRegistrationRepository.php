@@ -236,7 +236,7 @@ final readonly class MyRegistrationRepository
              group_seats AS MATERIALIZED (
                 SELECT seat.id AS registration_id, seat.group_id,
                     seat.participant_name_snapshot, seat.participant_email_snapshot,
-                    seat.status, seat.price_amount_minor, seat.price_currency, seat.created_at,
+                    seat.status, seat.price_amount_minor, seat.price_currency, seat.created_at, seat.hold_expires_at,
                     CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                         THEN 'expired' ELSE seat.status END AS effective_status
                 FROM registration seat
@@ -251,7 +251,7 @@ final readonly class MyRegistrationRepository
              group_currency AS MATERIALIZED (SELECT min(price_currency) AS currency FROM group_seats)
              SELECT seats.registration_id, seats.group_id, seat_group.event_id,
                 seats.participant_name_snapshot, seats.participant_email_snapshot,
-                seats.status, seats.price_amount_minor, seats.price_currency, seats.created_at,
+                seats.status, seats.price_amount_minor, seats.price_currency, seats.created_at, seats.hold_expires_at,
                 seats.effective_status,
                 seat_group.hold_expires_at AS group_hold_expires_at,
                 remaining.amount_minor AS group_amount_minor, group_currency.currency AS group_currency,

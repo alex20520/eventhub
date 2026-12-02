@@ -6,6 +6,8 @@ import type { MyRegistrationGroupSeat } from '../types/MyRegistrationGroupSeat'
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
 import { fakeCancellationFinancial } from './createCancellationFinancial'
+import { fakeCancellationPayment } from './createCancellationPayment'
+import { fakeCancellationRefund } from './createCancellationRefund'
 import { fakeMyRegistrationParticipant } from './createMyRegistrationParticipant'
 import { fakeRegistrationCancellation } from './createRegistrationCancellation'
 
@@ -22,6 +24,7 @@ export function fakeMyRegistrationGroupSeat(
             'expired',
             'cancelled',
         ] as Array<NonNullable<MyRegistrationGroupSeat>['status']>),
+        holdExpiresAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
         amountMinor: (options.faker ?? defaultFaker).helpers.arrayElement([
             (options.faker ?? defaultFaker).number.int({ min: 0, max: 9007199254740991 }),
             (options.faker ?? defaultFaker).helpers.fromRegExp(/^[0-9]+$/),
@@ -35,6 +38,14 @@ export function fakeMyRegistrationGroupSeat(
             fakeCancellationFinancial(options),
             null,
         ]),
+        payment: (options.faker ?? defaultFaker).helpers.multiple(
+            () => fakeCancellationPayment(options),
+            { count: 1 },
+        ),
+        refund: (options.faker ?? defaultFaker).helpers.multiple(
+            () => fakeCancellationRefund(options),
+            { count: 1 },
+        ),
     }
     return {
         ...defaultFakeData,

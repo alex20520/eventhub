@@ -6,6 +6,8 @@ import type { MyRegistrationItem } from '../types/MyRegistrationItem'
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
 import { fakeCancellationFinancial } from './createCancellationFinancial'
+import { fakeCancellationPayment } from './createCancellationPayment'
+import { fakeCancellationRefund } from './createCancellationRefund'
 import { fakeMyRegistrationEvent } from './createMyRegistrationEvent'
 import { fakeMyRegistrationParticipant } from './createMyRegistrationParticipant'
 import { fakeRegistrationCancellation } from './createRegistrationCancellation'
@@ -42,6 +44,14 @@ export function fakeMyRegistrationItem(
             fakeCancellationFinancial(options),
             null,
         ]),
+        payment: (options.faker ?? defaultFaker).helpers.multiple(
+            () => fakeCancellationPayment(options),
+            { count: 1 },
+        ),
+        refund: (options.faker ?? defaultFaker).helpers.multiple(
+            () => fakeCancellationRefund(options),
+            { count: 1 },
+        ),
     }
     return {
         ...defaultFakeData,

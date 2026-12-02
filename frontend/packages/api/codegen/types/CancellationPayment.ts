@@ -12,6 +12,17 @@ export const CancellationPaymentStatusEnum = {
 export type CancellationPaymentStatusEnum =
     (typeof CancellationPaymentStatusEnum)[keyof typeof CancellationPaymentStatusEnum]
 
+export const CancellationPaymentReviewStatusEnum = {
+    not_required: 'not_required',
+    open: 'open',
+    refund_pending: 'refund_pending',
+    resolved_refunded: 'resolved_refunded',
+    resolved_by_decision: 'resolved_by_decision',
+} as const
+
+export type CancellationPaymentReviewStatusEnum =
+    (typeof CancellationPaymentReviewStatusEnum)[keyof typeof CancellationPaymentReviewStatusEnum]
+
 export type CancellationPayment = {
     /**
      * Format: `uuid`
@@ -31,4 +42,26 @@ export type CancellationPayment = {
      * @type string
      */
     capturedAt: string | null
+    /**
+     * Момент учёта Payment; null, пока попытка не учтена. Не заменяет статус места.
+     *
+     * Format: `date-time`
+     *
+     * @type string
+     */
+    accountedAt: string | null
+    /**
+     * Принятый подписанный успех, в том числе ещё не применённый; null без такого уведомления.
+     *
+     * Format: `date-time`
+     *
+     * @type string
+     */
+    signedSuccessReceivedAt: string | null
+    /**
+     * Сохранённое состояние сверки Payment.
+     *
+     * @type string
+     */
+    reviewStatus: CancellationPaymentReviewStatusEnum
 }

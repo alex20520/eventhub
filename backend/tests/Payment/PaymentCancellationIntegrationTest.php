@@ -6,6 +6,7 @@ namespace App\Tests\Payment;
 
 use App\Identity\Participant;
 use App\Payment\ChangeGroupPaymentComposition;
+use App\Payment\Entity\Payment;
 use App\Payment\PlanCancellationPayment;
 use App\Payment\RecoverRefunds;
 use App\Payment\RefundRecoveryOutcome;
@@ -231,7 +232,10 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
         yield 'списание .250 до отмены .750 внутри одной секунды' => ['+2 hours +750 milliseconds', '+2 hours +250 milliseconds', 25, false];
         yield 'отмена .250 до списания .750 внутри одной секунды' => ['+2 hours +250 milliseconds', '+2 hours +750 milliseconds', 25, true];
         yield 'равные моменты с дробью меньше чем за двадцать четыре часа' => ['+2 hours +750 milliseconds', '+2 hours +750 milliseconds', 25, false];
-        yield 'равные моменты с дробью ровно за двадцать четыре часа' => ['+1 hour', '+1 hour', 25, true];
+        yield 'равные моменты с дробью больше чем за двадцать четыре часа' => ['+1 hour -250 milliseconds', '+1 hour -250 milliseconds', 25, true];
+        yield 'равные моменты ровно за двадцать четыре часа' => ['+1 hour', '+1 hour', 25, true];
+        yield 'микросекунда до границы двадцати четырёх часов' => ['+1 hour -1 microsecond', '+59 minutes +250 milliseconds', 25, true];
+        yield 'микросекунда после границы двадцати четырёх часов' => ['+1 hour +1 microsecond', '+1 hour', 25, false];
     }
 
     #[DataProvider('microsecondCases')]
@@ -253,12 +257,24 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
         $this->cancelSeat($seatIds[0], $cancelledAt, $startsAt);
         [$paymentId, $gatewayPaymentId] = $this->seedAttempt($seatIds, new \DateTimeImmutable('+10 minutes'));
 
-        $notificationId = $this->deliverSuccess($paymentId, $gatewayPaymentId, $capturedAt);
+        $notificationId = $this->deliverSuccess(
+            $paymentId, $gatewayPaymentId,
+            $capturedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z'),
+        );
         $this->runApply();
 
         $this->assertCancelledSeatStaysCancelled($seatIds[0], $seatIds[1], $before);
         $this->assertPaymentKeepsTheOldAmount($paymentId, $capturedAt, $notificationId);
         $this->assertCancelledShareRefund($paymentId, $seatIds[0], $refundExpected);
+        $manager = self::getContainer()->get(EntityManagerInterface::class);
+        $manager->clear();
+        $payment = $manager->find(Payment::class, $paymentId);
+        self::assertInstanceOf(Payment::class, $payment);
+        self::assertInstanceOf(\DateTimeImmutable::class, $payment->getCapturedAt());
+        self::assertSame(
+            $this->exact($capturedAt), $this->exact($payment->getCapturedAt()),
+            'Миллисекунды подписанного webhook перечитываются через ORM с дополнением нулями.',
+        );
     }
 
     #[TestDox('Списание после отмены возвращает долю полностью независимо от правила 24 часов')]
@@ -1022,7 +1038,7 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
     private function deliverSuccess(
         string $paymentId,
         string $gatewayPaymentId,
-        \DateTimeImmutable $capturedAt,
+        \DateTimeImmutable|string $capturedAt,
         int $paymentVersion = 1,
     ): string {
         $amountMinor = $this->paymentAmountMinor($paymentId);
@@ -1046,7 +1062,7 @@ final class PaymentCancellationIntegrationTest extends WebTestCase
                 'confirmation' => ['type' => 'redirect', 'confirmation_url' => 'http://gateway.test/pay/'.$gatewayPaymentId],
                 'created_at' => '2026-11-30T09:00:00.123Z',
                 'expires_at' => '2026-11-30T10:00:00.123Z',
-                'captured_at' => $capturedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z'),
+                'captured_at' => is_string($capturedAt) ? $capturedAt : $capturedAt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z'),
                 'test' => true,
             ],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

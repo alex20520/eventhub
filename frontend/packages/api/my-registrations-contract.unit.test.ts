@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { fakeMyRegistrationEvent } from './codegen/faker/createMyRegistrationEvent'
 import { fakeMyRegistrationGroup } from './codegen/faker/createMyRegistrationGroup'
+import { fakeMyRegistrationGroupSeat } from './codegen/faker/createMyRegistrationGroupSeat'
 import { fakeMyRegistrationItem } from './codegen/faker/createMyRegistrationItem'
 import { fakeMyRegistrationReschedule } from './codegen/faker/createMyRegistrationReschedule'
 import { myRegistrationEventSchema } from './codegen/schemas/myRegistrationEventSchema'
@@ -29,11 +30,43 @@ function expectRequiredBooleanAuthorship(
 
 describe('Контракт авторства группы в SDK', () => {
     it('требует isGroupAuthor в элементе списка и деталей места', () => {
-        expectRequiredBooleanAuthorship(myRegistrationItemSchema, fakeMyRegistrationItem())
+        expectRequiredBooleanAuthorship(
+            myRegistrationItemSchema,
+            fakeMyRegistrationItem(
+                {},
+                {
+                    amountMinor: 100,
+                    cancellation: null,
+                    financial: null,
+                    payment: null,
+                    refund: null,
+                },
+            ),
+        )
     })
 
     it('требует isGroupAuthor в деталях группы', () => {
-        expectRequiredBooleanAuthorship(myRegistrationGroupSchema, fakeMyRegistrationGroup())
+        expectRequiredBooleanAuthorship(
+            myRegistrationGroupSchema,
+            fakeMyRegistrationGroup(
+                {},
+                {
+                    amountMinor: 100,
+                    seats: [
+                        fakeMyRegistrationGroupSeat(
+                            {},
+                            {
+                                amountMinor: 100,
+                                cancellation: null,
+                                financial: null,
+                                payment: null,
+                                refund: null,
+                            },
+                        ),
+                    ],
+                },
+            ),
+        )
     })
 
     it('публикует isGroupAuthor в сгенерированных типах как обязательный boolean', () => {

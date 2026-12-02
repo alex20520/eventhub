@@ -3,6 +3,8 @@
 import * as z from 'zod'
 
 import { cancellationFinancialSchema } from './cancellationFinancialSchema'
+import { cancellationPaymentSchema } from './cancellationPaymentSchema'
+import { cancellationRefundSchema } from './cancellationRefundSchema'
 import { myRegistrationParticipantSchema } from './myRegistrationParticipantSchema'
 import { registrationCancellationSchema } from './registrationCancellationSchema'
 
@@ -10,6 +12,10 @@ export const myRegistrationGroupSeatSchema = z.object({
     registrationId: z.uuid(),
     participant: myRegistrationParticipantSchema,
     status: z.enum(['pending_payment', 'confirmed', 'expired', 'cancelled']),
+    holdExpiresAt: z.iso
+        .datetime({ offset: true })
+        .nullable()
+        .describe('Исходный срок брони места; null для бесплатного места.'),
     amountMinor: z
         .union([
             z.int().min(0).max(9007199254740991),
@@ -26,4 +32,18 @@ export const myRegistrationGroupSeatSchema = z.object({
     financial: z
         .union([cancellationFinancialSchema.strict(), z.null().nullable()])
         .describe('Текущая обработка сохранённой отмены; null без снимка отмены.'),
+    payment: z
+        .array(cancellationPaymentSchema)
+        .min(1)
+        .nullable()
+        .describe(
+            'Все сохранённые попытки, включавшие только долю этого места, по номеру попытки. null — операций нет; created/uncertain — результат существующей попытки неизвестен. Чтение не выбирает учтённый платёж.',
+        ),
+    refund: z
+        .array(cancellationRefundSchema)
+        .min(1)
+        .nullable()
+        .describe(
+            'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.',
+        ),
 })

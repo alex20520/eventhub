@@ -11,7 +11,7 @@ use OpenApi\Attributes as OA;
  * Место в полном составе группы автора: снимок имени, email, статуса и
  * сохранённой цены. Действующее состояние резерва уже учитывает момент чтения.
  */
-#[OA\Schema(required: ['registrationId', 'participant', 'status', 'amountMinor', 'currency', 'cancellation', 'financial'])]
+#[OA\Schema(required: ['registrationId', 'participant', 'status', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund'])]
 final readonly class MyRegistrationGroupSeatOutputDTO
 {
     public function __construct(
@@ -21,6 +21,8 @@ final readonly class MyRegistrationGroupSeatOutputDTO
         public MyRegistrationParticipantOutputDTO $participant,
         #[OA\Property(enum: ['pending_payment', 'confirmed', 'expired', 'cancelled'])]
         public string $status,
+        #[OA\Property(format: 'date-time', description: 'Исходный срок брони места; null для бесплатного места.')]
+        public ?string $holdExpiresAt,
         #[OA\Property(
             description: 'Сохранённая стоимость места в копейках: число до 9007199254740991 включительно, выше точная десятичная строка.',
             oneOf: [
@@ -35,6 +37,12 @@ final readonly class MyRegistrationGroupSeatOutputDTO
         public ?RegistrationCancellationOutputDTO $cancellation,
         #[OA\Property(ref: new Model(type: CancellationFinancialOutputDTO::class, name: 'CancellationFinancial'), description: 'Текущая обработка сохранённой отмены; null без снимка отмены.', nullable: true)]
         public ?CancellationFinancialOutputDTO $financial,
+        /** @var null|list<CancellationPaymentOutputDTO> */
+        #[OA\Property(description: 'Все сохранённые попытки, включавшие только долю этого места, по номеру попытки. null — операций нет; created/uncertain — результат существующей попытки неизвестен. Чтение не выбирает учтённый платёж.', type: 'array', minItems: 1, items: new OA\Items(ref: new Model(type: CancellationPaymentOutputDTO::class, name: 'CancellationPayment')), nullable: true)]
+        public ?array $payment,
+        /** @var null|list<CancellationRefundOutputDTO> */
+        #[OA\Property(description: 'Все операции возврата доли места, по времени создания и ID. null — операции нет; reserved/uncertain не означают завершённый возврат.', type: 'array', minItems: 1, items: new OA\Items(ref: new Model(type: CancellationRefundOutputDTO::class, name: 'CancellationRefund')), nullable: true)]
+        public ?array $refund,
     ) {
     }
 
@@ -50,10 +58,13 @@ final readonly class MyRegistrationGroupSeatOutputDTO
                 (string) $row['participant_email_snapshot'],
             ),
             status: (string) $row['effective_status'],
+            holdExpiresAt: null === $row['hold_expires_at'] ? null : (new \DateTimeImmutable((string) $row['hold_expires_at']))->format(\DateTimeInterface::RFC3339),
             amountMinor: $amount <= 9007199254740991 ? $amount : (string) $amount,
             currency: null === $row['price_currency'] ? null : (string) $row['price_currency'],
             cancellation: $row['cancellation'] ?? null,
             financial: $row['financial'] ?? null,
+            payment: $row['payment'] ?? null,
+            refund: $row['refund'] ?? null,
         );
     }
 }
