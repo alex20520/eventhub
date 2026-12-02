@@ -1,0 +1,41 @@
+services:
+  api:
+    environment:
+      APP_DEBUG: "0"
+      MAILER_DSN: smtp://mailpit:1025
+      PAYMENT_GATEWAY_URL: http://gateway:8080
+      PAYMENT_GATEWAY_TIMEOUT: "1"
+      PAYMENT_GATEWAY_NOTIFICATION_URL: http://api:8000/_internal/payment/notifications
+    volumes:
+      - ./backend/.env.example:/app/.env:ro
+      - payment-vendor:/app/vendor
+      - payment-cache:/app/var
+
+  gateway:
+    image: eventhub-participant-payment-gateway:acceptance
+    build: ./doubles
+    command: [node, src/gateway.js]
+    environment:
+      STATE_FILE: /data/gateway.json
+      GATEWAY_PUBLIC_URL: http://gateway:8080
+      GATEWAY_WEBHOOK_URL: http://api:8000/_internal/payment/notifications
+      GATEWAY_LATENCY_MAX_MS: "0"
+      GATEWAY_ERROR_RATE: "0"
+      GATEWAY_TIMEOUT_RATE: "0"
+      GATEWAY_HANG_SECONDS: "5"
+      GATEWAY_WEBHOOK_DELAY_MAX_SECONDS: "0"
+      GATEWAY_WEBHOOK_LATE_RATE: "1"
+      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "30"
+      GATEWAY_WEBHOOK_DUPLICATE_RATE: "0"
+    volumes:
+      - payment-gateway:/data
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8080/health]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  payment-vendor:
+  payment-cache:
+  payment-gateway:

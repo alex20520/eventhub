@@ -89,6 +89,7 @@ describe('Финансовое состояние отмены в generated SDK'
             payment: null,
             refund: null,
             actions: {
+                pay: null,
                 cancel: {
                     allowed: true,
                     reason: null,
@@ -129,6 +130,7 @@ describe('Финансовое состояние отмены в generated SDK'
                 },
             ],
             actions: {
+                pay: null,
                 cancel: {
                     allowed: false,
                     reason: 'expired',

@@ -60,7 +60,7 @@ final class RegistrationLastRescheduleProjectionTest extends WebTestCase
         self::assertSame([$seat], $this->registrationIds($list));
         self::assertSame(1, $list['pagination']['totalItems']);
         self::assertSame(
-            ['title', 'startsAt', 'endsAt', 'timezone', 'published', 'lastReschedule'],
+            ['title', 'url', 'startsAt', 'endsAt', 'timezone', 'published', 'lastReschedule'],
             array_keys($list['items'][0]['event']),
             'Поле обязательно в проекции события и присутствует без переноса.',
         );
