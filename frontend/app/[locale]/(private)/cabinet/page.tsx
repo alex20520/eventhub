@@ -1,18 +1,11 @@
-import type { MyRegistrationsResponse } from '@repo/api'
-
-import type { Locale } from '#/i18n/messages'
-
-import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { navigation } from '#/navigation/routes'
-import {
-    CabinetListEmpty,
-    CabinetListSkeleton,
-} from '@/[locale]/(private)/cabinet/_components/cabinet-list-state'
+import { CabinetList } from '@/[locale]/(private)/cabinet/_components/cabinet-list'
+import { CabinetListSkeleton } from '@/[locale]/(private)/cabinet/_components/cabinet-list-state'
 import { readCabinetRoute } from '@/[locale]/(private)/cabinet/_components/cabinet-read'
 import {
     CabinetReadError,
@@ -79,57 +72,5 @@ async function CabinetListRoute({ searchParams }: CabinetPageProps) {
                 <CabinetReadError locale={locale} status={result.status} />
             )}
         </CabinetRouteShell>
-    )
-}
-
-function CabinetList({
-    data,
-    locale,
-    period,
-}: {
-    data: MyRegistrationsResponse
-    locale: Locale
-    period: 'current' | 'past'
-}) {
-    const labels = getMessages(locale).cabinet
-
-    if (data.pagination.totalItems === 0) {
-        return <CabinetListEmpty locale={locale} period={period} />
-    }
-
-    if (data.items.length === 0) {
-        return (
-            <div className="grid gap-3">
-                <p>{labels.emptyPage}</p>
-                <Link
-                    className="text-primary underline"
-                    href={localizedPath(`${navigation.cabinet.href}?period=${period}`, locale)}
-                    prefetch={false}
-                >
-                    {labels.firstPage}
-                </Link>
-            </div>
-        )
-    }
-    return (
-        <>
-            <p className="text-muted-foreground">{labels.intro}</p>
-            <ul className="grid gap-3">
-                {data.items.map((item) => (
-                    <li key={item.registrationId}>
-                        <Link
-                            className="text-primary underline"
-                            href={localizedPath(
-                                `/cabinet/registrations/${encodeURIComponent(item.registrationId)}`,
-                                locale,
-                            )}
-                            prefetch={false}
-                        >
-                            {item.event.title}
-                        </Link>
-                    </li>
-                ))}
-            </ul>
-        </>
     )
 }
