@@ -20,7 +20,7 @@ import 'server-only'
 
 export const participantSessionCookie = 'eventhub-participant-session'
 
-interface SessionCookies {
+export interface SessionCookies {
     get: (name: string) => { value: string } | undefined
 }
 
@@ -29,7 +29,7 @@ export function readParticipantSessionToken(store: SessionCookies): string | nul
     return token !== undefined && token !== '' ? token : null
 }
 
-function participantClient(token?: string) {
+export function participantClient(token?: string) {
     // Bypass the starter's browser/mock transport. Credentials stay on this server,
     // and neither incoming Cookie/Authorization nor forwarded headers are copied.
     // Without real ingress, the API sees the single adapter connection source.

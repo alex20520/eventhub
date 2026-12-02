@@ -57,11 +57,11 @@ function request(
     })
 }
 
-function apiError(status: number) {
+function apiError(status: number, errorCode = 'untrusted-upstream-code') {
     return Response.json(
         {
             error: {
-                code: 'untrusted-upstream-code',
+                code: errorCode,
                 message: `${token} ${email} ${code}`,
                 details: { token, email, code },
                 requestId: token,
@@ -414,13 +414,25 @@ describe('participant session server boundary', () => {
         await expect(response.json()).resolves.toStrictEqual({ error: { code: 'rate_limited' } })
     })
 
-    it('sanitizes invalid-code and validation errors without changing the existing cookie', async () => {
-        vi.mocked(fetch).mockResolvedValue(apiError(401))
+    it.each([
+        [401, 'invalid_code'],
+        [422, 'invalid_input'],
+    ] as const)('returns only the public session error for %i', async (status, errorCode) => {
+        vi.mocked(fetch).mockResolvedValue(apiError(status, errorCode))
         const response = await createSession(request('POST', { email, code }))
-        expect(response.status).toBe(401)
+        expect(response.status).toBe(status)
         expectPrivate(response)
         expect(response.headers.has('set-cookie')).toBe(false)
-        await expect(response.json()).resolves.toStrictEqual({ error: { code: 'invalid_code' } })
+        await expect(response.json()).resolves.toStrictEqual({ error: { code: errorCode } })
+    })
+
+    it('rejects an unrecognized upstream session error', async () => {
+        vi.mocked(fetch).mockResolvedValue(apiError(401))
+        const response = await createSession(request('POST', { email, code }))
+        expect(response.status).toBe(502)
+        await expect(response.json()).resolves.toStrictEqual({
+            error: { code: 'identity_unavailable' },
+        })
     })
 
     it('rejects invalid local input without logging or sending personal payloads', async () => {
@@ -428,7 +440,7 @@ describe('participant session server boundary', () => {
         expect(response.status).toBe(422)
         expectPrivate(response)
         await expect(response.json()).resolves.toStrictEqual({
-            error: { code: 'invalid_session_request' },
+            error: { code: 'invalid_input' },
         })
         expect(fetch).not.toHaveBeenCalled()
     })

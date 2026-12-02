@@ -1,0 +1,555 @@
+import type {
+    CancelRegistrationResponse,
+    MyRegistrationGroupResponse,
+    MyRegistrationItem,
+    MyRegistrationsResponse,
+} from '@repo/api'
+
+import { NextRequest } from 'next/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { getParticipantCabinet } from '#/server/cabinet-adapter'
+import { participantSessionCookie } from '#/server/participant-session'
+import { GET as readGroup } from '@/api/participant/registration-groups/[groupId]/route'
+import { POST as cancel } from '@/api/participant/registrations/[registrationId]/cancellation/route'
+import { GET as readPlace } from '@/api/participant/registrations/[registrationId]/route'
+import { GET as readList } from '@/api/participant/registrations/route'
+
+vi.mock('server-only', () => ({}))
+vi.mock('#/env/client', () => ({
+    clientEnvironment: { NEXT_PUBLIC_FRONT_URL: 'https://events.example.test' },
+}))
+vi.mock('#/env/server', () => ({
+    serverEnvironment: { BACK_INTERNAL_URL: 'http://backend.example.test' },
+}))
+vi.mock('next/headers', () => ({
+    cookies: async () => ({ get: () => ({ value: 'server-component-token' }) }),
+}))
+
+const token = 'private-cabinet-token'
+const ownerUserId = '019b1000-0000-7000-8000-000000000001'
+const otherOwnerUserId = '019b1000-0000-7000-8000-000000000002'
+const registrationId = '019b1000-0000-7000-8000-000000000003'
+const groupId = '019b1000-0000-7000-8000-000000000004'
+const idempotencyKey = '019b1000-0000-7000-8000-000000000005'
+const sessionUrl = 'http://backend.example.test/api/v1/auth/session'
+const identity = {
+    user: { id: ownerUserId, email: 'participant@example.test', roles: ['ROLE_PARTICIPANT'] },
+    expiresAt: '2099-12-10T12:00:00Z',
+}
+const place: MyRegistrationItem = {
+    registrationId,
+    groupId,
+    eventId: 'event-42',
+    isGroupAuthor: true,
+    participant: { name: 'Участник', email: 'participant@example.test' },
+    event: {
+        title: 'Событие',
+        url: '/api/v1/en/events/event-42',
+        startsAt: '2099-12-10T12:00:00Z',
+        endsAt: null,
+        timezone: 'Europe/Moscow',
+        published: true,
+        lastReschedule: null,
+    },
+    status: 'confirmed',
+    createdAt: '2099-12-01T10:00:00Z',
+    holdExpiresAt: null,
+    amountMinor: 0,
+    currency: null,
+    cancellation: null,
+    financial: null,
+    payment: null,
+    refund: null,
+    actions: {
+        cancel: {
+            allowed: true,
+            reason: null,
+            cutoffAt: '2099-12-10T11:45:00Z',
+            financialConsequence: {
+                status: 'not_required',
+                reason: 'free_seat',
+                amountMinor: 0,
+                currency: null,
+            },
+        },
+        pay: null,
+    },
+}
+const list: MyRegistrationsResponse = {
+    items: [place],
+    pagination: { page: 1, pageSize: 20, totalItems: 1 },
+}
+const group: MyRegistrationGroupResponse = {
+    group: {
+        groupId,
+        eventId: place.eventId,
+        isGroupAuthor: true,
+        event: place.event,
+        amountMinor: 0,
+        currency: null,
+        holdExpiresAt: null,
+        seats: [
+            {
+                registrationId,
+                participant: place.participant,
+                status: place.status,
+                holdExpiresAt: null,
+                amountMinor: 0,
+                currency: null,
+                cancellation: null,
+                financial: null,
+                payment: null,
+                refund: null,
+                actions: place.actions,
+            },
+        ],
+    },
+}
+const cancelled: CancelRegistrationResponse = {
+    cancellation: {
+        cancellationId: '019b1000-0000-7000-8000-000000000006',
+        registrationId,
+        groupId,
+        status: 'cancelled',
+        cancelledAt: '2099-12-01T11:00:00Z',
+        actorId: ownerUserId,
+        startsAtAtCancellation: place.event.startsAt,
+        refundWindow: 'at_or_before_24h',
+    },
+    refunds: [],
+    financial: { status: 'not_required', reason: 'free_seat', payments: [], refunds: [] },
+}
+
+const operations = [
+    {
+        name: 'список',
+        method: 'GET',
+        path: '/registrations?locale=en',
+        upstream: '/en/me/registrations?page=1&period=current&page_size=20',
+        body: list,
+        invoke: readList,
+    },
+    {
+        name: 'место',
+        method: 'GET',
+        path: `/registrations/${registrationId}?locale=en`,
+        upstream: `/en/me/registrations/${registrationId}`,
+        body: { registration: place },
+        invoke: async (request: NextRequest) =>
+            readPlace(request, { params: Promise.resolve({ registrationId }) }),
+    },
+    {
+        name: 'группа',
+        method: 'GET',
+        path: `/registration-groups/${groupId}?locale=en`,
+        upstream: `/en/me/registration-groups/${groupId}`,
+        body: group,
+        invoke: async (request: NextRequest) =>
+            readGroup(request, { params: Promise.resolve({ groupId }) }),
+    },
+    {
+        name: 'отмена',
+        method: 'POST',
+        path: `/registrations/${registrationId}/cancellation`,
+        upstream: `/registrations/${registrationId}/cancellation`,
+        body: cancelled,
+        invoke: async (request: NextRequest) =>
+            cancel(request, { params: Promise.resolve({ registrationId }) }),
+    },
+]
+
+function makeRequest(operation = operations[0]!, body?: string) {
+    return new NextRequest(`http://internal-next:3000/api/participant${operation.path}`, {
+        method: operation.method,
+        headers: {
+            Cookie: `${participantSessionCookie}=${token}; unrelated=secret`,
+            Origin: 'https://events.example.test',
+            'X-Participant-Owner-Id': ownerUserId,
+            'Idempotency-Key': idempotencyKey,
+            Authorization: 'Bearer forged-browser-credential',
+            Host: 'attacker.example.test',
+            Forwarded: 'for=192.0.2.1;host=attacker.example.test',
+            'X-Forwarded-For': '192.0.2.1',
+        },
+        ...(body === undefined ? {} : { body }),
+    })
+}
+
+function mockBackend(response: Response) {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+        input === sessionUrl ? Response.json(identity) : response.clone(),
+    )
+}
+
+function apiError(
+    code: string,
+    status: number,
+    details = {},
+    requestId = 'EH-REQ-0123456789abcdef01234567',
+) {
+    return Response.json(
+        { error: { code, message: `${token} private@example.test`, details, requestId } },
+        { status },
+    )
+}
+
+describe('Серверный адаптер кабинета', () => {
+    afterEach(() => vi.restoreAllMocks())
+
+    it.each(operations)(
+        'возвращает $name через публичный SDK без credential и общего кэша',
+        async (operation) => {
+            mockBackend(Response.json({ ...operation.body, token, credential: token }))
+
+            const response = await operation.invoke(makeRequest(operation))
+
+            expect(response.status).toBe(200)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            expect(response.headers.has('authorization')).toBe(false)
+            expect(response.headers.has('set-cookie')).toBe(false)
+            await expect(response.json()).resolves.toStrictEqual(operation.body)
+            expect(fetch).toHaveBeenCalledTimes(2)
+            const { calls } = vi.mocked(fetch).mock
+            expect(calls.map(([url]) => url)).toStrictEqual([
+                sessionUrl,
+                `http://backend.example.test/api/v1${operation.upstream}`,
+            ])
+
+            for (const [, init] of calls) {
+                expect(init).toMatchObject({
+                    cache: 'no-store',
+                    credentials: 'omit',
+                    redirect: 'error',
+                })
+            }
+
+            expect([...new Headers(calls[0]?.[1]?.headers)]).toStrictEqual([
+                ['authorization', `Bearer ${token}`],
+            ])
+            expect([...new Headers(calls[1]?.[1]?.headers)]).toStrictEqual([
+                ['authorization', `Bearer ${token}`],
+                ...(operation.method === 'POST' ? [['idempotency-key', idempotencyKey]] : []),
+            ])
+            expect(calls[1]?.[1]?.method).toBe(operation.method)
+            expect(calls[1]?.[1]?.body).toBeUndefined()
+        },
+    )
+
+    it('поддерживает прямое серверное чтение с новым контекстом общей сессии', async () => {
+        mockBackend(Response.json(list))
+        const cabinet = await getParticipantCabinet()
+        expect(cabinet.ownerUserId).toBe(ownerUserId)
+        const result = await cabinet.listRegistrations('ru', { period: 'past', page: 2 })
+        expect(result.data).toStrictEqual(list)
+        expect(vi.mocked(fetch).mock.calls[1]?.[0]).toBe(
+            'http://backend.example.test/api/v1/ru/me/registrations?page=2&period=past&page_size=20',
+        )
+
+        for (const [, init] of vi.mocked(fetch).mock.calls) {
+            expect(new Headers(init?.headers).get('authorization')).toBe(
+                'Bearer server-component-token',
+            )
+        }
+    })
+
+    it.each(operations)(
+        'блокирует $name без cookie, игнорируя браузерный Bearer',
+        async (operation) => {
+            const incoming = makeRequest(operation)
+            incoming.cookies.delete(participantSessionCookie)
+            const response = await operation.invoke(incoming)
+            expect(response.status).toBe(401)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            expect(response.headers.has('set-cookie')).toBe(false)
+            expect(fetch).not.toHaveBeenCalled()
+        },
+    )
+
+    it.each(operations)(
+        'требует корректный контекст владельца для операции $name',
+        async (operation) => {
+            for (const owner of [undefined, '', 'not-a-uuid', 'private@example.test']) {
+                const incoming = makeRequest(operation)
+
+                if (owner === undefined) {
+                    incoming.headers.delete('X-Participant-Owner-Id')
+                } else {
+                    incoming.headers.set('X-Participant-Owner-Id', owner)
+                }
+
+                const response = await operation.invoke(incoming)
+                expect(response.status).toBe(428)
+                expect(response.headers.get('cache-control')).toBe('no-store')
+                expect(fetch).not.toHaveBeenCalled()
+            }
+        },
+    )
+
+    it.each(operations)(
+        'блокирует $name после смены cookie соседней вкладкой без отзыва новой сессии',
+        async (operation) => {
+            vi.mocked(fetch).mockResolvedValue(
+                Response.json({ ...identity, user: { ...identity.user, id: otherOwnerUserId } }),
+            )
+            const incoming = makeRequest(operation)
+            incoming.cookies.set(participantSessionCookie, 'other-owner-token')
+            const response = await operation.invoke(incoming)
+            expect(response.status).toBe(409)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            expect(response.headers.has('set-cookie')).toBe(false)
+            await expect(response.json()).resolves.toStrictEqual({
+                error: { code: 'session_context_changed' },
+            })
+            expect(fetch).toHaveBeenCalledTimes(1)
+            expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(sessionUrl)
+            expect(
+                new Headers(vi.mocked(fetch).mock.calls[0]?.[1]?.headers).get('authorization'),
+            ).toBe('Bearer other-owner-token')
+        },
+    )
+
+    it('сохраняет захваченный токен между getSession и командой', async () => {
+        const operation = operations[3]!
+        const incoming = makeRequest(operation)
+        const cookieRead = vi.spyOn(incoming.cookies, 'get')
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+            expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${token}`)
+
+            if (input === sessionUrl) {
+                incoming.cookies.set(participantSessionCookie, 'other-owner-token')
+                return Response.json(identity)
+            }
+            return Response.json(cancelled)
+        })
+        const response = await operation.invoke(incoming)
+        expect(response.status).toBe(200)
+        expect(fetch).toHaveBeenCalledTimes(2)
+        expect(cookieRead).toHaveBeenCalledExactlyOnceWith(participantSessionCookie)
+    })
+
+    it.each([401, 503, 'invalid', 'network'])(
+        'не вызывает бизнес-операцию при ошибке сессии %s',
+        async (failure) => {
+            if (failure === 'network') {
+                vi.mocked(fetch).mockRejectedValue(new Error(token))
+            } else {
+                vi.mocked(fetch).mockResolvedValue(
+                    failure === 'invalid'
+                        ? Response.json({ user: { id: ownerUserId } })
+                        : apiError('unauthorized', Number(failure)),
+                )
+            }
+
+            const response = await operations[3]!.invoke(makeRequest(operations[3]))
+            expect(response.status).toBe(failure === 401 ? 401 : 502)
+            await expect(response.json()).resolves.toStrictEqual({
+                error: { code: failure === 401 ? 'unauthorized' : 'identity_unavailable' },
+            })
+            expect(response.headers.has('set-cookie')).toBe(false)
+            expect(fetch).toHaveBeenCalledTimes(1)
+        },
+    )
+
+    it.each(['https://attacker.example.test', '', 'null', 'http://internal-next:3000'])(
+        'отклоняет Origin %s до чтения сессии и отмены',
+        async (origin) => {
+            const operation = operations[3]!
+            const incoming = makeRequest(operation)
+
+            if (origin) {
+                incoming.headers.set('Origin', origin)
+            } else {
+                incoming.headers.delete('Origin')
+            }
+
+            incoming.headers.set('X-Forwarded-Host', 'events.example.test')
+            incoming.headers.set('X-Forwarded-Proto', 'https')
+            const response = await operation.invoke(incoming)
+            expect(response.status).toBe(403)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            expect(fetch).not.toHaveBeenCalled()
+        },
+    )
+
+    it('отклоняет непустое тело и отсутствующий, пустой или слишком длинный ключ отмены', async () => {
+        const operation = operations[3]!
+
+        for (const body of ['{}', 'null', ' ', '{"amountMinor":1}']) {
+            const response = await operation.invoke(makeRequest(operation, body))
+            expect(response.status).toBe(422)
+        }
+
+        for (const key of [undefined, '', ' ', 'a'.repeat(201)]) {
+            const incoming = makeRequest(operation)
+
+            if (key === undefined) {
+                incoming.headers.delete('Idempotency-Key')
+            } else {
+                incoming.headers.set('Idempotency-Key', key)
+            }
+
+            const response = await operation.invoke(incoming)
+            expect(response.status).toBe(422)
+        }
+
+        expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it('передаёт только разрешённые параметры списка с фиксированным размером страницы', async () => {
+        mockBackend(Response.json(list))
+        const incoming = makeRequest({
+            ...operations[0]!,
+            path: '/registrations?locale=ru&period=past&page=2&page_size=999&url=https://attacker.test&token=secret',
+        })
+        const response = await readList(incoming)
+        expect(response.status).toBe(200)
+        expect(vi.mocked(fetch).mock.calls[1]?.[0]).toBe(
+            'http://backend.example.test/api/v1/ru/me/registrations?page=2&period=past&page_size=20',
+        )
+    })
+
+    it.each([
+        'locale=de',
+        '',
+        'locale=en&locale=ru',
+        'locale=en&period=all',
+        'locale=en&page=1e2',
+        'locale=en&page=2147483648',
+        'locale=en&page=1&page=2',
+    ])('отклоняет неверный запрос списка %s до API', async (query) => {
+        const incoming = makeRequest({ ...operations[0]!, path: `/registrations?${query}` })
+        const response = await readList(incoming)
+        expect(response.status).toBe(422)
+        expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it.each(operations)(
+        'возвращает 401 бизнес-операции $name без изменения cookie',
+        async (operation) => {
+            mockBackend(apiError('unauthorized', 401, { token }))
+            const response = await operation.invoke(makeRequest(operation))
+            expect(response.status).toBe(401)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            expect(response.headers.has('set-cookie')).toBe(false)
+            await expect(response.json()).resolves.toStrictEqual({
+                error: { code: 'unauthorized' },
+            })
+        },
+    )
+
+    it.each(['identity', 'operation'])(
+        'не удаляет новую сессию B запоздалым 401 запроса A от %s',
+        async (source) => {
+            let finishOldRequest: (response: Response) => void = () => undefined
+            const oldRequestResult = new Promise<Response>((resolve) => {
+                finishOldRequest = resolve
+            })
+            vi.mocked(fetch).mockImplementation(async (input, init) => {
+                const authorization = new Headers(init?.headers).get('authorization')
+
+                if (
+                    authorization === `Bearer ${token}` &&
+                    (source === 'identity' || input !== sessionUrl)
+                ) {
+                    return oldRequestResult
+                }
+
+                return input === sessionUrl
+                    ? Response.json({
+                          ...identity,
+                          user: { ...identity.user, id: otherOwnerUserId },
+                      })
+                    : Response.json({ ...list, items: [] })
+            })
+
+            if (source === 'operation') {
+                vi.mocked(fetch).mockResolvedValueOnce(Response.json(identity))
+            }
+
+            const oldResponse = readList(makeRequest())
+            await vi.waitFor(() =>
+                expect(fetch).toHaveBeenCalledTimes(source === 'identity' ? 1 : 2),
+            )
+
+            const newRequest = makeRequest()
+            newRequest.cookies.set(participantSessionCookie, 'other-owner-token')
+            newRequest.headers.set('X-Participant-Owner-Id', otherOwnerUserId)
+            const currentResponse = await readList(newRequest)
+            expect(currentResponse.status).toBe(200)
+            await expect(currentResponse.json()).resolves.toStrictEqual({ ...list, items: [] })
+
+            finishOldRequest(apiError('unauthorized', 401, { token }))
+            const staleResponse = await oldResponse
+            expect(staleResponse.status).toBe(401)
+            expect(staleResponse.headers.get('cache-control')).toBe('no-store')
+            expect(staleResponse.headers.has('set-cookie')).toBe(false)
+            await expect(staleResponse.json()).resolves.toStrictEqual({
+                error: { code: 'unauthorized' },
+            })
+        },
+    )
+
+    it.each([
+        { code: 'registration_not_found', status: 404, details: {} },
+        { code: 'registration_group_not_found', status: 404, details: {} },
+        { code: 'registration_not_cancellable', status: 409, details: { reason: 'expired' } },
+        { code: 'cancellation_closed', status: 409, details: {} },
+        { code: 'idempotency_key_conflict', status: 409, details: {} },
+        { code: 'invalid_cancellation_request', status: 422, details: {} },
+        { code: 'rate_limited', status: 429, details: { retry_after: 3 } },
+    ])('сохраняет безопасный код $code и разрешённые детали', async ({ code, details, status }) => {
+        const upstream = apiError(code, status, {
+            ...details,
+            token,
+            email: 'private@example.test',
+        })
+
+        if (status === 429) {
+            upstream.headers.set('Retry-After', '3')
+        }
+
+        mockBackend(upstream)
+        const response = await operations[3]!.invoke(makeRequest(operations[3]))
+        expect(response.status).toBe(status)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(response.headers.get('retry-after')).toBe(status === 429 ? '3' : null)
+        await expect(response.json()).resolves.toStrictEqual({
+            error: {
+                code,
+                requestId: 'EH-REQ-0123456789abcdef01234567',
+                ...(Object.keys(details).length > 0 ? { details } : {}),
+            },
+        })
+    })
+
+    it('скрывает неизвестные коды, детали, небезопасный requestId и Retry-After', async () => {
+        const upstream = apiError(token, 429, { token, retry_after: 3 }, token)
+        upstream.headers.set('Retry-After', '3')
+        mockBackend(upstream)
+        const response = await readList(makeRequest())
+        expect(response.status).toBe(502)
+        expect(response.headers.has('retry-after')).toBe(false)
+        await expect(response.json()).resolves.toStrictEqual({
+            error: { code: 'cabinet_unavailable' },
+        })
+    })
+
+    it.each([
+        Response.json({ token }),
+        new Response('invalid json'),
+        Response.json({ error: { code: 'registration_not_found' } }, { status: 404 }),
+        apiError(token, 503),
+    ])(
+        'не выдаёт успех или персональные ошибки при невалидном ответе API',
+        async (upstream) => {
+            mockBackend(upstream)
+            const response = await readList(makeRequest())
+            expect(response.status).toBe(502)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            await expect(response.json()).resolves.toStrictEqual({
+                error: { code: 'cabinet_unavailable' },
+            })
+        },
+    )
+})

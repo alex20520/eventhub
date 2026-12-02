@@ -11,7 +11,14 @@ import {
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
-import { clientEnvironment } from '#/env/client'
+import {
+    clearSession,
+    cookieOptions,
+    errorResponse,
+    isSameOrigin,
+    participantOwnerPreconditionHeader,
+    privateHeaders,
+} from '#/server/participant-http'
 import {
     createParticipantRegistration,
     createParticipantSession,
@@ -25,17 +32,8 @@ import {
 
 import 'server-only'
 
-const privateHeaders = { 'Cache-Control': 'no-store' }
-const participantOwnerPreconditionHeader = 'x-participant-owner-id'
-
 function emptyResponse(status: number) {
     return new NextResponse(null, { status, headers: privateHeaders })
-}
-
-function errorResponse(status: number, code: string) {
-    // Never serialize upstream errors: messages, details and validation failures
-    // may contain submitted emails, codes, credentials or other private data.
-    return NextResponse.json({ error: { code } }, { status, headers: privateHeaders })
 }
 
 const registrationErrorDetailsSchema = zErrorResponse.shape.error.shape.details
@@ -140,31 +138,6 @@ function registrationErrorResponse(result: unknown, status: number) {
     return NextResponse.json(responseBody, { status, headers: privateHeaders })
 }
 
-function cookieOptions() {
-    return {
-        httpOnly: true,
-        sameSite: 'lax' as const,
-        path: '/',
-        secure: new URL(clientEnvironment.NEXT_PUBLIC_FRONT_URL).protocol === 'https:',
-    }
-}
-
-function clearSession(response: NextResponse) {
-    response.cookies.set(participantSessionCookie, '', {
-        ...cookieOptions(),
-        expires: new Date(0),
-        maxAge: 0,
-    })
-    return response
-}
-
-function isSameOrigin(request: NextRequest) {
-    // The configured public URL also works behind HTTPS termination. Do not
-    // derive this boundary from Host, request.url or X-Forwarded-* headers.
-    // This is a browser Origin check, not authentication of an ingress hop.
-    return request.headers.get('origin') === new URL(clientEnvironment.NEXT_PUBLIC_FRONT_URL).origin
-}
-
 async function readBody(request: NextRequest): Promise<unknown> {
     try {
         return await request.json()
@@ -218,18 +191,20 @@ export async function handleCreateSession(request: NextRequest) {
     const body = zCreateSessionBody.safeParse(await readBody(request))
 
     if (!body.success) {
-        return errorResponse(422, 'invalid_session_request')
+        return errorResponse(422, 'invalid_input')
     }
 
     try {
         const result = await createParticipantSession(body.data)
 
-        if (result.response?.status === 401) {
-            return errorResponse(401, 'invalid_code')
-        }
-
-        if (result.response?.status === 422) {
-            return errorResponse(422, 'invalid_session_request')
+        const status = result.response?.status
+        if (status === 401 || status === 422) {
+            const parsed = zErrorResponse.safeParse(result.error)
+            const code = parsed.data?.error.code
+            if (code === 'invalid_code' || code === 'invalid_input') {
+                return errorResponse(status, code)
+            }
+            return errorResponse(502, 'identity_unavailable')
         }
 
         if (result.response?.status !== 201 || result.error !== undefined) {

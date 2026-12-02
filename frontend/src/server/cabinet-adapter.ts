@@ -1,0 +1,84 @@
+import type { ListMyRegistrationsPath, ListMyRegistrationsQuery } from '@repo/api'
+
+import type { SessionCookies } from '#/server/participant-session'
+
+import {
+    cancelRegistration,
+    getMyRegistration,
+    getMyRegistrationGroup,
+    listMyRegistrations,
+} from '@repo/api'
+import { cookies } from 'next/headers'
+
+import {
+    getParticipantSessionWithToken,
+    participantClient,
+    readParticipantSessionToken,
+} from '#/server/participant-session'
+
+import 'server-only'
+
+type Locale = ListMyRegistrationsPath['locale']
+
+export class CabinetSessionError extends Error {
+    readonly status: 401 | 409 | 502
+    readonly code: 'identity_unavailable' | 'session_context_changed' | 'unauthorized'
+
+    constructor(status: CabinetSessionError['status'], code: CabinetSessionError['code']) {
+        super(code)
+        this.name = 'CabinetSessionError'
+        this.status = status
+        this.code = code
+    }
+}
+
+export async function getParticipantCabinet({
+    ownerUserId,
+    store,
+}: { ownerUserId?: string; store?: SessionCookies } = {}) {
+    const token = readParticipantSessionToken(store ?? (await cookies()))
+
+    if (token === null) {
+        throw new CabinetSessionError(401, 'unauthorized')
+    }
+
+    const session = await getParticipantSessionWithToken(token)
+
+    if (session.response?.status === 401) {
+        throw new CabinetSessionError(401, 'unauthorized')
+    }
+
+    if (session.response?.status !== 200 || session.error !== undefined) {
+        throw new CabinetSessionError(502, 'identity_unavailable')
+    }
+
+    if (ownerUserId !== undefined && session.data.user.id !== ownerUserId) {
+        throw new CabinetSessionError(409, 'session_context_changed')
+    }
+
+    // Cookie читается один раз: проверка личности и бизнес-операция используют один Bearer.
+    const client = participantClient(token)
+
+    return {
+        ownerUserId: session.data.user.id,
+        listRegistrations: async (
+            locale: Locale,
+            query: Pick<ListMyRegistrationsQuery, 'page' | 'period'> = {},
+        ) =>
+            listMyRegistrations({
+                client,
+                path: { locale },
+                query: { page: query.page ?? 1, period: query.period ?? 'current', page_size: 20 },
+            }),
+        getRegistration: async (locale: Locale, registrationId: string) =>
+            getMyRegistration({ client, path: { locale, registrationId } }),
+        getRegistrationGroup: async (locale: Locale, groupId: string) =>
+            getMyRegistrationGroup({ client, path: { locale, groupId } }),
+        cancelRegistration: async (registrationId: string, idempotencyKey: string) =>
+            cancelRegistration({
+                client,
+                path: { registrationId },
+                headers: { 'Idempotency-Key': idempotencyKey },
+            }),
+    }
+}
