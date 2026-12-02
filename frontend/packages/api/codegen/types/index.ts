@@ -72,6 +72,7 @@ export type { EventCatalogResponse } from './EventCatalogResponse'
 export type { EventClassification } from './EventClassification'
 export type { EventResponse } from './EventResponse'
 export type { EventSpeakerView } from './EventSpeakerView'
+export type { EventUnpublished } from './EventUnpublished'
 export type { EventVenueView } from './EventVenueView'
 export type { EventView } from './EventView'
 export type {
@@ -80,7 +81,11 @@ export type {
     GetEventResponse,
     GetEventResponses,
     GetEventStatus200,
+    GetEventStatus200Headers,
+    GetEventStatus401,
+    GetEventStatus401Headers,
     GetEventStatus404,
+    GetEventStatus404Headers,
 } from './GetEvent'
 export type {
     GetGroupPaymentStatusOptions,

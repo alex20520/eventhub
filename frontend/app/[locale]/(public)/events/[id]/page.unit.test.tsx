@@ -1,15 +1,27 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { eventFixture } from '#/tests/fixtures/catalog/event'
 import EventPage, { generateMetadata } from '@/[locale]/(public)/events/[id]/page'
 
+const sessionCookie = vi.hoisted(() => ({ token: undefined as string | undefined }))
+
+vi.mock('server-only', () => ({}))
+vi.mock('next/headers', () => ({
+    cookies: async () => ({
+        get: () => (sessionCookie.token === undefined ? undefined : { value: sessionCookie.token }),
+    }),
+}))
 vi.mock('next/server', () => ({ connection: async () => undefined }))
 vi.mock('#/i18n/locale', () => ({ getLocale: async () => 'en' }))
 vi.mock('#/env/server', () => ({
     serverEnvironment: { BACK_INTERNAL_URL: 'http://backend.example.test' },
 }))
 vi.mock('#/observability/logger', () => ({ default: { error: vi.fn() } }))
+
+beforeEach(() => {
+    sessionCookie.token = undefined
+})
 
 async function renderEvent(event = eventFixture()) {
     vi.mocked(fetch).mockResolvedValue(Response.json({ schemaVersion: 1, event }))
@@ -113,6 +125,31 @@ describe('обработка ответа API на странице меропр
         const html = renderToStaticMarkup(await EventPage({ params }))
         expect(html).toContain('Event not found')
         expect(html).not.toContain('no longer published')
+        await expect(generateMetadata({ params })).resolves.toStrictEqual({
+            robots: { index: false },
+        })
+    })
+
+    it('показывает разрешённые снятые детали с отметкой без новой записи и индексации', async () => {
+        sessionCookie.token = 'active-participant-session'
+        const event = eventFixture({
+            availability: {
+                availableSeats: 0,
+                canRegister: false,
+                reason: 'registration_closed',
+                calculatedAt: '2026-12-02T12:00:00Z',
+            },
+        })
+        vi.mocked(fetch).mockImplementation(async () =>
+            Response.json({ schemaVersion: 1, status: 'unpublished', event }),
+        )
+        const params = Promise.resolve({ id: 'one' })
+        const html = renderToStaticMarkup(await EventPage({ params }))
+        expect(html).toContain('This event is no longer published')
+        expect(html).toContain(event.title)
+        expect(html).toContain(event.body)
+        expect(html).toContain('Conference hall')
+        expect(html).not.toContain('/registration')
         await expect(generateMetadata({ params })).resolves.toStrictEqual({
             robots: { index: false },
         })

@@ -110,7 +110,7 @@ paths:
       tags:
         - Events
       summary: 'Получить событие по стабильному идентификатору источника'
-      description: 'Локаль отображаемого текста задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не маршрутизируется и возвращает 404.'
+      description: 'Доступен гостю и с необязательной Bearer-сессией. Предъявленный неверный, истёкший или отозванный токен возвращает 401 до поиска события. Все ответы деталей запрещают кэширование: Cache-Control: private, no-store. Локаль отображаемого текста задаётся сегментом пути; неподдерживаемая или отсутствующая локаль не маршрутизируется и возвращает 404, а не 422.'
       operationId: getEvent
       parameters:
         -
@@ -134,18 +134,55 @@ paths:
             pattern: .+
       responses:
         '200':
-          description: 'Опубликованное событие'
+          description: 'Полные детали опубликованного события; для снятого — полные детали со status=unpublished при собственном confirmed или действующем pending_payment месте, иначе только нейтральное состояние. Принадлежность определяется по participant_id или подтверждённому email сессии, авторство заявки и служебная роль права не дают.'
+          headers:
+            Cache-Control:
+              description: 'Приватный ответ без хранения в HTTP-кэше'
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EventResponse'
+                oneOf:
+                  - { $ref: '#/components/schemas/EventResponse' }
+                  - { $ref: '#/components/schemas/EventUnpublished' }
+        '401':
+          description: 'Предъявлена недействительная Bearer-сессия: `unauthorized`'
+          headers:
+            Cache-Control:
+              description: 'Приватный ответ без хранения в HTTP-кэше'
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
+            WWW-Authenticate:
+              schema:
+                type: string
+                enum:
+                  - Bearer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: 'Событие не найдено или снято с публикации'
+          description: 'Неизвестный идентификатор события'
+          headers:
+            Cache-Control:
+              description: 'Приватный ответ без хранения в HTTP-кэше'
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LegacyEventNotFound'
-      security: []
+      security:
+        - {}
+        -
+          bearerAuth: []
   /api/v1/auth/email-codes:
     post:
       tags:
@@ -1364,12 +1401,37 @@ components:
         - event
         - schemaVersion
       properties:
+        status:
+          type: string
+          default: unpublished
+          enum:
+            - unpublished
         event:
           $ref: '#/components/schemas/EventView'
         schemaVersion:
           type: integer
           default: 1
+          enum:
+            - 1
       type: object
+      additionalProperties: false
+    EventUnpublished:
+      required:
+        - schemaVersion
+        - status
+      properties:
+        schemaVersion:
+          type: integer
+          default: 1
+          enum:
+            - 1
+        status:
+          type: string
+          default: unpublished
+          enum:
+            - unpublished
+      type: object
+      additionalProperties: false
     LegacyEventNotFound:
       required:
         - error

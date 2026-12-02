@@ -73,7 +73,8 @@ final class EventAvailabilityApiTest extends WebTestCase
         self::assertSame('registration_closed', $this->read()['event']['availability']['reason']);
         $this->db->executeStatement('UPDATE event_content SET published = false WHERE source_id = ?', [$this->sourceId]);
         $this->client->request('GET', '/api/v1/ru/events/'.$this->sourceId);
-        $this->assertJsonResponse($this->client->getResponse(), 404, 'LegacyEventNotFound');
+        $this->assertJsonResponse($this->client->getResponse(), 200, 'EventUnpublished');
+        self::assertSame(['schemaVersion' => 1, 'status' => 'unpublished'], json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR));
     }
 
     #[TestDox('Платная регистрация закрывается за 15 минут до начала, а бесплатная сразу подтверждается')]

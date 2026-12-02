@@ -57,12 +57,14 @@ export { fakeEventCatalogResponse } from './createEventCatalogResponse'
 export { fakeEventClassification } from './createEventClassification'
 export { fakeEventResponse } from './createEventResponse'
 export { fakeEventSpeakerView } from './createEventSpeakerView'
+export { fakeEventUnpublished } from './createEventUnpublished'
 export { fakeEventVenueView } from './createEventVenueView'
 export { fakeEventView } from './createEventView'
 export {
     fakeGetEventPath,
     fakeGetEventResponse,
     fakeGetEventStatus200,
+    fakeGetEventStatus401,
     fakeGetEventStatus404,
 } from './createGetEvent'
 export {

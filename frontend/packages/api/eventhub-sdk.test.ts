@@ -103,8 +103,9 @@ describe('сгенерированный клиент EventHub', () => {
         })
 
         expect(result.error).toBeUndefined()
-        expect(result.data?.event.programmeItems).toStrictEqual(programmeItems)
-        expect(Date.parse(result.data!.event.programmeItems![0]!.startsAt)).toBe(Date.parse(source))
+        if (!result.data || !('event' in result.data)) throw new Error('Expected full event')
+        expect(result.data.event.programmeItems).toStrictEqual(programmeItems)
+        expect(Date.parse(result.data.event.programmeItems![0]!.startsAt)).toBe(Date.parse(source))
     })
 
     it('отклоняет выход года пункта за диапазон RFC3339', async () => {
@@ -170,12 +171,73 @@ describe('сгенерированный клиент EventHub', () => {
             expect(result.data).toBeUndefined()
             expect(result.response?.status).toBe(status)
             expect(result.error).toBeInstanceOf(z.ZodError)
-            expect(result.error).toHaveProperty('issues.0.path', [missing])
+            expect(result.error).toHaveProperty(
+                status === 200 ? 'issues.0.errors.0.0.path' : 'issues.0.path',
+                [missing],
+            )
             await expect(
                 getEvent({ client, path: { locale: 'ru', sourceId: 'one' }, throwOnError: true }),
             ).rejects.toBeInstanceOf(z.ZodError)
         },
     )
+
+    it('сохраняет точное нейтральное тело снятого события', async () => {
+        const neutral = { schemaVersion: 1, status: 'unpublished' }
+        const client = createClient({ fetch: async () => Response.json(neutral) })
+        const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'hidden' } })
+
+        expect(result.error).toBeUndefined()
+        expect(result.data).toStrictEqual(neutral)
+        expect(result.data).not.toHaveProperty('event')
+    })
+
+    it('сохраняет status и полные снятые детали с сужением по event', async () => {
+        const unpublished = {
+            ...event,
+            status: 'unpublished',
+            event: {
+                ...event.event,
+                availability: {
+                    ...event.event.availability,
+                    canRegister: false,
+                    reason: 'registration_closed',
+                },
+            },
+        }
+        const client = createClient({ fetch: async () => Response.json(unpublished) })
+        const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'hidden' } })
+
+        expect(result.error).toBeUndefined()
+        expect(result.data).toStrictEqual(unpublished)
+
+        if (result.data && 'event' in result.data) {
+            expect(result.data.event.sourceId).toBe(event.event.sourceId)
+            expect(result.data.status).toBe('unpublished')
+        } else {
+            throw new Error('Expected full event details')
+        }
+    })
+
+    it.each([
+        { status: 'unpublished' },
+        { schemaVersion: 1 },
+        { schemaVersion: 2, status: 'unpublished' },
+        { schemaVersion: 1, status: 'unpublished', title: 'Private' },
+        { status: 'unpublished', event: event.event },
+        { schemaVersion: 2, status: 'unpublished', event: event.event },
+        { schemaVersion: 1, status: 'published', event: event.event },
+        { schemaVersion: 1, status: null, event: event.event },
+        { schemaVersion: 1, status: 'unpublished', event: event.event, error: 'event_not_found' },
+        { ...event, error: 'event_not_found' },
+        { schemaVersion: 1, status: 'unpublished', error: 'event_not_found' },
+        { error: 'event_not_found' },
+    ])('отклоняет ответ 200 вне нейтрального и полного контрактов: %j', async (body) => {
+        const client = createClient({ fetch: async () => Response.json(body) })
+        const result = await getEvent({ client, path: { locale: 'ru', sourceId: 'hidden' } })
+
+        expect(result.data).toBeUndefined()
+        expect(result.error).toBeInstanceOf(z.ZodError)
+    })
 })
 
 describe('примеры транспортных ответов по контракту', () => {

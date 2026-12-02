@@ -2,7 +2,6 @@ import { getEvent } from '@repo/api'
 import { NextResponse } from 'next/server'
 
 import { serverEnvironment } from '#/env/server'
-import { eventResponseSchema } from '@/[locale]/(public)/events/[id]/event-response'
 
 const headers = { 'Cache-Control': 'no-store' }
 
@@ -20,7 +19,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
             baseUrl: serverEnvironment.BACK_INTERNAL_URL,
             cache: 'no-store',
             signal: AbortSignal.timeout(10_000),
-            validator: { response: eventResponseSchema },
         })
 
         if (
@@ -31,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
             throw new Error('event_unavailable')
         }
 
-        const data = eventResponseSchema.parse(result.data)
+        const data = result.data
 
         if (data.status === 'unpublished') {
             throw new Error('event_unpublished')

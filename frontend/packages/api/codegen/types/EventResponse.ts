@@ -3,10 +3,15 @@
 import type { EventView } from './EventView'
 
 export type EventResponse = {
+    /**
+     * @default 'unpublished'
+     * @type string | undefined
+     */
+    status?: 'unpublished'
     event: EventView
     /**
      * @default 1
-     * @type integer
+     * @type number
      */
-    schemaVersion: number
+    schemaVersion: 1
 }

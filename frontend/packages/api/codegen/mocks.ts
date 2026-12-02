@@ -49,10 +49,12 @@ export {
     fakeEventClassification,
     fakeEventResponse,
     fakeEventSpeakerView,
+    fakeEventUnpublished,
     fakeEventVenueView,
     fakeEventView,
     fakeGetEventPath,
     fakeGetEventStatus200,
+    fakeGetEventStatus401,
     fakeGetEventStatus404,
     fakeGetGroupPaymentStatusPath,
     fakeGetGroupPaymentStatusStatus200,
@@ -129,6 +131,7 @@ export function fakeGetEventRequest(options: FactoryOptions = {}) {
     return { path: fakeGetEventPath(options) }
 }
 export { fakeGetEventStatus200 as fakeGetEventResponse200 } from './faker'
+export { fakeGetEventStatus401 as fakeGetEventResponse401 } from './faker'
 export { fakeGetEventStatus404 as fakeGetEventResponse404 } from './faker'
 import { fakeRequestEmailCodeBody } from './faker'
 export function fakeRequestEmailCodeRequest(options: FactoryOptions = {}) {

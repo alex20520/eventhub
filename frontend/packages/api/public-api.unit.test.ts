@@ -1,4 +1,4 @@
-import type { EventResponse, getEvent } from '@repo/api'
+import type { EventResponse, EventUnpublished, getEvent } from '@repo/api'
 
 import { getEvent as readEvent } from '@repo/api'
 import { createClient } from '@repo/api/client'
@@ -46,11 +46,16 @@ it('публикует EventHub getEvent с типизированным усп�
         throwOnError: true,
     })
 
-    expectTypeOf(result.data).toEqualTypeOf<EventResponse>()
+    expectTypeOf(result.data).toEqualTypeOf<EventResponse | EventUnpublished>()
+    if ('event' in result.data) {
+        expectTypeOf(result.data).toEqualTypeOf<EventResponse>()
+    } else {
+        expectTypeOf(result.data).toEqualTypeOf<EventUnpublished>()
+    }
     expectTypeOf(result.error).toEqualTypeOf<undefined>()
 
     type EventResult = Awaited<ReturnType<typeof getEvent<true>>>
 
-    expectTypeOf<EventResult['data']>().toEqualTypeOf<EventResponse>()
+    expectTypeOf<EventResult['data']>().toEqualTypeOf<EventResponse | EventUnpublished>()
     expect(result.data).toStrictEqual(event)
 })

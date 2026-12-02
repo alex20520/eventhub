@@ -14,7 +14,7 @@ final class EventApiTest extends WebTestCase
 {
     use ApiAssertions;
 
-    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/404, path-локаль и обязательные поля')]
+    #[TestDox('Документация описывает getEvent, OpenAPI 3.2, ответы 200/401/404, необязательный Bearer и path-локаль')]
     public function testDocumentationDescribesOnlyImplementedEventOperation(): void
     {
         $client = self::createClient();
@@ -25,8 +25,17 @@ final class EventApiTest extends WebTestCase
         $operation = $document['paths']['/api/v1/{locale}/events/{sourceId}']['get'];
         self::assertSame('3.2.0', $document['openapi']);
         self::assertSame('getEvent', $operation['operationId']);
-        self::assertSame(['200', '404'], array_map('strval', array_keys($operation['responses'])));
-        self::assertSame('#/components/schemas/EventResponse', $operation['responses'][200]['content']['application/json']['schema']['$ref']);
+        self::assertSame(['200', '401', '404'], array_map('strval', array_keys($operation['responses'])));
+        self::assertSame([[], ['bearerAuth' => []]], $operation['security']);
+        self::assertSame('#/components/schemas/ErrorResponse', $operation['responses'][401]['content']['application/json']['schema']['$ref']);
+        self::assertSame(['Bearer'], $operation['responses'][401]['headers']['WWW-Authenticate']['schema']['enum']);
+        foreach ($operation['responses'] as $response) {
+            self::assertSame(['no-store, private'], $response['headers']['Cache-Control']['schema']['enum']);
+        }
+        self::assertSame([
+            ['$ref' => '#/components/schemas/EventResponse'],
+            ['$ref' => '#/components/schemas/EventUnpublished'],
+        ], $operation['responses'][200]['content']['application/json']['schema']['oneOf']);
         self::assertSame('#/components/schemas/LegacyEventNotFound', $operation['responses'][404]['content']['application/json']['schema']['$ref']);
         $parameters = array_column($operation['parameters'], null, 'name');
         self::assertSame(['locale', 'sourceId'], array_keys($parameters));
@@ -36,6 +45,17 @@ final class EventApiTest extends WebTestCase
         }
         self::assertSame(['ru', 'en'], $parameters['locale']['schema']['enum']);
         self::assertEqualsCanonicalizing(['schemaVersion', 'event'], $document['components']['schemas']['EventResponse']['required']);
+        $full = $document['components']['schemas']['EventResponse'];
+        self::assertFalse($full['additionalProperties']);
+        self::assertSame([1], $full['properties']['schemaVersion']['enum']);
+        self::assertSame(['unpublished'], $full['properties']['status']['enum']);
+        self::assertNotContains('status', $full['required']);
+        $neutral = $document['components']['schemas']['EventUnpublished'];
+        self::assertEqualsCanonicalizing(['schemaVersion', 'status'], $neutral['required']);
+        self::assertEqualsCanonicalizing(['schemaVersion', 'status'], array_keys($neutral['properties']));
+        self::assertFalse($neutral['additionalProperties']);
+        self::assertSame([1], $neutral['properties']['schemaVersion']['enum']);
+        self::assertSame(['unpublished'], $neutral['properties']['status']['enum']);
         self::assertSame(['error'], $document['components']['schemas']['LegacyEventNotFound']['required']);
     }
 
@@ -81,7 +101,7 @@ final class EventApiTest extends WebTestCase
         self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
     }
 
-    #[TestDox('Снятое с публикации событие возвращает гостю 404 с error=event_not_found')]
+    #[TestDox('Снятое с публикации событие возвращает гостю нейтральный 200 без закрытых полей')]
     public function testUnpublishedEventIsHiddenFromGuest(): void
     {
         $client = self::createClient();
@@ -91,8 +111,8 @@ final class EventApiTest extends WebTestCase
             $id = 'hidden-'.bin2hex(random_bytes(8));
             $db->executeStatement("INSERT INTO event_content (source_id,title,description,starts_at,timezone,capacity,published) VALUES (?, 'Private', 'Private details', CURRENT_TIMESTAMP, 'UTC', 1, false)", [$id]);
             $client->request('GET', '/api/v1/ru/events/'.$id);
-            self::assertResponseStatusCodeSame(404);
-            self::assertJsonStringEqualsJsonString('{"error":"event_not_found"}', $client->getResponse()->getContent());
+            $this->assertJsonResponse($client->getResponse(), 200, 'EventUnpublished');
+            self::assertSame(['schemaVersion' => 1, 'status' => 'unpublished'], json_decode($client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR));
         } finally {
             $db->rollBack();
         }

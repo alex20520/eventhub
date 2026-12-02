@@ -12,8 +12,13 @@ export function fakeEventResponse(
     data?: Partial<EventResponse>,
 ): EventResponse {
     const defaultFakeData = {
+        status: (options.faker ?? defaultFaker).helpers.arrayElement(['unpublished'] as Array<
+            NonNullable<EventResponse>['status']
+        >),
         event: fakeEventView(options),
-        schemaVersion: (options.faker ?? defaultFaker).number.int(),
+        schemaVersion: (options.faker ?? defaultFaker).helpers.arrayElement([1] as Array<
+            NonNullable<EventResponse>['schemaVersion']
+        >),
     }
     return {
         ...defaultFakeData,

@@ -5,6 +5,7 @@ import * as z from 'zod'
 import { eventViewSchema } from './eventViewSchema'
 
 export const eventResponseSchema = z.object({
+    status: z.enum(['unpublished']).optional(),
     event: eventViewSchema,
-    schemaVersion: z.int(),
+    schemaVersion: z.literal(1),
 })

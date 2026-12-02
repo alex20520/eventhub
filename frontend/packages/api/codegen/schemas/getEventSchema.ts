@@ -2,7 +2,9 @@
 
 import * as z from 'zod'
 
+import { errorResponseSchema } from './errorResponseSchema'
 import { eventResponseSchema } from './eventResponseSchema'
+import { eventUnpublishedSchema } from './eventUnpublishedSchema'
 import { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
 
 export const getEventPathLocaleSchema = z
@@ -14,13 +16,40 @@ export const getEventPathSourceIdSchema = z
     .regex(/.+/)
     .describe('Идентификатор события в источнике контента')
 
-export const getEventStatus200Schema = eventResponseSchema
+export const getEventStatus200Schema = z.union([
+    eventResponseSchema.strict(),
+    eventUnpublishedSchema.strict(),
+])
+
+export const getEventStatus401Schema = errorResponseSchema
 
 export const getEventStatus404Schema = legacyEventNotFoundSchema
 
+export const getEventStatus200HeadersSchema = z.object({
+    'Cache-Control': z
+        .enum(['no-store, private'])
+        .optional()
+        .describe('Приватный ответ без хранения в HTTP-кэше'),
+})
+
+export const getEventStatus401HeadersSchema = z.object({
+    'Cache-Control': z
+        .enum(['no-store, private'])
+        .optional()
+        .describe('Приватный ответ без хранения в HTTP-кэше'),
+    'WWW-Authenticate': z.enum(['Bearer']).optional(),
+})
+
+export const getEventStatus404HeadersSchema = z.object({
+    'Cache-Control': z
+        .enum(['no-store, private'])
+        .optional()
+        .describe('Приватный ответ без хранения в HTTP-кэше'),
+})
+
 export const getEventResponseSchema = getEventStatus200Schema
 
-export const getEventErrorSchema = getEventStatus404Schema
+export const getEventErrorSchema = z.union([getEventStatus401Schema, getEventStatus404Schema])
 
 export const getEventPathSchema = z.object({
     locale: z

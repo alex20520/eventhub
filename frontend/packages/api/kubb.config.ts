@@ -35,10 +35,12 @@ export default defineConfig({
                     object(node) {
                         // A default does not make a required OpenAPI property optional.
                         // Only change Zod printing; retain metadata for types and Faker.
+                        // Не подставляем маркер снятия в опубликованный ответ, где status отсутствует.
                         return this.base({
                             ...node,
                             properties: node.properties.map((property) =>
-                                property.required
+                                property.required ||
+                                (node.name === 'EventResponse' && property.name === 'status')
                                     ? {
                                           ...property,
                                           schema: { ...property.schema, default: undefined },

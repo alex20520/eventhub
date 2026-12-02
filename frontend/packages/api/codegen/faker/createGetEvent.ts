@@ -5,12 +5,15 @@ import type {
     GetEventPath,
     GetEventResponse,
     GetEventStatus200,
+    GetEventStatus401,
     GetEventStatus404,
 } from '../types/GetEvent'
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
+import { fakeErrorResponse } from './createErrorResponse'
 import { fakeEventResponse } from './createEventResponse'
+import { fakeEventUnpublished } from './createEventUnpublished'
 import { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
 
 export function fakeGetEventPath(
@@ -29,15 +32,32 @@ export function fakeGetEventPath(
     } as GetEventPath
 }
 
-/** Опубликованное событие */
+/**
+ * Полные детали опубликованного события; для снятого — полные детали со status=unpublished при
+ * собственном confirmed или действующем pending_payment месте, иначе только нейтральное состояние.
+ * Принадлежность определяется по participant_id или подтверждённому email сессии, авторство заявки
+ * и служебная роль права не дают.
+ */
 export function fakeGetEventStatus200(
     options: FactoryOptions = {},
     data?: Partial<GetEventStatus200>,
 ): GetEventStatus200 {
-    return fakeEventResponse(options, data) as GetEventStatus200
+    return (data ??
+        (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventResponse(options),
+            fakeEventUnpublished(options),
+        ])) as GetEventStatus200
 }
 
-/** Событие не найдено или снято с публикации */
+/** Предъявлена недействительная Bearer-сессия: `unauthorized` */
+export function fakeGetEventStatus401(
+    options: FactoryOptions = {},
+    data?: Partial<GetEventStatus401>,
+): GetEventStatus401 {
+    return fakeErrorResponse(options, data) as GetEventStatus401
+}
+
+/** Неизвестный идентификатор события */
 export function fakeGetEventStatus404(
     options: FactoryOptions = {},
     data?: Partial<GetEventStatus404>,
@@ -49,5 +69,9 @@ export function fakeGetEventResponse(
     options: FactoryOptions = {},
     data?: Partial<GetEventResponse>,
 ): GetEventResponse {
-    return fakeGetEventStatus200(options, data) as GetEventResponse
+    return (data ??
+        (options.faker ?? defaultFaker).helpers.arrayElement([
+            fakeEventResponse(options),
+            fakeEventUnpublished(options),
+        ])) as GetEventResponse
 }

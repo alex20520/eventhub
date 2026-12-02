@@ -10,10 +10,6 @@ security:
             pattern: ^/api/v1/(?:ru|en)/events\z
             methods: [GET, HEAD]
             security: false
-        public_event:
-            pattern: ^/api/v1/(?:ru|en)/events/[^/]+\z
-            methods: [GET, HEAD]
-            security: false
         main:
             pattern: ^/api/v1
             stateless: true

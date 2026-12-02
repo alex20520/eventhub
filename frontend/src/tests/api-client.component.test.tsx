@@ -12,7 +12,8 @@ function EventConsumer({ client }: { client: ReturnType<typeof createClient> }) 
     const query = useQuery(
         getEventOptions({ client, path: { locale: 'ru', sourceId: 'browser-event' } }),
     )
-    return <output>{query.data?.event.title ?? 'Загрузка события'}</output>
+    const title = query.data && 'event' in query.data ? query.data.event.title : 'Загрузка события'
+    return <output>{title}</output>
 }
 
 afterEach(async () => {
@@ -59,7 +60,7 @@ it('переключает cookie mock mode между запросами одн
         path: { locale: 'ru', sourceId: 'one' },
         throwOnError: true,
     })
-    expect(first.data.event.title).toBe('Network Event')
+    expect(first.data).toHaveProperty('event.title', 'Network Event')
     await cookieStore.set({ name: 'mock-mode', path: '/', sameSite: 'lax', value: 'true' })
     await cookieStore.set({ name: 'mock-scenario', path: '/', sameSite: 'lax', value: 'default' })
     const mocked = await getEvent({
@@ -68,7 +69,7 @@ it('переключает cookie mock mode между запросами одн
         throwOnError: true,
     })
     expect(mocked.response.headers.get('x-mock-mode')).toBe('true')
-    expect(mocked.data.event.title).not.toBe('Network Event')
+    expect(mocked.data).not.toStrictEqual(event)
     expect(fetch).toHaveBeenCalledTimes(1)
     await cookieStore.delete({ name: 'mock-mode', path: '/' })
     const last = await getEvent({
@@ -76,6 +77,6 @@ it('переключает cookie mock mode между запросами одн
         path: { locale: 'ru', sourceId: 'one' },
         throwOnError: true,
     })
-    expect(last.data.event.title).toBe('Network Event')
+    expect(last.data).toHaveProperty('event.title', 'Network Event')
     expect(fetch).toHaveBeenCalledTimes(2)
 })

@@ -3,23 +3,35 @@ import type { EventView } from '@/[locale]/(public)/events/[id]/event-response'
 
 import { getEvent } from '@repo/api'
 import { nanoid } from 'nanoid'
+import { cookies } from 'next/headers'
 import { cache } from 'react'
 
-import { serverEnvironment } from '#/env/server'
 import logger from '#/observability/logger'
-import { eventResponseSchema } from '@/[locale]/(public)/events/[id]/event-response'
+import { participantClient, readParticipantSessionToken } from '#/server/participant-session'
+import { checkEventTimezone } from '@/[locale]/(public)/events/[id]/event-response'
 
-type LoadedEvent = EventView | { requestId: string } | { status: 'unpublished' } | null
+type LoadedEvent =
+    | EventView
+    | { event?: EventView; status: 'unpublished' }
+    | { requestId: string }
+    | null
 
 export const loadEvent = cache(async (id: string, locale: Locale): Promise<LoadedEvent> => {
     try {
-        const result = await getEvent({
-            path: { locale, sourceId: id },
-            baseUrl: serverEnvironment.BACK_INTERNAL_URL,
-            cache: 'no-store',
-            signal: AbortSignal.timeout(10_000),
-            validator: { response: eventResponseSchema },
-        })
+        let token = readParticipantSessionToken(await cookies())
+        const signal = AbortSignal.timeout(10_000)
+        const read = (credential: string | null) =>
+            getEvent({
+                client: participantClient(credential ?? undefined),
+                path: { locale, sourceId: id },
+                signal,
+            })
+
+        let result = await read(token)
+        if (result.response?.status === 401 && token !== null) {
+            token = null
+            result = await read(null)
+        }
 
         if (result.response?.status === 404) {
             return null
@@ -29,8 +41,14 @@ export const loadEvent = cache(async (id: string, locale: Locale): Promise<Loade
             throw new Error('Could not read event response', { cause: result.error })
         }
 
-        const parsed = eventResponseSchema.parse(result.data)
-        return parsed.status === 'unpublished' ? { status: parsed.status } : parsed.event
+        const data = result.data
+
+        if (data.status === 'unpublished') {
+            return token !== null && 'event' in data
+                ? { status: data.status, event: checkEventTimezone(data.event) }
+                : { status: data.status }
+        }
+        return checkEventTimezone(data.event)
     } catch (error) {
         const requestId = `EH-REQ-${nanoid(8).toUpperCase()}`
         logger.error({ err: error, requestId }, 'Could not load the event')

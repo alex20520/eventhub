@@ -99,7 +99,10 @@ describe('обязательный остаток в деталях событи
             })
 
             expect(result.data).toBeUndefined()
-            expect(result.error).toHaveProperty('issues.0.path', ['event', 'availability'])
+            expect(result.error).toHaveProperty('issues.0.errors.0.0.path', [
+                'event',
+                'availability',
+            ])
         },
     )
 })

@@ -47,7 +47,16 @@ export default async function EventPage({ params }: EventPageProps) {
     }
 
     if ('status' in event) {
-        return <EventUnpublished locale={locale} />
+        return event.event === undefined ? (
+            <EventUnpublished locale={locale} />
+        ) : (
+            <>
+                <p className="mb-6 rounded-md border border-border bg-muted p-4 font-semibold">
+                    {labels.event.unpublished}
+                </p>
+                <EventDetails {...event.event} locale={locale} unpublished />
+            </>
+        )
     }
 
     return <EventDetails {...event} locale={locale} />

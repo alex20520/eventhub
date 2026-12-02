@@ -13,7 +13,7 @@ final class EventDetailsCacheListener
     public function __invoke(ResponseEvent $event): void
     {
         if ('getEvent' === $event->getRequest()->attributes->get('_route')) {
-            $event->getResponse()->headers->set('Cache-Control', 'no-store');
+            $event->getResponse()->headers->set('Cache-Control', 'private, no-store');
         }
     }
 }

@@ -26,6 +26,7 @@ import { bookingAvailability } from '@/[locale]/(public)/events/[id]/event-booki
 
 export interface EventDetailsProps extends EventView {
     locale: Locale
+    unpublished?: boolean
 }
 
 function EventClassification({ city, topic }: Pick<EventView, 'city' | 'topic'>) {
@@ -55,7 +56,7 @@ function EventClassification({ city, topic }: Pick<EventView, 'city' | 'topic'>)
     )
 }
 
-export function EventDetails({ locale, ...event }: EventDetailsProps) {
+export function EventDetails({ locale, unpublished = false, ...event }: EventDetailsProps) {
     const labels = getMessages(locale)
     const start = new Date(event.startsAt)
     const dateParts = getCalendarDateParts(start, locale, event.timezone)
@@ -291,7 +292,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                         </section>
                     ) : null}
                 </div>
-                <EventBooking {...booking} eventId={event.sourceId} />
+                {unpublished ? null : <EventBooking {...booking} eventId={event.sourceId} />}
             </div>
         </article>
     )

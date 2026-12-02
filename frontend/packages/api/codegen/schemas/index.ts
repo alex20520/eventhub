@@ -73,6 +73,7 @@ export { eventCatalogResponseSchema } from './eventCatalogResponseSchema'
 export { eventClassificationSchema } from './eventClassificationSchema'
 export { eventResponseSchema } from './eventResponseSchema'
 export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
+export { eventUnpublishedSchema } from './eventUnpublishedSchema'
 export { eventVenueViewSchema } from './eventVenueViewSchema'
 export { eventViewSchema } from './eventViewSchema'
 export {
@@ -81,7 +82,11 @@ export {
     getEventPathSchema,
     getEventPathSourceIdSchema,
     getEventResponseSchema,
+    getEventStatus200HeadersSchema,
     getEventStatus200Schema,
+    getEventStatus401HeadersSchema,
+    getEventStatus401Schema,
+    getEventStatus404HeadersSchema,
     getEventStatus404Schema,
 } from './getEventSchema'
 export {

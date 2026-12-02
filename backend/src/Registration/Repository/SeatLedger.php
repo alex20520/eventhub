@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Registration\Repository;
 
 use App\Event\Occupancy;
+use App\Identity\EmailAddress;
+use App\Identity\Participant;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationCancellation;
 use App\Registration\Entity\RegistrationGroup;
@@ -98,6 +100,15 @@ final readonly class SeatLedger implements Occupancy
         return (int) $this->connection->fetchOne(
             'SELECT count(*) FROM registration WHERE event_id = ? AND '.self::OCCUPIED,
             [$eventId, self::timestamp($at)],
+        );
+    }
+
+    public function hasEligibleOwnSeat(string $eventId, Participant $user, \DateTimeImmutable $at): bool
+    {
+        return false !== $this->connection->fetchOne(
+            'SELECT 1 FROM registration WHERE event_id = ?
+             AND (participant_id = ? OR normalized_email = ?) AND '.self::OCCUPIED.' LIMIT 1',
+            [$eventId, $user->id, EmailAddress::normalize($user->email), $at->format('Y-m-d H:i:s.uP')],
         );
     }
 
