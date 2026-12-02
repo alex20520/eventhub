@@ -1,16 +1,16 @@
 import { expect, it } from 'vitest'
 
-import { activeNavHref } from './header-nav-links'
+import { activeNavHref, navigation } from '#/navigation/routes'
 
 const links = [
-    { href: '/', label: 'Афиша', relatedPaths: ['/events'] },
-    { href: '/cabinet', label: 'Мои события' },
+    navigation.catalog,
+    navigation.cabinet,
     { href: '/cabinet/settings', label: 'Настройки' },
 ]
 
 it.each([
     ['/', '/'],
-    ['/events/123', '/'],
+    ['/events/123', undefined],
     ['/cabinet/registrations/123', '/cabinet'],
     ['/cabinet/settings/profile', '/cabinet/settings'],
     ['/cabinet-other', undefined],

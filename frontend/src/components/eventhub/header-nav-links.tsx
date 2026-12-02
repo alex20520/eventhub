@@ -6,43 +6,24 @@ import Link from 'next/link'
 import { useSelectedLayoutSegments } from 'next/navigation'
 
 import { localizedPath } from '#/i18n/paths'
+import { activeNavHref } from '#/navigation/routes'
 
 interface NavLink {
     href: string
     label: string
-    relatedPaths?: readonly string[]
-}
-
-export function activeNavHref(pathname: string, links: readonly NavLink[]) {
-    let activeHref: string | undefined
-    let longestMatch = 0
-
-    for (const link of links) {
-        for (const path of [link.href, ...(link.relatedPaths ?? [])]) {
-            if (
-                path.length > longestMatch &&
-                (pathname === path || pathname.startsWith(path + '/'))
-            ) {
-                activeHref = link.href
-                longestMatch = path.length
-            }
-        }
-    }
-
-    return activeHref
 }
 
 export function HeaderNavLinks({
+    className,
     links,
     locale,
-    className,
 }: {
+    className: string
     links: readonly NavLink[]
     locale: Locale
-    className: string
 }) {
     const segments = useSelectedLayoutSegments()
-    const pathname = '/' + segments.filter((segment) => !segment.startsWith('(')).join('/')
+    const pathname = `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`
     const active = activeNavHref(pathname, links)
 
     return links.map(({ href, label }) => (
