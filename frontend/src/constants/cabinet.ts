@@ -1,1 +1,1 @@
-export const CABINET_PAGE_SIZE = 5;
+export const CABINET_PAGE_SIZE = 5

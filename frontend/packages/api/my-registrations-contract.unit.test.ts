@@ -1,3 +1,8 @@
+import type { MyRegistrationEvent } from './codegen/types/MyRegistrationEvent'
+import type { MyRegistrationGroup } from './codegen/types/MyRegistrationGroup'
+import type { MyRegistrationItem } from './codegen/types/MyRegistrationItem'
+import type { MyRegistrationReschedule } from './codegen/types/MyRegistrationReschedule'
+
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { fakeMyRegistrationEvent } from './codegen/faker/createMyRegistrationEvent'
@@ -8,10 +13,6 @@ import { fakeMyRegistrationReschedule } from './codegen/faker/createMyRegistrati
 import { myRegistrationEventSchema } from './codegen/schemas/myRegistrationEventSchema'
 import { myRegistrationGroupSchema } from './codegen/schemas/myRegistrationGroupSchema'
 import { myRegistrationItemSchema } from './codegen/schemas/myRegistrationItemSchema'
-import type { MyRegistrationEvent } from './codegen/types/MyRegistrationEvent'
-import type { MyRegistrationGroup } from './codegen/types/MyRegistrationGroup'
-import type { MyRegistrationItem } from './codegen/types/MyRegistrationItem'
-import type { MyRegistrationReschedule } from './codegen/types/MyRegistrationReschedule'
 
 /** Проверяет, что сгенерированная схема требует именно булев признак авторства. */
 function expectRequiredBooleanAuthorship(
@@ -84,13 +85,16 @@ describe('Контракт последнего переноса в SDK', () => 
         expect(lastReschedule === null || typeof lastReschedule === 'object').toBe(true)
         expect(myRegistrationEventSchema.safeParse(withoutReschedule).success).toBe(false)
         expect(
-            myRegistrationEventSchema.safeParse({ ...withoutReschedule, lastReschedule: null }).success,
+            myRegistrationEventSchema.safeParse({ ...withoutReschedule, lastReschedule: null })
+                .success,
         ).toBe(true)
 
         const reschedule = fakeMyRegistrationReschedule()
         expect(
-            myRegistrationEventSchema.safeParse({ ...withoutReschedule, lastReschedule: reschedule })
-                .success,
+            myRegistrationEventSchema.safeParse({
+                ...withoutReschedule,
+                lastReschedule: reschedule,
+            }).success,
         ).toBe(true)
 
         const { newTimezone, ...withoutTimezone } = reschedule
@@ -104,8 +108,8 @@ describe('Контракт последнего переноса в SDK', () => 
     })
 
     it('публикует lastReschedule как обязательное nullable-поле типа', () => {
-        expectTypeOf<MyRegistrationEvent['lastReschedule']>().toEqualTypeOf<
-            MyRegistrationReschedule | null
-        >()
+        expectTypeOf<
+            MyRegistrationEvent['lastReschedule']
+        >().toEqualTypeOf<MyRegistrationReschedule | null>()
     })
 })

@@ -51,8 +51,9 @@ export function HeaderAccount({ locale }: { locale: Locale }) {
     if (state.status !== 'authenticated') {
         return (
             <Link ref={loginRef} className={`
-                inline-flex h-9.5 shrink-0 items-center justify-center rounded-(--eventhub-radius-pill)
-                border border-border bg-card px-3 text-xs font-bold whitespace-nowrap text-foreground
+                inline-flex h-9.5 shrink-0 items-center justify-center
+                rounded-(--eventhub-radius-pill) border border-border bg-card px-3 text-xs font-bold
+                whitespace-nowrap text-foreground
                 hover:border-input hover:bg-(--neutral-soft)
                 md:h-10.5 md:px-4 md:text-sm
             `} href={localizedPath(navigation.auth.href, locale)} prefetch={false}>

@@ -17,7 +17,7 @@ import { navigation } from '#/navigation/routes'
 export function SiteHeader({ locale }: { locale: Locale }) {
     const labels = getMessages(locale).shell
     const links = [navigation.catalog, navigation.cabinet].map((link) => ({
-        ...link,
+        href: link.href,
         label: labels[link.labelKey],
     }))
 
@@ -57,12 +57,11 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                     min-[901px]:flex
                 `}>
                     <HeaderNavLinks links={links} locale={locale} className={`
-                                rounded-full px-[13px] py-2.5 text-sm font-semibold
-                                text-muted-foreground
-                                hover:bg-muted hover:text-foreground
-                                aria-[current=location]:bg-secondary
-                                aria-[current=location]:text-secondary-foreground
-                            `} />
+                        rounded-full px-[13px] py-2.5 text-sm font-semibold text-muted-foreground
+                        hover:bg-muted hover:text-foreground
+                        aria-[current=location]:bg-secondary
+                        aria-[current=location]:text-secondary-foreground
+                    `} />
                 </nav>
                 <div className={`
                     ms-auto flex shrink-0 items-center gap-1.5
@@ -91,11 +90,11 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                             border border-border bg-card p-1 shadow-md
                         `}>
                             <HeaderNavLinks links={links} locale={locale} className={`
-                                        rounded-sm px-3 py-2 text-sm font-semibold
-                                        hover:bg-muted
-                                        aria-[current=location]:bg-secondary
-                                        aria-[current=location]:text-secondary-foreground
-                                    `} />
+                                rounded-sm px-3 py-2 text-sm font-semibold
+                                hover:bg-muted
+                                aria-[current=location]:bg-secondary
+                                aria-[current=location]:text-secondary-foreground
+                            `} />
                         </nav>
                     </details>
                 </div>

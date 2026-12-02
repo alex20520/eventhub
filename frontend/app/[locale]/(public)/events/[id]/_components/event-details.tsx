@@ -57,6 +57,7 @@ function EventClassification({ city, topic }: Pick<EventView, 'city' | 'topic'>)
 }
 
 export function EventDetails({ locale, unpublished = false, ...event }: EventDetailsProps) {
+    const speakers = event.speakers ?? []
     const labels = getMessages(locale)
     const start = new Date(event.startsAt)
     const dateParts = getCalendarDateParts(start, locale, event.timezone)
@@ -231,7 +232,7 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                             />
                         </section>
                     ) : null}
-                    {event.speakers?.length ? (
+                    {speakers.length > 0 ? (
                         <section aria-labelledby="event-speakers">
                             <h2 className={`
                                 mb-4.5 font-display text-section-mobile
@@ -243,7 +244,7 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                                 grid gap-4
                                 md:grid-cols-2
                             `}>
-                                {event.speakers.map((speaker) => (
+                                {speakers.map((speaker) => (
                                     <li key={`${speaker.sourceId}:${speaker.position}`} className={`
                                         flex min-w-0 items-center gap-3.5 rounded-md border
                                         border-border bg-card p-4

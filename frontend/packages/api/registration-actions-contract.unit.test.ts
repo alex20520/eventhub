@@ -9,6 +9,7 @@ import { registrationPayActionSchema } from './codegen/schemas/registrationPayAc
 describe('Прогноз отмены в generated SDK', () => {
     it('генерирует суммы продолжения оплаты в пределах схемы SDK', () => {
         const faker = new Faker({ locale: en, seed: 65 })
+
         for (let i = 0; i < 128; i++) {
             registrationPayActionSchema.parse(fakeRegistrationPayAction({ faker }))
         }
@@ -26,7 +27,8 @@ describe('Прогноз отмены в generated SDK', () => {
             paymentStatusUrl:
                 '/api/v1/registration-groups/00000000-0000-4000-8000-000000000001/payment-status',
         }
-        expect(registrationPayActionSchema.parse(action)).toEqual(action)
+        expect(registrationPayActionSchema.parse(action)).toStrictEqual(action)
+
         for (const reason of [
             'free',
             'hold_expired',
@@ -35,8 +37,9 @@ describe('Прогноз отмены в generated SDK', () => {
             'awaiting_reconciliation',
         ]) {
             const denied = { ...action, allowed: false, reason }
-            expect(registrationPayActionSchema.parse(denied)).toEqual(denied)
+            expect(registrationPayActionSchema.parse(denied)).toStrictEqual(denied)
         }
+
         for (const amountMinor of [Number.MAX_SAFE_INTEGER + 1, -1, '1.5']) {
             expect(registrationPayActionSchema.safeParse({ ...action, amountMinor }).success).toBe(
                 false,
@@ -59,7 +62,7 @@ describe('Прогноз отмены в generated SDK', () => {
                 cutoffAt: '2030-01-16T11:45:00.250000+00:00',
                 financialConsequence: consequence,
             }
-            expect(registrationCancelActionSchema.parse(action)).toEqual(action)
+            expect(registrationCancelActionSchema.parse(action)).toStrictEqual(action)
         },
     )
 
@@ -70,7 +73,7 @@ describe('Прогноз отмены в generated SDK', () => {
             cutoffAt: '2030-01-16T11:45:00.000000+00:00',
             financialConsequence: null,
         }
-        expect(registrationCancelActionSchema.parse(blocked)).toEqual(blocked)
+        expect(registrationCancelActionSchema.parse(blocked)).toStrictEqual(blocked)
         const { cutoffAt: _cutoffAt, ...withoutCutoff } = blocked
         expect(registrationCancelActionSchema.safeParse(withoutCutoff).success).toBe(false)
         const { financialConsequence: _consequence, ...withoutConsequence } = blocked

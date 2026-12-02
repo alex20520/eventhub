@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
             throw new Error('event_unavailable')
         }
 
-        const data = result.data
+        const { data } = result
 
         if (data.status === 'unpublished') {
             throw new Error('event_unpublished')

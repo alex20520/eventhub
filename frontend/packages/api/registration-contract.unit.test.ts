@@ -38,9 +38,7 @@ describe('Контракт регистрации в SDK', () => {
         let requests = 0
         const client = createClient({
             fetch: async (url, init) => {
-                expect(String(url)).toContain(
-                    `/api/v1/registrations/${registrationId}/cancellation`,
-                )
+                expect(url).toContain(`/api/v1/registrations/${registrationId}/cancellation`)
                 expect(init?.method).toBe('POST')
                 expect(init?.body).toBeUndefined()
                 const headers = new Headers(init?.headers)

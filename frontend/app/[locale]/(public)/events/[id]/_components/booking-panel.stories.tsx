@@ -28,7 +28,10 @@ export const Open: Story = {
     play: async ({ canvas }) => {
         await expect(canvas.getByText('7 свободно')).toBeVisible()
         await expect(canvas.getByText('из 800')).toBeVisible()
-        await expect(canvas.getByRole('link', { name: 'Записаться' })).toHaveAttribute('href', '/ru/events/1/registration')
+        await expect(canvas.getByRole('link', { name: 'Записаться' })).toHaveAttribute(
+            'href',
+            '/ru/events/1/registration',
+        )
         await expect(canvas.getByRole('link', { name: 'Записать коллег' })).toBeVisible()
     },
 }

@@ -30,8 +30,8 @@ describe('Финансовое состояние отмены в generated SDK'
             payments: [payment],
             refunds: [],
         }
-        expect(cancellationFinancialSchema.parse(absent).payments).toEqual([])
-        expect(cancellationFinancialSchema.parse(unknown).payments[0]).toEqual(payment)
+        expect(cancellationFinancialSchema.parse(absent).payments).toStrictEqual([])
+        expect(cancellationFinancialSchema.parse(unknown).payments[0]).toStrictEqual(payment)
         expect(cancellationFinancialSchema.safeParse({ ...unknown, payments: null }).success).toBe(
             false,
         )
@@ -73,7 +73,7 @@ describe('Финансовое состояние отмены в generated SDK'
                 },
             ],
         }
-        expect(cancellationFinancialSchema.parse(state)).toEqual(state)
+        expect(cancellationFinancialSchema.parse(state)).toStrictEqual(state)
     })
 
     it('отсутствие отмены передаётся явными null в чтениях', () => {
@@ -103,7 +103,7 @@ describe('Финансовое состояние отмены в generated SDK'
                 },
             },
         }
-        expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
+        expect(myRegistrationGroupSeatSchema.parse(seat)).toStrictEqual(seat)
         const { financial: _financial, ...incomplete } = seat
         expect(myRegistrationGroupSeatSchema.safeParse(incomplete).success).toBe(false)
     })
@@ -139,7 +139,7 @@ describe('Финансовое состояние отмены в generated SDK'
                 },
             },
         }
-        expect(myRegistrationGroupSeatSchema.parse(seat)).toEqual(seat)
+        expect(myRegistrationGroupSeatSchema.parse(seat)).toStrictEqual(seat)
         expect(myRegistrationGroupSeatSchema.safeParse({ ...seat, payment: [] }).success).toBe(
             false,
         )

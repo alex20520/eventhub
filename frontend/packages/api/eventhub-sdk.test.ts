@@ -103,7 +103,11 @@ describe('сгенерированный клиент EventHub', () => {
         })
 
         expect(result.error).toBeUndefined()
-        if (!result.data || !('event' in result.data)) throw new Error('Expected full event')
+
+        if (!result.data || !('event' in result.data)) {
+            throw new Error('Expected full event')
+        }
+
         expect(result.data.event.programmeItems).toStrictEqual(programmeItems)
         expect(Date.parse(result.data.event.programmeItems![0]!.startsAt)).toBe(Date.parse(source))
     })
@@ -210,12 +214,12 @@ describe('сгенерированный клиент EventHub', () => {
         expect(result.error).toBeUndefined()
         expect(result.data).toStrictEqual(unpublished)
 
-        if (result.data && 'event' in result.data) {
-            expect(result.data.event.sourceId).toBe(event.event.sourceId)
-            expect(result.data.status).toBe('unpublished')
-        } else {
+        if (!result.data || !('event' in result.data)) {
             throw new Error('Expected full event details')
         }
+
+        expect(result.data.event.sourceId).toBe(event.event.sourceId)
+        expect(result.data.status).toBe('unpublished')
     })
 
     it.each([

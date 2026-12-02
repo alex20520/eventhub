@@ -4,9 +4,11 @@ export function handleOwnEventBooking(request, response, url) {
     if (!/^\/api\/v1\/me\/events\/[^/]+\/registration$/.test(url.pathname)) {
         return false
     }
+
     const token = request.headers.authorization?.replace(/^Bearer /, '')
     const status = token === 'cabinet-own-pending' ? 'pending_payment' : 'confirmed'
     const hasSeat = token === 'cabinet-own-confirmed' || token === 'cabinet-own-pending'
+
     if (token === 'cabinet-own-error') {
         response.statusCode = 503
         response.end(JSON.stringify({ error: { message: 'private@example.test' } }))

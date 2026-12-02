@@ -47,11 +47,13 @@ it('публикует EventHub getEvent с типизированным усп�
     })
 
     expectTypeOf(result.data).toEqualTypeOf<EventResponse | EventUnpublished>()
+
     if ('event' in result.data) {
         expectTypeOf(result.data).toEqualTypeOf<EventResponse>()
     } else {
         expectTypeOf(result.data).toEqualTypeOf<EventUnpublished>()
     }
+
     expectTypeOf(result.error).toEqualTypeOf<undefined>()
 
     type EventResult = Awaited<ReturnType<typeof getEvent<true>>>

@@ -19,8 +19,8 @@ export interface AuthCodeStep {
 }
 
 type RequestError =
-    | { kind: 'forbidden' }
     | { email: string; kind: 'network' }
+    | { kind: 'forbidden' }
     | { kind: 'rate'; retryAfter: string | null }
 
 export function AuthEmail({

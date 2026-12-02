@@ -47,9 +47,11 @@ describe('Контракт создания оплаты заявки в SDK', (
         }
         const client = createClient({
             fetch: async (url, init) => {
-                expect(String(url)).toContain(`/api/v1/registration-groups/${path.groupId}/payments`)
+                expect(url).toContain(`/api/v1/registration-groups/${path.groupId}/payments`)
                 expect(new Headers(init?.headers).get('idempotency-key')).toBe('retry-key')
-                expect(JSON.parse(String(init?.body))).toStrictEqual({ paymentVersion: 1 })
+                await expect(new Response(init?.body).json()).resolves.toStrictEqual({
+                    paymentVersion: 1,
+                })
                 return Response.json({ error }, { status: 409 })
             },
         })

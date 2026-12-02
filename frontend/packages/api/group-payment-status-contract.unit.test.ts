@@ -12,7 +12,7 @@ function statusResponse(overrides: Record<string, unknown> = {}) {
         groupId,
         eventId: '42',
         paymentVersion: 1,
-        amountMinor: 19800,
+        amountMinor: 19_800,
         currency: 'RUB',
         holdExpiresAt: '2026-11-30T12:15:00+03:00',
         seats: [
@@ -36,7 +36,7 @@ function statusResponse(overrides: Record<string, unknown> = {}) {
             paymentVersion: 1,
             attemptNumber: 1,
             status: 'pending',
-            amountMinor: 19800,
+            amountMinor: 19_800,
             currency: 'RUB',
             holdExpiresAt: '2026-11-30T12:15:00+03:00',
             createdAt: '2026-11-30T12:00:00+03:00',
@@ -129,8 +129,7 @@ describe('Контракт чтения состояния оплаты заяв
         let requestedMethod = ''
         const client = createClient({
             fetch: async (input, init) => {
-                const request =
-                    input instanceof Request ? input : new Request(String(input), init)
+                const request = input instanceof Request ? input : new Request(String(input), init)
                 requestedUrl = request.url
                 requestedMethod = request.method
                 expect(request.headers.get('authorization')).toBe('Bearer token')

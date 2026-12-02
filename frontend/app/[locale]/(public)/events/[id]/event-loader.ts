@@ -20,7 +20,7 @@ export const loadEvent = cache(async (id: string, locale: Locale): Promise<Loade
     try {
         let token = readParticipantSessionToken(await cookies())
         const signal = AbortSignal.timeout(10_000)
-        const read = (credential: string | null) =>
+        const read = async (credential: string | null) =>
             getEvent({
                 client: participantClient(credential ?? undefined),
                 path: { locale, sourceId: id },
@@ -28,6 +28,7 @@ export const loadEvent = cache(async (id: string, locale: Locale): Promise<Loade
             })
 
         let result = await read(token)
+
         if (result.response?.status === 401 && token !== null) {
             token = null
             result = await read(null)
@@ -41,7 +42,7 @@ export const loadEvent = cache(async (id: string, locale: Locale): Promise<Loade
             throw new Error('Could not read event response', { cause: result.error })
         }
 
-        const data = result.data
+        const { data } = result
 
         if (data.status === 'unpublished') {
             return token !== null && 'event' in data
