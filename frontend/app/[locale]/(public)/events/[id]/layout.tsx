@@ -25,7 +25,10 @@ export default async function EventLayout({
         event.availability.canRegister
 
     return (
-        <>
+        <div className={`
+            eventhub-container scroll-mt-20 pt-6 pb-16
+            md:pt-8
+        `} id="event-content" tabIndex={-1}>
             {canRegister ? (
                 <noscript>
                     <a
@@ -40,6 +43,6 @@ export default async function EventLayout({
                 </noscript>
             ) : null}
             {children}
-        </>
+        </div>
     )
 }
