@@ -19,6 +19,38 @@ export const messages = {
             intro: 'Здесь доступны ваши места и заявки, оформленные вами.',
             registration: 'Место участника',
             group: 'Групповая заявка',
+            wholeGroup: 'Вся заявка',
+            reschedule: {
+                title: 'Мероприятие перенесено',
+                previous: 'Прежнее начало',
+                next: 'Новое начало после переноса',
+                conditions:
+                    'Сроки новой отмены определяет актуальная дата мероприятия. Окончательные условия проверяет сервер.',
+            },
+            cancellationSnapshot: {
+                title: 'Сохранённая отмена',
+                cancelledAt: 'Отмена принята',
+                eventStart: 'Начало мероприятия при отмене',
+                window: 'Интервал до начала при отмене',
+                windows: {
+                    at_or_before_24h: 'Не меньше 24 часов',
+                    less_than_24h: 'Меньше 24 часов',
+                },
+                explanation:
+                    'Перенос не меняет основание прежней отмены и не обещает новый возврат. Текущий результат обработки денег показан отдельно.',
+            },
+            eventDetails: {
+                title: 'Мероприятие',
+                startsAt: 'Начало',
+                endsAt: 'Окончание',
+                timezone: 'Часовой пояс мероприятия',
+                unpublishedText:
+                    'Снятие с публикации не меняет статус места, оплаты или возврата. Доступ к полным сведениям проверяется при открытии мероприятия.',
+            },
+            groupDetails: {
+                total: 'Сумма оставшихся мест',
+                participants: 'Участники заявки',
+            },
             unavailable: 'Запись недоступна',
             failed: 'Не удалось загрузить записи. Повторите попытку позже.',
             refreshFailed:
@@ -44,6 +76,26 @@ export const messages = {
             previousPage: 'Предыдущая страница',
             nextPage: 'Следующая страница',
             pagePosition: 'Страница {page} из {pages}',
+            place: {
+                participant: 'Участник',
+                price: 'Стоимость места при оформлении',
+                refund: 'Возврат',
+                refresh: 'Обновить данные места',
+                refreshing: 'Обновляем данные места…',
+                updated: 'Данные места обновлены.',
+                paymentNotRequired: 'Оплата не требуется',
+                paymentUnknown: 'Нет сведений о платеже. Это не подтверждает отсутствие списания.',
+                paymentFailed: 'Попытка оплаты неуспешна',
+                paymentExpired: 'Срок попытки оплаты истёк',
+                paymentShare: 'Суммы оплаты относятся только к этому месту.',
+                reconciliation: 'Проверяем результат оплаты. Итог ещё не установлен.',
+                refundUnknown:
+                    'Нет сведений о возврате. Итог может измениться после сверки оплаты.',
+                refundNotRequired: 'Возврат не требуется',
+                refundFailed: 'Не удалось выполнить возврат',
+                refundPayer:
+                    'Возврат относится только к этому месту и направляется плательщику заявки.',
+            },
         },
         auth: {
             eyebrow: 'Вход без пароля',
@@ -318,6 +370,38 @@ export const messages = {
             intro: 'Your seats and the registrations you created are available here.',
             registration: 'Participant seat',
             group: 'Group registration',
+            wholeGroup: 'Whole registration',
+            reschedule: {
+                title: 'Event rescheduled',
+                previous: 'Previous start',
+                next: 'New start after rescheduling',
+                conditions:
+                    'The current event date determines the deadlines for a new cancellation. The server checks the final conditions.',
+            },
+            cancellationSnapshot: {
+                title: 'Saved cancellation',
+                cancelledAt: 'Cancellation accepted',
+                eventStart: 'Event start at cancellation',
+                window: 'Time before the start at cancellation',
+                windows: {
+                    at_or_before_24h: 'At least 24 hours',
+                    less_than_24h: 'Less than 24 hours',
+                },
+                explanation:
+                    'Rescheduling does not change the basis of the earlier cancellation or promise a new refund. The current financial result is shown separately.',
+            },
+            eventDetails: {
+                title: 'Event',
+                startsAt: 'Starts',
+                endsAt: 'Ends',
+                timezone: 'Event time zone',
+                unpublishedText:
+                    'Unpublishing does not change the seat, payment or refund status. Access to full details is checked when you open the event.',
+            },
+            groupDetails: {
+                total: 'Remaining seats total',
+                participants: 'Registration participants',
+            },
             unavailable: 'Registration unavailable',
             failed: 'Could not load registrations. Please try again later.',
             refreshFailed:
@@ -343,6 +427,26 @@ export const messages = {
             previousPage: 'Previous page',
             nextPage: 'Next page',
             pagePosition: 'Page {page} of {pages}',
+            place: {
+                participant: 'Participant',
+                price: 'Seat price at registration',
+                refund: 'Refund',
+                refresh: 'Refresh seat details',
+                refreshing: 'Refreshing seat details…',
+                updated: 'Seat details updated.',
+                paymentNotRequired: 'Payment is not required',
+                paymentUnknown:
+                    'No payment information. This does not confirm that no charge occurred.',
+                paymentFailed: 'Payment attempt failed',
+                paymentExpired: 'Payment attempt expired',
+                paymentShare: 'Payment amounts cover only this seat.',
+                reconciliation: 'Checking the payment result. The outcome is not yet known.',
+                refundUnknown:
+                    'No refund information. The outcome may change after payment reconciliation.',
+                refundNotRequired: 'Refund is not required',
+                refundFailed: 'Refund failed',
+                refundPayer: 'The refund covers only this seat and goes to the registration payer.',
+            },
         },
         auth: {
             eyebrow: 'Passwordless sign in',

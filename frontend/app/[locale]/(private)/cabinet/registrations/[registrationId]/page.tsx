@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { CabinetPlaceReader } from '@/[locale]/(private)/cabinet/_components/cabinet-place-reader'
 import { readCabinetRoute } from '@/[locale]/(private)/cabinet/_components/cabinet-read'
 import {
     CabinetReadError,
@@ -43,10 +44,14 @@ async function RegistrationRoute({ params }: RegistrationPageProps) {
             returnPath={returnPath}
             title={labels.registration}
         >
-            {result.status === 'ready' ? (
-                <p>{result.data.registration.event.title}</p>
-            ) : (
+            {result.status === 'unavailable' ? (
                 <CabinetReadError locale={locale} status={result.status} />
+            ) : (
+                <CabinetPlaceReader
+                    initialData={result.status === 'ready' ? result.data : undefined}
+                    locale={locale}
+                    registrationId={registrationId}
+                />
             )}
         </CabinetRouteShell>
     )

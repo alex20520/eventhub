@@ -15,6 +15,8 @@ import { localizedPath } from '#/i18n/paths'
 import { registrationLabel, registrationTones } from '#/modules/registration/registration-status'
 import { formatDateTime, getCalendarDateParts } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
+import { CabinetGroupLink } from '@/[locale]/(private)/cabinet/_components/cabinet-group-link'
+import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
 
 const seatStates: Record<MyRegistrationItem['status'], RegistrationState> = {
     pending_payment: 'pendingPayment',
@@ -101,6 +103,10 @@ export function CabinetListCard({ item, locale }: { item: MyRegistrationItem; lo
                         {' · '}
                         <span>{item.participant.email}</span>
                     </p>
+                    {item.isGroupAuthor ? (
+                        <CabinetGroupLink groupId={item.groupId} locale={locale} />
+                    ) : null}
+                    <CabinetReschedule event={item.event} locale={locale} />
                 </div>
                 {item.event.published && (
                     <Link

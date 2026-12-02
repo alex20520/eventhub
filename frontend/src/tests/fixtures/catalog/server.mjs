@@ -45,6 +45,50 @@ function event(locale) {
     }
 }
 
+function handleCabinetEventAccess(request, response, id, locale) {
+    if (id !== 'cabinet-unpublished') {
+        return false
+    }
+
+    // Явные ответы API проверяют передачу общей сессии, а не права Symfony.
+    const token = request.headers.authorization?.replace(/^Bearer /, '')
+    const fullDetails = ['cabinet-event-confirmed', 'cabinet-event-pending'].includes(token)
+    response.end(
+        JSON.stringify(
+            fullDetails
+                ? {
+                      schemaVersion: 1,
+                      status: 'unpublished',
+                      event: {
+                          ...event(locale),
+                          sourceId: id,
+                          title: 'Русское название без перевода',
+                          body: 'Full details allowed by the event API',
+                          startsAt: '2099-12-10T23:30:00Z',
+                          endsAt: null,
+                          timezone: 'Asia/Kamchatka',
+                          availability: {
+                              availableSeats: 0,
+                              canRegister: false,
+                              reason: 'registration_closed',
+                              calculatedAt: '2026-12-02T12:00:00Z',
+                          },
+                      },
+                  }
+                : { schemaVersion: 1, status: 'unpublished' },
+        ),
+    )
+    return true
+}
+
+async function handleParticipantFixture(request, response, url, id, locale) {
+    return (
+        handleOwnEventBooking(request, response, url) ||
+        (await handleCabinetFixture(request, response, url)) ||
+        handleCabinetEventAccess(request, response, id, locale)
+    )
+}
+
 function fixtureDetails(id, locale) {
     const details = event(locale)
     details.sourceId = id
@@ -177,11 +221,7 @@ createServer(async (request, response) => {
     const locale = eventPath?.[1]
     const id = eventPath?.[2] === undefined ? null : decodeURIComponent(eventPath[2])
 
-    if (handleOwnEventBooking(request, response, url)) {
-        return
-    }
-
-    if (await handleCabinetFixture(request, response, url)) {
+    if (await handleParticipantFixture(request, response, url, id, locale)) {
         return
     }
 

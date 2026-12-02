@@ -3,6 +3,7 @@ import { setTimeout } from 'node:timers/promises'
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
 const groupId = '019b1000-0000-7000-8000-000000000004'
+const colleagueId = '019b1000-0000-7000-8000-000000000005'
 const expiresAt = '2099-12-10T12:00:00Z'
 
 function sendError(response, status, code) {
@@ -21,7 +22,7 @@ function sendError(response, status, code) {
 
 function registration(locale, token) {
     const title = locale === 'en' ? 'Cabinet event' : 'Событие кабинета'
-    return {
+    const place = {
         registrationId,
         groupId,
         eventId: 'cabinet-event',
@@ -59,6 +60,136 @@ function registration(locale, token) {
             },
             pay: null,
         },
+    }
+
+    if (token?.startsWith('cabinet-place-')) {
+        applyPlaceState(place, token)
+    }
+
+    if (token?.startsWith('cabinet-event-')) {
+        applyEventAccessState(place, token)
+    }
+
+    if (token === 'cabinet-group-member') {
+        place.isGroupAuthor = false
+    } else if (token?.startsWith('cabinet-group-')) {
+        place.participant = { name: 'Colleague Alpha', email: 'colleague-a@example.test' }
+
+        if (token === 'cabinet-group-paid') {
+            applyPlaceState(place, 'cabinet-place-confirmed')
+            place.isGroupAuthor = true
+            place.payment[0].accountedAt = '2099-12-01T10:00:00Z'
+        }
+    }
+
+    return place
+}
+
+function applyEventAccessState(place, token) {
+    const status = {
+        'cabinet-event-confirmed': 'confirmed',
+        'cabinet-event-pending': 'pending_payment',
+        'cabinet-event-cancelled': 'cancelled',
+        'cabinet-event-expired': 'expired',
+        'cabinet-event-representative': 'confirmed',
+    }[token]
+    place.status = status
+    place.isGroupAuthor = token === 'cabinet-event-representative'
+    place.eventId = 'cabinet-unpublished'
+    place.event = {
+        ...place.event,
+        title: 'Русское название без перевода',
+        url: place.event.url.replace('cabinet-event', place.eventId),
+        startsAt: '2099-12-10T23:30:00Z',
+        timezone: 'Asia/Kamchatka',
+        published: false,
+    }
+
+    if (status === 'pending_payment') {
+        place.holdExpiresAt = '2099-12-10T23:00:00Z'
+        place.amountMinor = 12_500
+        place.currency = 'RUB'
+    }
+
+    if (place.isGroupAuthor) {
+        place.participant = { name: 'Colleague Alpha', email: 'colleague-a@example.test' }
+    }
+}
+
+function registrationGroup(locale, token) {
+    const place = registration(locale, token)
+    const colleague = {
+        ...place,
+        registrationId: colleagueId,
+        participant: { name: 'Colleague Beta', email: 'colleague-b@example.test' },
+    }
+
+    if (token === 'cabinet-group-paid') {
+        applyPlaceState(colleague, 'cabinet-place-refund-failed')
+        colleague.isGroupAuthor = true
+    }
+
+    return {
+        groupId,
+        eventId: place.eventId,
+        isGroupAuthor: true,
+        event: place.event,
+        amountMinor: place.amountMinor,
+        currency: place.currency,
+        holdExpiresAt: place.holdExpiresAt,
+        seats: token?.startsWith('cabinet-group-') ? [place, colleague] : [place],
+    }
+}
+
+function applyPlaceState(place, token) {
+    place.isGroupAuthor = false
+
+    if (token === 'cabinet-place-free') {
+        return
+    }
+
+    place.amountMinor = 12_500
+    place.currency = 'RUB'
+    place.status = 'pending_payment'
+    place.payment = [
+        {
+            paymentId: '019b1000-0000-7000-8000-000000000010',
+            status: 'uncertain',
+            amountMinor: 12_500,
+            currency: 'RUB',
+            capturedAt: null,
+            accountedAt: null,
+            signedSuccessReceivedAt: null,
+            reviewStatus: 'open',
+        },
+    ]
+
+    if (token === 'cabinet-place-expired') {
+        place.status = 'expired'
+    } else if (token === 'cabinet-place-confirmed') {
+        place.status = 'confirmed'
+        place.payment[0].status = 'succeeded'
+        place.payment[0].reviewStatus = 'not_required'
+    } else if (token === 'cabinet-place-refund-failed') {
+        place.status = 'cancelled'
+        place.payment[0].status = 'succeeded'
+        place.payment[0].reviewStatus = 'refund_pending'
+        place.refund = [
+            {
+                refundId: '019b1000-0000-7000-8000-000000000011',
+                paymentId: place.payment[0].paymentId,
+                status: 'failed',
+                reason: 'cancelled_share',
+                amountMinor: 12_500,
+                currency: 'RUB',
+            },
+        ]
+        place.financial = {
+            status: 'refund_failed',
+            reason: null,
+            payments: place.payment,
+            refunds: place.refund,
+        }
     }
 }
 
@@ -185,6 +316,15 @@ async function handleList(response, url, token, locale) {
     )
 }
 
+function handleGroupRead(response, locale, token) {
+    if (token === 'cabinet-group-member') {
+        sendError(response, 404, 'registration_group_not_found')
+        return
+    }
+
+    response.end(JSON.stringify({ group: registrationGroup(locale, token) }))
+}
+
 async function handleRead(response, url, token, match) {
     const [, locale, resource, id] = match
 
@@ -200,22 +340,14 @@ async function handleRead(response, url, token, match) {
         await handleList(response, url, token, locale)
     } else if (resource === 'registrations' && id === registrationId) {
         response.end(JSON.stringify({ registration: registration(locale, token) }))
+    } else if (
+        resource === 'registrations' &&
+        id === colleagueId &&
+        (token === 'cabinet-group-free' || token === 'cabinet-group-paid')
+    ) {
+        response.end(JSON.stringify({ registration: registrationGroup(locale, token).seats[1] }))
     } else if (resource === 'registration-groups' && id === groupId) {
-        const place = registration(locale, token)
-        response.end(
-            JSON.stringify({
-                group: {
-                    groupId,
-                    eventId: place.eventId,
-                    isGroupAuthor: true,
-                    event: place.event,
-                    amountMinor: 0,
-                    currency: null,
-                    holdExpiresAt: null,
-                    seats: [place],
-                },
-            }),
-        )
+        handleGroupRead(response, locale, token)
     } else {
         sendError(
             response,
