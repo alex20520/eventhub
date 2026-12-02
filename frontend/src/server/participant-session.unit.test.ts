@@ -211,15 +211,17 @@ describe('participant session server boundary', () => {
     it('rejects missing cookies without accepting browser Authorization', async () => {
         const response = await readSession(request('GET'))
         expect(response.status).toBe(401)
-        expectCleared(response)
+        expectPrivate(response)
+        expect(response.headers.has('set-cookie')).toBe(false)
         expect(fetch).not.toHaveBeenCalled()
     })
 
-    it('clears an invalid session on 401 without exposing the upstream error', async () => {
+    it('rejects an invalid session on 401 without changing the cookie or exposing the upstream error', async () => {
         vi.mocked(fetch).mockResolvedValue(apiError(401))
         const response = await readSession(request('GET', undefined, { authenticated: true }))
         expect(response.status).toBe(401)
-        expectCleared(response)
+        expectPrivate(response)
+        expect(response.headers.has('set-cookie')).toBe(false)
         await expect(response.json()).resolves.toStrictEqual({ error: { code: 'unauthorized' } })
     })
 

@@ -9,10 +9,7 @@ export const headerIconButtonVariants = cva(`
     variants: {
         variant: {
             default: 'inline-grid border-border bg-card',
-            cabinet: `
-                hidden border-transparent bg-(--poster-lime) text-[#26301a]
-                md:inline-grid
-            `,
+            cabinet: `inline-grid border-transparent bg-(--poster-lime) text-[#26301a]`,
         },
     },
     defaultVariants: {

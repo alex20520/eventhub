@@ -27,14 +27,17 @@ describe('выбор локализованного адреса', () => {
         expect(response.headers.get('cache-control')).toContain('no-store')
     })
 
-    it('сохраняет вложенный путь записи при добавлении локали', async () => {
+    it.each([
+        '/events/one/registration?from=home',
+        '/cabinet?period=past&page=2',
+        '/cabinet/registrations/seat-42',
+        '/cabinet/registration-groups/group-42',
+    ])('сохраняет путь %s при добавлении локали', async (path) => {
         const response = await route(
-            new NextRequest('https://eventhub.test/events/one/registration?from=home', {
+            new NextRequest(`https://eventhub.test${path}`, {
                 headers: { 'accept-language': 'en' },
             }),
         )
-        expect(response.headers.get('location')).toBe(
-            'https://eventhub.test/en/events/one/registration?from=home',
-        )
+        expect(response.headers.get('location')).toBe(`https://eventhub.test/en${path}`)
     })
 })

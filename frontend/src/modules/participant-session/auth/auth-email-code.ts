@@ -6,7 +6,7 @@
  */
 export type EmailCodeRequestResult =
     | { retryAfter: string | null; status: 'rate-limited' }
-    | { status: 'accepted' | 'invalid-email' | 'unavailable' }
+    | { status: 'accepted' | 'forbidden' | 'invalid-email' | 'unavailable' }
 
 function retryAfterSeconds(value: string | null): string | null {
     return value !== null && /^\d+$/.test(value) ? value : null
@@ -24,6 +24,10 @@ export async function requestParticipantEmailCode(email: string): Promise<EmailC
 
         if (response.status === 202) {
             return { status: 'accepted' }
+        }
+
+        if (response.status === 403) {
+            return { status: 'forbidden' }
         }
 
         if (response.status === 422) {

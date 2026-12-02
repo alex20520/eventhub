@@ -224,7 +224,7 @@ it('после потерянного ответа позволяет перей
     expect(request).toHaveBeenCalledTimes(1)
 })
 
-it.each([200, 201, 500, 502])(
+it.each([200, 201, 403, 500, 502])(
     'не считает HTTP %s принятием запроса кода и не показывает тело ответа',
     async (status) => {
         const labels = getMessages('en').auth
@@ -236,7 +236,9 @@ it.each([200, 201, 500, 502])(
         await screen.getByRole('textbox', { name: labels.email }).fill('participant@example.com')
         await screen.getByRole('button', { name: labels.sendCode }).click()
 
-        await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.networkError)
+        await expect
+            .element(screen.getByRole('alert'))
+            .toHaveTextContent(status === 403 ? labels.codeRequestForbidden : labels.networkError)
         await expect.element(screen.getByRole('alert')).not.toHaveTextContent('PRIVATE')
         expect(onContinue).not.toHaveBeenCalled()
     },

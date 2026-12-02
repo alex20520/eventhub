@@ -59,6 +59,18 @@ function boundary(
     )
 }
 
+function serverContent(serverOwner = owner, text = 'Private A') {
+    return (
+        <ParticipantSessionBoundary
+            expectedOwnerUserId={serverOwner}
+            labels={labels}
+            returnPath={returnPath}
+        >
+            <p>{text}</p>
+        </ParticipantSessionBoundary>
+    )
+}
+
 beforeEach(() => {
     sessionStorage.clear()
 })
@@ -183,23 +195,60 @@ it.each(['not-json', 'null', '[]', '{"ownerUserId":42}'])(
     },
 )
 
-it('stops a 401 operation, clears through the fixed handler, and never retries it', async () => {
+it('blocks a 401 operation locally without revoking a newer session or retrying', async () => {
     const saved = saveContext()
     const operation = vi.fn(async () => new Response(null, { status: 401 }))
-    vi.mocked(fetch)
-        .mockResolvedValueOnce(identity())
-        .mockResolvedValueOnce(identity())
-        .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.mocked(fetch).mockResolvedValueOnce(identity()).mockResolvedValueOnce(identity())
     const screen = await render(boundary(operation))
     await screen.getByRole('button', { name: 'Protected action' }).click()
     await expect.element(screen.getByText(labels.sessionExpired)).toBeVisible()
     expect(operation).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenLastCalledWith('/api/participant/session', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        method: 'DELETE',
-    })
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(fetch).mock.calls.every(([, options]) => options?.method !== 'DELETE')).toBe(
+        true,
+    )
     expect(sessionStorage.getItem(participantOperationContextKey)).toBe(saved)
+})
+
+it('hides server A data when the current identity is B, refreshes once and accepts B props only after verification', async () => {
+    vi.mocked(fetch).mockImplementation(async () => identity(otherOwner))
+    const screen = await render(serverContent())
+    await expect.element(screen.getByText(labels.sessionChanged)).toBeVisible()
+    await expect.element(screen.getByText('Private A')).not.toBeInTheDocument()
+    expect(nextRouterMock.refresh).toHaveBeenCalledTimes(1)
+
+    await screen.rerender(serverContent())
+    expect(nextRouterMock.refresh).toHaveBeenCalledTimes(1)
+    await expect.element(screen.getByText('Private A')).not.toBeInTheDocument()
+
+    await screen.rerender(serverContent(otherOwner, 'Private B'))
+    await expect.element(screen.getByText('Private B')).toBeVisible()
+    await expect.element(screen.getByText('Private A')).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(nextRouterMock.refresh).toHaveBeenCalledTimes(1)
+
+    await screen.rerender(serverContent())
+    await expect.element(screen.getByText(labels.sessionChanged)).toBeVisible()
+    await expect.element(screen.getByText('Private A')).not.toBeInTheDocument()
+    expect(nextRouterMock.refresh).toHaveBeenCalledTimes(1)
+})
+
+it('hides both old and new content until a changed server owner prop is verified again', async () => {
+    let resolveRead: (response: Response) => void = () => undefined
+    const pendingRead = new Promise<Response>((resolve) => {
+        resolveRead = resolve
+    })
+    vi.mocked(fetch).mockResolvedValueOnce(identity()).mockReturnValueOnce(pendingRead)
+    const screen = await render(serverContent())
+    await expect.element(screen.getByText('Private A')).toBeVisible()
+    await screen.rerender(serverContent(otherOwner, 'Private B'))
+    await expect.element(screen.getByText(labels.checkingSession)).toBeVisible()
+    await expect.element(screen.getByText('Private A')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Private B')).not.toBeInTheDocument()
+
+    resolveRead(identity(otherOwner))
+    await expect.element(screen.getByText('Private B')).toBeVisible()
+    expect(nextRouterMock.refresh).not.toHaveBeenCalled()
 })
 
 it.each(['expired', 'signedOut'] as const)(

@@ -5,8 +5,8 @@ import { Suspense } from 'react'
 
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
+import { authReturnPath } from '#/modules/participant-session/auth-return'
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
-import { authReturnPath } from '@/[locale]/(public)/auth/_components/auth-return'
 
 export const instant = false
 
@@ -46,7 +46,12 @@ async function LocalizedAuthPage({ searchParams }: AuthPageProps) {
                     <p className="text-xs font-bold tracking-widest text-primary uppercase">
                         {labels.eyebrow}
                     </p>
-                    <ParticipantSessionBoundary labels={labels} returnPath={returnPath} />
+                    <ParticipantSessionBoundary
+                        labels={labels}
+                        reloadAfterVerification={returnPath.split('/')[2] === 'cabinet'}
+                        requireVerification={search.reauth === '1'}
+                        returnPath={returnPath}
+                    />
                     <p className="rounded-md bg-muted p-4 text-sm text-muted-foreground">
                         {labels.privacy}
                     </p>

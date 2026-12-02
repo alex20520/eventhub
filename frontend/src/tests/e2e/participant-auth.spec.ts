@@ -98,7 +98,7 @@ test.describe('participant auth continuation', () => {
         for (const target of [
             'https://evil.example/path',
             '//evil.example/path',
-            '/cabinet',
+            '/cabinet/admin',
             '/en/events/%2e%2e/registration',
             '/en/events/one%2ftwo/registration',
             '/en/registration-groups/group-42/result?success=true&email=person@example.com&token=secret',
@@ -186,11 +186,6 @@ async function mockSessionLifecycle(
             await route.fulfill({
                 status: authenticated ? 200 : 401,
                 contentType: 'application/json',
-                headers: authenticated
-                    ? {}
-                    : {
-                          'Set-Cookie': `${sessionCookie}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
-                      },
                 body: JSON.stringify(
                     authenticated
                         ? { user: { id: nextOwner } }
@@ -206,7 +201,7 @@ async function mockSessionLifecycle(
 
 test.describe('participant session expiry and logout', () => {
     for (const locale of ['ru', 'en'] as const) {
-        test(`401 clears the cookie and requires a fresh same-user login without submission: ${locale}`, async ({
+        test(`401 keeps the cookie and requires a fresh same-user login without submission: ${locale}`, async ({
             context,
             page,
         }) => {
@@ -225,7 +220,9 @@ test.describe('participant session expiry and logout', () => {
             await page.goto(`/${locale}/auth?${new URLSearchParams({ returnTo: target })}`)
             await expect(page.getByText(labels.sessionExpired)).toBeVisible()
             const cookies = await context.cookies()
-            expect(cookies.some((cookie) => cookie.name === sessionCookie)).toBe(false)
+            expect(cookies.find((cookie) => cookie.name === sessionCookie)?.value).toBe(
+                'expired-test-credential',
+            )
             await page.evaluate(
                 ({ key, owner }) => {
                     sessionStorage.setItem(

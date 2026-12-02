@@ -8,9 +8,8 @@ import {
     participantOperationContextKey,
 } from '#/modules/participant-session/operation-context'
 
-// Boundary coverage: real Next handlers + generated Identity SDK, fixture backend.
-// Group GET/checkout/result do not exist yet. These checks do not establish group
-// authorization or private group-page/metadata isolation; task 1.7 stays open.
+// Проверки общей сессии используют Next handlers и generated SDK с backend-фикстурой;
+// они не подтверждают политику доступа к ресурсам реального Symfony.
 test.use({ baseURL: 'http://localhost:3101' })
 
 const baseURL = 'http://localhost:3101'
@@ -39,6 +38,7 @@ async function setSession(context: BrowserContext, token: string) {
 async function expectPrivateResponse(response: APIResponse, status: number, body: unknown) {
     expect(response.status()).toBe(status)
     expect(response.headers()['cache-control']).toBe('no-store')
+    expect(response.headers()['set-cookie']).toBeUndefined()
     expect(await response.json()).toEqual(body)
 }
 
@@ -54,7 +54,95 @@ async function browserSession(page: Page) {
     })
 }
 
+async function browserRegistration(page: Page) {
+    return page.evaluate(async (ownerUserId) => {
+        const response = await fetch('/api/participant/registrations', {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: {
+                'Content-Type': 'application/json',
+                'Idempotency-Key': '7ad4604a-0d82-4b27-bdb0-d5a0f72bc4fc',
+                'X-Participant-Owner-Id': ownerUserId,
+            },
+            body: JSON.stringify({
+                eventId: 'cabinet-event',
+                participants: [{ name: 'Participant A', email: 'cabinet@example.test' }],
+            }),
+        })
+        return {
+            status: response.status,
+            cacheControl: response.headers.get('cache-control'),
+            body: await response.json(),
+        }
+    }, owners[0]?.id ?? '')
+}
+
 test.describe('participant private access boundary', () => {
+    for (const method of ['GET', 'POST'] as const) {
+        test(`late ${method} A 401 cannot erase the cookie established by login B`, async ({
+            context,
+            page,
+        }) => {
+            await setSession(context, method === 'GET' ? 'cabinet-expired' : 'cabinet-owner')
+            await page.goto('/en')
+            let release: () => void = () => undefined
+            let captured: () => void = () => undefined
+            let staleHeaders: Record<string, string> = {}
+            const releaseResponse = new Promise<void>((resolve) => {
+                release = resolve
+            })
+            const responseCaptured = new Promise<void>((resolve) => {
+                captured = resolve
+            })
+            await page.route(
+                method === 'GET'
+                    ? '**/api/participant/session'
+                    : '**/api/participant/registrations',
+                async (route) => {
+                    const response = await route.fetch()
+                    staleHeaders = response.headers()
+                    captured()
+                    await releaseResponse
+                    await route.fulfill({ response })
+                },
+                { times: 1 },
+            )
+
+            const staleRead = method === 'GET' ? browserSession(page) : browserRegistration(page)
+            await responseCaptured
+
+            try {
+                const login = await context.request.post('/api/participant/sessions', {
+                    headers: { Origin: baseURL },
+                    data: { email: 'cabinet-b@example.test', code: '012345' },
+                })
+                expect(login.status()).toBe(201)
+                const cookiesAfterLogin = await context.cookies()
+                expect(cookiesAfterLogin.find(({ name }) => name === sessionCookie)?.value).toBe(
+                    'cabinet-owner-b',
+                )
+            } finally {
+                release()
+            }
+
+            expect(await staleRead).toMatchObject({
+                status: 401,
+                cacheControl: 'no-store',
+                body: { error: { code: 'unauthorized' } },
+            })
+            expect(staleHeaders['set-cookie']).toBeUndefined()
+            const cookiesAfterStaleRead = await context.cookies()
+            expect(cookiesAfterStaleRead.find(({ name }) => name === sessionCookie)?.value).toBe(
+                'cabinet-owner-b',
+            )
+            expect(await browserSession(page)).toMatchObject({
+                status: 200,
+                body: { user: { id: owners[1]?.id, email: 'cabinet-b@example.test' } },
+            })
+        })
+    }
+
     test('independent cookie sessions never share identity responses or cached errors', async ({
         browser,
         context,
@@ -78,7 +166,9 @@ test.describe('participant private access boundary', () => {
                 error: { code: 'unauthorized' },
             })
             const cookies = await other.cookies()
-            expect(cookies.some(({ name }) => name === sessionCookie)).toBe(false)
+            expect(cookies.find(({ name }) => name === sessionCookie)?.value).toBe(
+                'private-expired',
+            )
             await expectPrivateResponse(await context.request.get(sessionPath), 200, {
                 user: { ...owners[0], roles: ['ROLE_PARTICIPANT'] },
                 expiresAt,

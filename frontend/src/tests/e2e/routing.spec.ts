@@ -24,20 +24,27 @@ test('общая оболочка единична, запись остаётс�
     }
 })
 
-test('анонимный кабинет показывает вход перед заглушкой', async ({ page }) => {
+test('анонимный кабинет открывает общий вход с возвратом', async ({ page }) => {
     await page.route('**/api/participant/session', async (route) =>
         route.fulfill({ status: 401, json: { error: { code: 'unauthorized' } } }),
     )
     await page.goto('/en/cabinet')
     await expect(page.getByRole('textbox', { name: 'Email address' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'My events', exact: true })).toHaveCount(0)
-    await expect(page).toHaveURL('/en/cabinet')
+    expect(new URL(page.url()).pathname).toBe('/en/auth')
+    expect(new URL(page.url()).searchParams.get('returnTo')).toBe('/en/cabinet')
 })
 
-test('кабинет открывается после проверки сессии', async ({ page }) => {
-    await page.route('**/api/participant/session', async (route) =>
-        route.fulfill({ json: { user: { id: 'fixture-owner' } } }),
-    )
+test('кабинет открывается после проверки сессии', async ({ context, page }) => {
+    await context.addCookies([
+        {
+            name: 'eventhub-participant-session',
+            value: 'cabinet-owner',
+            url: 'http://localhost:3101',
+            httpOnly: true,
+            sameSite: 'Lax',
+        },
+    ])
     await page.goto('/en/cabinet')
     await expect(page.getByRole('heading', { name: 'My events', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()

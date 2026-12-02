@@ -11,6 +11,7 @@ import { serverEnvironment } from '#/env/server'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { navigation } from '#/navigation/routes'
 import { CatalogHero } from '@/[locale]/(public)/(home)/_components/catalog-hero'
 import { catalogHref, catalogValues } from '@/[locale]/(public)/(home)/_components/catalog-query'
 import { CatalogToolbar } from '@/[locale]/(public)/(home)/_components/catalog-toolbar'
@@ -24,7 +25,12 @@ export async function generateMetadata({ searchParams }: CatalogPageProps): Prom
     const search = await searchParams
     const base = clientEnvironment.NEXT_PUBLIC_FRONT_URL
     const url = new URL(
-        catalogHref(localizedPath('/', locale), search, catalogValues(search), false),
+        catalogHref(
+            localizedPath(navigation.catalog.href, locale),
+            search,
+            catalogValues(search),
+            false,
+        ),
         base,
     ).href
     const title = `${labels.shell.catalog} · EventHub`
@@ -122,7 +128,10 @@ async function LocalizedCatalogPage({ searchParams }: CatalogPageProps) {
                             <p className="max-w-[44ch] text-muted-foreground">
                                 {labels.catalog.emptyHint}
                             </p>
-                            <Link className={buttonVariants()} href={localizedPath('/', locale)}>
+                            <Link
+                                className={buttonVariants()}
+                                href={localizedPath(navigation.catalog.href, locale)}
+                            >
                                 {labels.catalog.reset}
                             </Link>
                         </Card>
@@ -133,7 +142,7 @@ async function LocalizedCatalogPage({ searchParams }: CatalogPageProps) {
                 {(result.data?.items.length ?? 0) > 0 ? (
                     <Link
                         className={buttonVariants({ variant: 'outline', className: 'mt-6' })}
-                        href={localizedPath('/', locale)}
+                        href={localizedPath(navigation.catalog.href, locale)}
                     >
                         {labels.catalog.reset}
                     </Link>

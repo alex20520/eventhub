@@ -4,6 +4,7 @@ import { Button, buttonVariants } from '@repo/core/button'
 import Link from 'next/link'
 
 import { localizedPath } from '#/i18n/paths'
+import { navigation } from '#/navigation/routes'
 import { EventSystemState } from '@/[locale]/(public)/events/[id]/_components/event-system-state'
 
 export default function EventError({
@@ -34,7 +35,7 @@ export default function EventError({
                             className: 'hover:bg-muted',
                             variant: 'outline',
                         })}
-                        href={localizedPath('/cabinet', locale)}
+                        href={localizedPath(navigation.cabinet.href, locale)}
                     >
                         {cabinet}
                     </Link>

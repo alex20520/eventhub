@@ -12,6 +12,7 @@ import { EventArtwork } from '#/modules/events/artwork'
 import { eventArtworkVariant } from '#/modules/events/artwork-variant'
 import { formatEventInterval } from '#/modules/events/interval'
 import { eventPrice } from '#/modules/events/price'
+import { navigation } from '#/navigation/routes'
 import { formatDateTime, getCalendarDateParts } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 import {
@@ -94,7 +95,7 @@ export function EventDetails({ locale, ...event }: EventDetailsProps) {
                 <Link className={`
                     shrink-0
                     hover:underline
-                `} href={localizedPath('/', locale)}>
+                `} href={localizedPath(navigation.catalog.href, locale)}>
                     {labels.shell.catalog}
                 </Link>
                 <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />

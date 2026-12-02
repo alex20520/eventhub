@@ -1,33 +1,100 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
 import type { Messages } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 
 import { AuthFlow } from '#/modules/participant-session/auth/auth-flow'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
 import { useParticipantSessionController } from '#/modules/participant-session/use-participant-session-controller'
 
-/** One cookie-backed boundary for auth and future protected screens. No retries. */
-export function ParticipantSessionBoundary({
-    children,
-    labels,
-    returnPath,
-}: {
+interface ParticipantSessionBoundaryProps {
+    authHref?: string
     children?: ReactNode
+    expectedOwnerUserId?: string
     labels: Messages['auth']
+    loadingFallback?: ReactNode
+    reloadAfterVerification?: boolean
+    requireVerification?: boolean
     returnPath: string
+}
+
+export function ParticipantSessionBoundary(props: ParticipantSessionBoundaryProps) {
+    const refreshedOwners = useRef(new Set<string>())
+    // Новые серверные данные другого владельца требуют новой проверки, даже при сохранённом дереве маршрута.
+    return (
+        <ParticipantSessionContent
+            key={props.expectedOwnerUserId}
+            {...props}
+            refreshedOwners={refreshedOwners}
+        />
+    )
+}
+
+function ParticipantOwnerMismatch({
+    labels,
+    ownerUserId,
+    refreshedOwners,
+}: {
+    labels: Messages['auth']
+    ownerUserId: string
+    refreshedOwners: RefObject<Set<string>>
 }) {
-    const { access, readSession, signOut, state } = useParticipantSessionController()
+    const router = useRouter()
+
+    useEffect(() => {
+        if (refreshedOwners.current.has(ownerUserId)) {
+            return
+        }
+
+        refreshedOwners.current.add(ownerUserId)
+        router.refresh()
+    }, [ownerUserId, refreshedOwners, router])
+
+    return (
+        <div className="grid gap-4">
+            <p role="status">{labels.sessionChanged}</p>
+            <Button type="button" variant="outline" onClick={() => globalThis.location.reload()}>
+                {labels.refreshSession}
+            </Button>
+        </div>
+    )
+}
+
+function ParticipantSessionContent({
+    authHref,
+    children,
+    expectedOwnerUserId,
+    labels,
+    loadingFallback,
+    refreshedOwners,
+    reloadAfterVerification = false,
+    requireVerification = false,
+    returnPath,
+}: ParticipantSessionBoundaryProps & { refreshedOwners: RefObject<Set<string>> }): ReactNode {
+    const { access, readSession, signOut, state } =
+        useParticipantSessionController(requireVerification)
 
     if (state.status === 'loading') {
-        return <p role="status">{labels.checkingSession}</p>
+        return loadingFallback ?? <p role="status">{labels.checkingSession}</p>
     }
 
     if (state.status === 'authenticated') {
+        if (expectedOwnerUserId !== undefined && expectedOwnerUserId !== state.ownerUserId) {
+            return (
+                <ParticipantOwnerMismatch
+                    labels={labels}
+                    ownerUserId={state.ownerUserId}
+                    refreshedOwners={refreshedOwners}
+                />
+            )
+        }
+
         return (
             <ParticipantSessionContext value={access}>
                 <div key={`${state.ownerUserId}:${state.generation}`} className="grid gap-4">
@@ -72,11 +139,18 @@ export function ParticipantSessionBoundary({
             >
                 {statusLabel}
             </p>
-            <AuthFlow
-                labels={labels}
-                returnPath={returnPath}
-                onAuthenticated={async () => (await readSession(true)) !== null}
-            />
+            {authHref !== undefined ? (
+                <Link className="text-primary underline" href={authHref} prefetch={false}>
+                    {labels.eyebrow}
+                </Link>
+            ) : (
+                <AuthFlow
+                    labels={labels}
+                    reloadAfterVerification={reloadAfterVerification}
+                    returnPath={returnPath}
+                    onAuthenticated={async () => (await readSession(true)) !== null}
+                />
+            )}
         </div>
     )
 }

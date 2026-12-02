@@ -18,7 +18,10 @@ export interface AuthCodeStep {
     email: string
 }
 
-type RequestError = { email: string; kind: 'network' } | { kind: 'rate'; retryAfter: string | null }
+type RequestError =
+    | { kind: 'forbidden' }
+    | { email: string; kind: 'network' }
+    | { kind: 'rate'; retryAfter: string | null }
 
 export function AuthEmail({
     focusEmail = false,
@@ -69,6 +72,8 @@ export function AuthEmail({
 
             if (result.status === 'accepted') {
                 onContinue({ email: value.email, accepted: true })
+            } else if (result.status === 'forbidden') {
+                setError({ kind: 'forbidden' })
             } else if (result.status === 'rate-limited') {
                 setError({ kind: 'rate', retryAfter: result.retryAfter })
             } else if (result.status === 'invalid-email') {
@@ -144,7 +149,13 @@ export function AuthEmail({
                     {error !== null ? (
                         <div className="grid gap-2 text-sm" role="alert">
                             <p>
-                                {error.kind === 'rate' ? labels.rateLimited : labels.networkError}
+                                {
+                                    {
+                                        rate: labels.rateLimited,
+                                        forbidden: labels.codeRequestForbidden,
+                                        network: labels.networkError,
+                                    }[error.kind]
+                                }
                             </p>
                             {error.kind === 'rate' && error.retryAfter !== null ? (
                                 <p>{labels.retryAfter.replace('{seconds}', error.retryAfter)}</p>

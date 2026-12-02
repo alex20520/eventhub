@@ -11,6 +11,29 @@ export function isLocale(value: string | null | undefined): value is Locale {
 
 export const messages = {
     ru: {
+        cabinet: {
+            title: 'Мои события',
+            intro: 'Здесь доступны ваши места и заявки, оформленные вами.',
+            registration: 'Место участника',
+            group: 'Групповая заявка',
+            unavailable: 'Запись недоступна',
+            failed: 'Не удалось загрузить записи. Повторите попытку позже.',
+            navigation: 'Навигация кабинета',
+            back: 'В кабинет',
+            loading: 'Загружаем ваши события…',
+            emptyCurrentTitle: 'У вас пока нет предстоящих событий',
+            emptyPastTitle: 'У вас пока нет прошедших событий',
+            emptyCurrentDescription:
+                'Здесь появятся предстоящие события, на которые вы записались с подтверждённым email, и места, оформленные вами.',
+            emptyPastDescription:
+                'Здесь появятся прошедшие события, на которые вы записались с подтверждённым email, и места, оформленные вами.',
+            browseEvents: 'Перейти в афишу',
+            viewPast: 'Прошедшие события',
+            viewCurrent: 'Предстоящие события',
+            emptyPage:
+                'На этой странице нет записей. В этом разделе есть события на других страницах.',
+            firstPage: 'На первую страницу',
+        },
         auth: {
             eyebrow: 'Вход без пароля',
             title: 'Ваши события в одном месте',
@@ -19,6 +42,7 @@ export const messages = {
             emailRequired: 'Укажите email.',
             emailInvalid: 'Укажите корректный email длиной не более 254 символов.',
             sendCode: 'Получить код',
+            codeRequestForbidden: 'Сервер отклонил запрос. Письмо с новым кодом не отправлено.',
             submitting: 'Запрашиваем код…',
             rateLimited: 'Слишком много запросов. Повторите отправку позже.',
             retryAfter: 'Повторите запрос не раньше чем через {seconds} сек.',
@@ -44,6 +68,8 @@ export const messages = {
             signedInTitle: 'Вход выполнен',
             signedIn: 'Сервер подтвердил ваш email. Можно продолжить работу.',
             checkingSession: 'Проверяем сессию…',
+            sessionChanged: 'Сессия изменилась. Обновите страницу для текущего аккаунта.',
+            refreshSession: 'Обновить страницу',
             sessionExpired:
                 'Для продолжения войдите снова. Незавершённые действия не отправлены автоматически.',
             sessionUnavailable:
@@ -186,6 +212,8 @@ export const messages = {
             menu: 'Меню',
             language: 'Язык интерфейса',
             openCabinet: 'Открыть личный кабинет',
+            accountMenu: 'Меню аккаунта',
+            signIn: 'Войти',
             themeToDark: 'Включить тёмную тему',
             themeToLight: 'Включить светлую тему',
         },
@@ -265,6 +293,29 @@ export const messages = {
         },
     },
     en: {
+        cabinet: {
+            title: 'My events',
+            intro: 'Your seats and the registrations you created are available here.',
+            registration: 'Participant seat',
+            group: 'Group registration',
+            unavailable: 'Registration unavailable',
+            failed: 'Could not load registrations. Please try again later.',
+            navigation: 'Account navigation',
+            back: 'Back to my events',
+            loading: 'Loading your events…',
+            emptyCurrentTitle: 'You have no upcoming events yet',
+            emptyPastTitle: 'You have no past events yet',
+            emptyCurrentDescription:
+                'Upcoming events booked with your verified email and seats you booked for others will appear here.',
+            emptyPastDescription:
+                'Past events booked with your verified email and seats you booked for others will appear here.',
+            browseEvents: 'Browse events',
+            viewPast: 'Past events',
+            viewCurrent: 'Upcoming events',
+            emptyPage:
+                'There are no registrations on this page. This period has events on other pages.',
+            firstPage: 'Go to the first page',
+        },
         auth: {
             eyebrow: 'Passwordless sign in',
             title: 'All your events in one place',
@@ -273,6 +324,7 @@ export const messages = {
             emailRequired: 'Enter your email address.',
             emailInvalid: 'Enter a valid email address with no more than 254 characters.',
             sendCode: 'Get a code',
+            codeRequestForbidden: 'The server rejected the request. No new code was sent.',
             submitting: 'Requesting a code…',
             rateLimited: 'Too many requests. Try sending again later.',
             retryAfter: 'Wait at least {seconds} seconds before requesting again.',
@@ -299,6 +351,8 @@ export const messages = {
             signedInTitle: 'You are signed in',
             signedIn: 'The server has verified your email. You can continue.',
             checkingSession: 'Checking your session…',
+            sessionChanged: 'Your session changed. Refresh the page for the current account.',
+            refreshSession: 'Refresh page',
             sessionExpired:
                 'Sign in again to continue. Pending actions have not been submitted automatically.',
             sessionUnavailable:
@@ -447,6 +501,8 @@ export const messages = {
             menu: 'Menu',
             language: 'Interface language',
             openCabinet: 'Open your account',
+            accountMenu: 'Account menu',
+            signIn: 'Sign in',
             themeToDark: 'Switch to dark theme',
             themeToLight: 'Switch to light theme',
         },

@@ -7,6 +7,7 @@ import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { navigation } from '#/navigation/routes'
 
 export function EventUnpublished({ locale }: { locale: Locale }) {
     const labels = getMessages(locale)
@@ -22,12 +23,15 @@ export function EventUnpublished({ locale }: { locale: Locale }) {
             <h1 className="font-display text-3xl">{labels.event.unpublished}</h1>
             <p className="max-w-[44ch] text-muted-foreground">{labels.event.unpublishedText}</p>
             <div className="flex flex-wrap justify-center gap-3">
-                <Link className={buttonVariants()} href={localizedPath('/cabinet', locale)}>
+                <Link
+                    className={buttonVariants()}
+                    href={localizedPath(navigation.cabinet.href, locale)}
+                >
                     {labels.shell.myEvents}
                 </Link>
                 <Link
                     className={buttonVariants({ variant: 'outline' })}
-                    href={localizedPath('/', locale)}
+                    href={localizedPath(navigation.catalog.href, locale)}
                 >
                     {labels.shell.catalog}
                 </Link>

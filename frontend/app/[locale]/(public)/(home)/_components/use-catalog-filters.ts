@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
 
 import { localizedPath } from '#/i18n/paths'
+import { navigation } from '#/navigation/routes'
 import {
     catalogHref,
     catalogValues,
@@ -89,7 +90,7 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
             return
         }
 
-        const href = catalogHref(localizedPath('/', locale), search, next)
+        const href = catalogHref(localizedPath(navigation.catalog.href, locale), search, next)
         setRequestedValues(next)
         startTransition(() => router.push(href, { scroll: false }))
     }

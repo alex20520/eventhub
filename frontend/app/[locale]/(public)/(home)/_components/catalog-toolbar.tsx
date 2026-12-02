@@ -12,6 +12,7 @@ import { useState, useSyncExternalStore } from 'react'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { navigation } from '#/navigation/routes'
 import { editableParams } from '@/[locale]/(public)/(home)/_components/catalog-query'
 import { CatalogShare } from '@/[locale]/(public)/(home)/_components/catalog-share'
 import { ClassificationFilter } from '@/[locale]/(public)/(home)/_components/classification-filter'
@@ -58,7 +59,7 @@ export function CatalogToolbar({
         <>
             <form
                 ref={form}
-                action={localizedPath('/', locale)}
+                action={localizedPath(navigation.catalog.href, locale)}
                 method="get"
                 role="search"
                 aria-busy={pending}

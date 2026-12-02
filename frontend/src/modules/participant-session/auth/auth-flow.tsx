@@ -12,9 +12,11 @@ import { AuthEmail } from '#/modules/participant-session/auth/auth-email'
 export function AuthFlow({
     labels,
     onAuthenticated,
+    reloadAfterVerification = false,
     returnPath,
 }: {
     labels: Messages['auth']
+    reloadAfterVerification?: boolean
     returnPath: string
     onAuthenticated?: () => Promise<boolean>
 }) {
@@ -56,9 +58,15 @@ export function AuthFlow({
                     setCodeStep(null)
                     setEmail('')
                     setAuthenticated(true)
+
                     // The server page passes only an allowed continuation path.
                     // Signing in never submits a registration or payment.
-                    router.replace(returnPath)
+                    if (reloadAfterVerification) {
+                        // Router Cache мог сохранить редирект защищённой страницы до входа.
+                        globalThis.location.replace(returnPath)
+                    } else {
+                        router.replace(returnPath)
+                    }
                 }}
             />
         )

@@ -1,0 +1,109 @@
+import type { Locale } from '#/i18n/messages'
+
+import { isLocale } from '#/i18n/messages'
+import { localizedPath } from '#/i18n/paths'
+import { navigation } from '#/navigation/routes'
+
+import 'server-only'
+
+function cabinetSearch(query: string | undefined): string | null {
+    const search = new URLSearchParams(query)
+
+    for (const [key, value] of search) {
+        const allowed =
+            (key === 'period' && (value === 'current' || value === 'past')) ||
+            (key === 'page' && /^[1-9]\d*$/.test(value) && Number(value) <= 2_147_483_647)
+
+        if (!allowed || search.getAll(key).length !== 1) {
+            return null
+        }
+    }
+    return search.size > 0 ? `?${search}` : ''
+}
+
+function continuationPath(segments: string[]): string | null {
+    const [resource, identifier, screen] = segments
+    const allowedScenario =
+        (resource === 'events' && screen === 'registration') ||
+        (resource === 'registration-groups' && (screen === 'checkout' || screen === 'result')) ||
+        (resource === 'cabinet' &&
+            (identifier === 'registrations' || identifier === 'registration-groups'))
+
+    if (
+        segments.length !== 3 ||
+        resource === undefined ||
+        identifier === undefined ||
+        screen === undefined ||
+        !allowedScenario
+    ) {
+        return null
+    }
+
+    let id: string
+
+    try {
+        id = decodeURIComponent(resource === 'cabinet' ? screen : identifier)
+    } catch {
+        return null
+    }
+
+    if (id === '' || id === '.' || id === '..' || /[\s\p{Cc}/\\%?#@]/u.test(id)) {
+        return null
+    }
+
+    return resource === 'cabinet'
+        ? `/cabinet/${identifier}/${encodeURIComponent(id)}`
+        : `/${resource}/${encodeURIComponent(id)}/${screen}`
+}
+
+/** Разрешены только известные маршруты продолжения без персональных параметров. */
+export function authReturnPath(returnTo: string | string[] | undefined, locale: Locale): string {
+    const fallback = localizedPath(navigation.catalog.href, locale)
+
+    // Next уже декодировал параметр один раз. Повторное декодирование всего пути
+    // могло бы превратить закодированные разделители в другой маршрут.
+    if (
+        typeof returnTo !== 'string' ||
+        !returnTo.startsWith('/') ||
+        returnTo.startsWith('//') ||
+        /[#\\\s\p{Cc}]/u.test(returnTo)
+    ) {
+        return fallback
+    }
+
+    const [pathname = '', query] = returnTo.split('?')
+
+    if (returnTo.split('?').length > 2) {
+        return fallback
+    }
+
+    const segments = pathname.split('/')
+    segments.shift()
+    const prefix = segments[0]
+    const targetLocale = isLocale(prefix) ? prefix : locale
+
+    if (isLocale(prefix)) {
+        segments.shift()
+    }
+
+    if (segments.length === 0 || (segments.length === 1 && segments[0] === '')) {
+        if (query !== undefined) {
+            return fallback
+        }
+        return localizedPath(navigation.catalog.href, targetLocale)
+    }
+
+    if (segments.length === 1 && segments[0] === 'cabinet') {
+        const search = cabinetSearch(query)
+        return search === null
+            ? fallback
+            : localizedPath(`${navigation.cabinet.href}${search}`, targetLocale)
+    }
+
+    if (query !== undefined) {
+        return fallback
+    }
+
+    const path = continuationPath(segments)
+    return path === null ? fallback : localizedPath(path, targetLocale)
+}

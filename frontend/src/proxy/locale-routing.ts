@@ -10,7 +10,11 @@ export const localeRouting: ProxyFn = (request, response) => {
     const { pathname } = request.nextUrl
     const [, prefix] = pathname.split('/')
 
-    if (!/^(?:\/|\/auth|\/cabinet|\/events\/[^/]+(?:\/registration)?)$/.test(pathname)) {
+    if (
+        !/^(?:\/|\/auth|\/cabinet(?:\/(?:registrations|registration-groups)\/[^/]+)?|\/events\/[^/]+(?:\/registration)?)$/.test(
+            pathname,
+        )
+    ) {
         // A single unknown page name otherwise matches [locale] and Next emits
         // its built-in document when the root layout rejects that locale.
         // Select the global 404 without changing the browser URL or redirecting.

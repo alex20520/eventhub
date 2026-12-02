@@ -8,6 +8,10 @@ import {
     reconcileParticipantOperationOwner,
     setParticipantAccessBlock,
 } from '#/modules/participant-session/operation-context'
+import {
+    publishParticipantSession,
+    subscribeParticipantSession,
+} from '#/modules/participant-session/session-sync'
 
 type SessionState =
     | { generation: number; ownerUserId: string; status: 'authenticated' }
@@ -46,13 +50,13 @@ async function ownerPreconditionFailed(response: Response) {
  * sequence are deliberate: they stop an operation that started for a previous identity and never
  * let a stale response restore access.
  */
-export function useParticipantSessionController() {
+export function useParticipantSessionController(requireVerification = false) {
     const [state, setState] = useState<SessionState>({ status: 'loading' })
     const revision = useRef(0)
     const sessionReadSequence = useRef(0)
     const busy = useRef(false)
     const signingOut = useRef(false)
-    const blocked = useRef(false)
+    const blocked = useRef(requireVerification)
 
     const readSession = useCallback(async (afterVerification = false) => {
         if (blocked.current && !afterVerification) {
@@ -73,10 +77,11 @@ export function useParticipantSessionController() {
             }
 
             if (response.status === 401) {
-                // The fixed GET handler deletes the HttpOnly cookie on 401.
+                // Запоздалый GET не меняет cookie: здесь блокируется только доступ вкладки.
                 blocked.current = true
                 setParticipantAccessBlock('expired')
                 setState({ status: 'expired' })
+                publishParticipantSession({ status: 'expired' }, revision)
                 return null
             }
 
@@ -100,6 +105,13 @@ export function useParticipantSessionController() {
                     blocked.current = false
                     setParticipantAccessBlock(null)
                     setState({ status: 'authenticated', ownerUserId, generation: currentRevision })
+
+                    if (afterVerification) {
+                        publishParticipantSession(
+                            { status: 'authenticated', ownerUserId },
+                            revision,
+                        )
+                    }
                     return ownerUserId
                 }
             }
@@ -114,7 +126,17 @@ export function useParticipantSessionController() {
     }, [])
 
     useEffect(() => {
-        const accessBlock = getParticipantAccessBlock()
+        // Шапка и границы страниц скрывают данные одновременно, даже пока DELETE ещё выполняется.
+        const unsubscribe = subscribeParticipantSession(revision, (change) => {
+            revision.current += 1
+            blocked.current = change.status !== 'authenticated'
+            setState(
+                change.status === 'authenticated'
+                    ? { ...change, generation: revision.current }
+                    : change,
+            )
+        })
+        const accessBlock = requireVerification ? 'expired' : getParticipantAccessBlock()
 
         if (accessBlock !== null) {
             blocked.current = true
@@ -124,9 +146,10 @@ export function useParticipantSessionController() {
             void readSession()
         }
         return () => {
+            unsubscribe()
             revision.current += 1
         }
-    }, [readSession])
+    }, [readSession, requireVerification])
 
     const signOut = useCallback(async () => {
         if (signingOut.current) {
@@ -141,6 +164,7 @@ export function useParticipantSessionController() {
         // Only a fresh code verification may remove it.
         setParticipantAccessBlock('revokeUnconfirmed')
         setState({ status: 'loading' })
+        publishParticipantSession({ status: 'loading' }, revision)
 
         let confirmed = false
 
@@ -157,7 +181,9 @@ export function useParticipantSessionController() {
             const status = confirmed ? 'signedOut' : 'revokeUnconfirmed'
             setParticipantAccessBlock(status)
             setState({ status })
+            publishParticipantSession({ status }, revision)
         }
+        return confirmed ? 'signedOut' : 'revokeUnconfirmed'
     }, [])
 
     const runProtected = useCallback(
@@ -209,27 +235,10 @@ export function useParticipantSessionController() {
 
                 if (response.status === 401) {
                     revision.current += 1
-                    const expiredRevision = revision.current
                     blocked.current = true
                     setParticipantAccessBlock('expired')
-                    // Wait for cleanup before offering login: a delayed cookie
-                    // deletion must not overwrite a newly verified session.
-                    setState({ status: 'loading' })
-
-                    // A protected handler must clear its cookie on 401. Also pass
-                    // through the existing fixed revoke handler to drop local access.
-                    try {
-                        await fetch('/api/participant/session', {
-                            ...sessionRequest,
-                            method: 'DELETE',
-                        })
-                    } catch {
-                        // Keep the tab blocked even if cookie deletion is not received.
-                    }
-
-                    if (revision.current === expiredRevision) {
-                        setState({ status: 'expired' })
-                    }
+                    setState({ status: 'expired' })
+                    publishParticipantSession({ status: 'expired' }, revision)
 
                     return null
                 }

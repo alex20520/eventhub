@@ -1,6 +1,8 @@
 import { createServer } from 'node:http'
 import { setTimeout } from 'node:timers/promises'
 
+import { handleCabinetFixture } from './cabinet.mjs'
+
 function event(locale) {
     return {
         sourceId: 'catalog-one',
@@ -112,9 +114,28 @@ function catalogItems(params, item) {
     return [item]
 }
 
+async function catalogListItem(locale, params) {
+    const item = event(locale)
+
+    if (params.get('tag') === 'slow-filter') {
+        await setTimeout(500)
+    }
+
+    if (params.get('query') === 'slow') {
+        item.sourceId = 'catalog-slow'
+    }
+    return item
+}
+
+async function delayedFixtureDetails(id, locale) {
+    if (id === 'catalog-slow') {
+        await setTimeout(2500)
+    }
+    return fixtureDetails(id, locale)
+}
+
 function participantSession(request, response) {
-    // Identity transport fixtures only. There is no group-read API fixture:
-    // resource authorization must be verified against the delivered group API.
+    // Эта фикстура проверяет транспорт Identity, а не авторизацию ресурсов Symfony.
     const token = request.headers.authorization?.replace(/^Bearer /, '')
     const owner = token === 'private-owner-one' ? 'one' : 'two'
     const identity = {
@@ -155,20 +176,16 @@ createServer(async (request, response) => {
     const locale = eventPath?.[1]
     const id = eventPath?.[2] === undefined ? null : decodeURIComponent(eventPath[2])
 
+    if (await handleCabinetFixture(request, response, url)) {
+        return
+    }
+
     if (url.pathname === '/health') {
         response.end('{}')
     } else if (url.pathname === '/api/v1/auth/session') {
         participantSession(request, response)
     } else if (eventPath && id === null) {
-        const item = event(locale)
-
-        if (url.searchParams.get('tag') === 'slow-filter') {
-            await setTimeout(500)
-        }
-
-        if (url.searchParams.get('query') === 'slow') {
-            item.sourceId = 'catalog-slow'
-        }
+        const item = await catalogListItem(locale, url.searchParams)
 
         const items = catalogItems(url.searchParams, item)
         response.end(
@@ -190,14 +207,10 @@ createServer(async (request, response) => {
             'catalog-slow',
         ].includes(id)
     ) {
-        if (id === 'catalog-slow') {
-            await setTimeout(2500)
-        }
-
         response.end(
             JSON.stringify({
                 schemaVersion: 1,
-                event: fixtureDetails(id, locale),
+                event: await delayedFixtureDetails(id, locale),
             }),
         )
     } else if (eventPath && id === 'catalog-error') {

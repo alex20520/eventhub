@@ -198,9 +198,11 @@ export async function handleCreateSession(request: NextRequest) {
         const result = await createParticipantSession(body.data)
 
         const status = result.response?.status
+
         if (status === 401 || status === 422) {
             const parsed = zErrorResponse.safeParse(result.error)
             const code = parsed.data?.error.code
+
             if (code === 'invalid_code' || code === 'invalid_input') {
                 return errorResponse(status, code)
             }
@@ -236,7 +238,7 @@ export async function handleGetSession(request: NextRequest) {
         const result = await getParticipantSession(request.cookies)
 
         if (!result || result.response?.status === 401) {
-            return clearSession(errorResponse(401, 'unauthorized'))
+            return errorResponse(401, 'unauthorized')
         }
 
         if (result.response?.status !== 200 || result.error !== undefined) {
@@ -299,13 +301,13 @@ export async function handleCreateRegistration(request: NextRequest) {
         const token = readParticipantSessionToken(request.cookies)
 
         if (token === null) {
-            return clearSession(errorResponse(401, 'unauthorized'))
+            return errorResponse(401, 'unauthorized')
         }
 
         const session = await getParticipantSessionWithToken(token)
 
         if (session.response?.status === 401) {
-            return clearSession(errorResponse(401, 'unauthorized'))
+            return errorResponse(401, 'unauthorized')
         }
 
         if (session.response?.status !== 200 || session.error !== undefined) {
@@ -319,7 +321,7 @@ export async function handleCreateRegistration(request: NextRequest) {
         const result = await createParticipantRegistration(body.data, rawKey, token)
 
         if (result.response?.status === 401) {
-            return clearSession(errorResponse(401, 'unauthorized'))
+            return errorResponse(401, 'unauthorized')
         }
 
         if (

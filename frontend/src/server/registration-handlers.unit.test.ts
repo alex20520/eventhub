@@ -219,6 +219,8 @@ describe('participant registration server boundary', () => {
         const response = await POST(request())
 
         expect(response.status).toBe(status === 401 ? 401 : 502)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(response.headers.has('set-cookie')).toBe(false)
         expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1)
         expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe(
             'http://backend.example.test/api/v1/auth/session',
@@ -305,12 +307,12 @@ describe('participant registration server boundary', () => {
         },
     )
 
-    it('clears the session and does not call upstream without a cookie', async () => {
+    it('rejects a missing cookie without changing cookies or calling upstream', async () => {
         const response = await POST(request(body, { authenticated: false }))
 
         expect(response.status).toBe(401)
         expect(response.headers.get('cache-control')).toBe('no-store')
-        expect(response.headers.get('set-cookie')).toContain(`${participantSessionCookie}=;`)
+        expect(response.headers.has('set-cookie')).toBe(false)
         expect(vi.mocked(fetch)).not.toHaveBeenCalled()
     })
 
@@ -409,7 +411,7 @@ describe('participant registration server boundary', () => {
         })
     })
 
-    it('clears the cookie on upstream 401 and returns only the safe error', async () => {
+    it('preserves cookies on upstream POST 401 and returns only the safe error', async () => {
         mockBackend(
             Response.json(
                 {
@@ -428,7 +430,7 @@ describe('participant registration server boundary', () => {
 
         expect(response.status).toBe(401)
         expect(response.headers.get('cache-control')).toBe('no-store')
-        expect(response.headers.get('set-cookie')).toContain(`${participantSessionCookie}=;`)
+        expect(response.headers.has('set-cookie')).toBe(false)
         await expect(response.json()).resolves.toStrictEqual({
             error: { code: 'unauthorized' },
         })

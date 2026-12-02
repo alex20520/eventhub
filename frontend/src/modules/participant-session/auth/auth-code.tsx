@@ -14,7 +14,10 @@ import { useForm } from 'react-hook-form'
 import { requestParticipantEmailCode } from '#/modules/participant-session/auth/auth-email-code'
 import { createCodeSchema } from '#/modules/participant-session/auth/auth-validation'
 
-type ResendError = { kind: 'network' } | { kind: 'rate'; retryAfter: string | null }
+type ResendError =
+    | { kind: 'forbidden' }
+    | { kind: 'network' }
+    | { kind: 'rate'; retryAfter: string | null }
 
 export function AuthCode({
     labels,
@@ -140,6 +143,8 @@ export function AuthCode({
                 // A new request replaces the old code. Start with a clean field.
                 reset()
                 codeRef.current?.focus()
+            } else if (result.status === 'forbidden') {
+                setResendError({ kind: 'forbidden' })
             } else if (result.status === 'rate-limited') {
                 setResendError({ kind: 'rate', retryAfter: result.retryAfter })
             } else {
@@ -220,9 +225,13 @@ export function AuthCode({
                     {resendError !== null ? (
                         <div className="grid gap-2 text-sm" role="alert">
                             <p>
-                                {resendError.kind === 'rate'
-                                    ? labels.rateLimited
-                                    : labels.networkError}
+                                {
+                                    {
+                                        rate: labels.rateLimited,
+                                        forbidden: labels.codeRequestForbidden,
+                                        network: labels.networkError,
+                                    }[resendError.kind]
+                                }
                             </p>
                             {resendError.kind === 'rate' && resendError.retryAfter !== null ? (
                                 <p>
