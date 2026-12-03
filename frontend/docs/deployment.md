@@ -30,7 +30,11 @@ curl --fail http://localhost:3000/api/metrics
 
 Для E2E по production-артефакту выполните `node tools/run-standalone-e2e.mjs`: команда собирает
 приложение и запускает Playwright с `PLAYWRIGHT_SERVER_MODE=standalone`. Этот режим использует
-`npm run prod` и не переиспользует работающий development-сервер.
+standalone-сервер с тестовым HTTP ingress на Node.js и серверным секретом; Docker не нужен.
+Он не переиспользует работающий development-сервер. Если 3000 занят, используйте
+`FRONT_PORT=3301 node tools/run-standalone-e2e.mjs`.
+Прямой `npm run prod` подходит для служебных health-проб выше; страницы и participant API
+следует открывать через [настроенный ingress](participant-ingress.md).
 
 ## Dockerfile
 

@@ -9,12 +9,14 @@ describe('добавление служебных заголовков прок�
             headers: {
                 cookie: 'session=active',
                 'x-url': 'https://attacker.example.test/forged',
+                'x-eventhub-ingress-secret': 'private-server-secret',
             },
         })
 
         const response = await injectHeaders(request, NextResponse.next())
 
         expect(response.headers.get('x-middleware-request-cookie')).toBe('session=active')
+        expect(response.headers.has('x-middleware-request-x-eventhub-ingress-secret')).toBe(false)
         expect(response.headers.get('x-middleware-request-x-url')).toBe(
             'https://frontend.example.test/catalog?status=available',
         )

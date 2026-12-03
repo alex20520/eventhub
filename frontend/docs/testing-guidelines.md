@@ -113,14 +113,20 @@ E2E проверяет приложение в Chromium по относител�
 ### Локальная проверка на development server
 
 ```bash
-# Вся E2E suite; Playwright сам поднимет npm run dev
+# Вся E2E suite; Playwright поднимет Next.js и HTTP ingress на Node.js (без Docker)
 npm run test:e2e
 
 # Один файл
 npx playwright test src/tests/e2e/example.spec.ts
 ```
 
-При разработке Playwright использует уже запущенный сервер, если он есть.
+Playwright всегда запускает свой ingress и Next.js с временным серверным секретом.
+Публичные порты — `FRONT_PORT` (по умолчанию 3000) и 3101 для каталога;
+внутренние порты Next.js выбираются автоматически. Если 3000 занят действующим
+стендом, используйте `FRONT_PORT=3301 npm run test:e2e`.
+HTTP-фикстура заменяет source/secret-заголовки, Origin проверяется отдельно.
+Оба процесса слушают только loopback; Docker runner не вызывает.
+Прямой Next.js не переиспользуется и не получает флага отключения защиты.
 
 GitLab CI пока не запускает E2E и production-сборку; его успех не означает успешный production E2E.
 

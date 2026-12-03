@@ -8,6 +8,8 @@ export const injectHeaders: ProxyFn = (request: NextRequest) => {
     const requestHeaders = new Headers(request.headers)
 
     requestHeaders.set('x-url', request.url)
+    // Секрет нужен только проверке ingress, а не обработчикам и BFF rewrite.
+    requestHeaders.delete('x-eventhub-ingress-secret')
 
     return NextResponse.next({
         request: {

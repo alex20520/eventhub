@@ -54,7 +54,11 @@
         ".next/types/**/*.ts",
         ".next/dev/types/**/*.ts",
         ".next/catalog/types/**/*.ts",
-        ".next/catalog/dev/types/**/*.ts"
+        ".next/catalog/dev/types/**/*.ts",
+        ".next/e2e-development/types/**/*.ts",
+        ".next/e2e-development/dev/types/**/*.ts",
+        ".next/e2e-catalog/types/**/*.ts",
+        ".next/e2e-catalog/dev/types/**/*.ts"
     ],
     "exclude": ["node_modules", ".next"]
 }

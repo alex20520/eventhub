@@ -29,13 +29,14 @@ services:
     image: node:24.22.3-alpine
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /app
-    env_file: ./frontend/.env
+    env_file: ${EVENTHUB_FRONTEND_ENV_FILE:-./frontend/.env}
     environment:
       NEXT_PUBLIC_FRONT_URL: ${NEXT_PUBLIC_FRONT_URL:-http://eventhub.127.0.0.1.nip.io:${APP_PORT:-8080}}
       BACK_INTERNAL_URL: http://api:8000
       NEXT_TELEMETRY_DISABLED: "1"
       npm_config_cache: /tmp/npm-cache
       WATCHPACK_POLLING: "true"
+      EVENTHUB_INGRESS_SECRET: ${EVENTHUB_INGRESS_SECRET:?Set EVENTHUB_INGRESS_SECRET in .env}
     volumes:
       - ./frontend:/app
       # Isolate container builds from host .next files and their ownership.
@@ -48,8 +49,6 @@ services:
       frontend-cache-init:
         condition: service_completed_successfully
     command: [./node_modules/.bin/next, dev, --webpack, --hostname, 0.0.0.0]
-    ports:
-      - "${FRONTEND_PORT:-3000}:3000"
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
@@ -59,8 +58,13 @@ services:
 
   proxy:
     image: nginx:stable-alpine
+    environment:
+      EVENTHUB_INGRESS_SECRET: ${EVENTHUB_INGRESS_SECRET:?Set EVENTHUB_INGRESS_SECRET in .env}
+      NGINX_ENVSUBST_FILTER: ^EVENTHUB_INGRESS_SECRET$
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
     volumes:
-      - ./infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
+      - ./infrastructure/19-ingress-secret.sh:/docker-entrypoint.d/19-ingress-secret.sh:ro
     ports:
       - "${APP_PORT:-8080}:80"
     depends_on: [frontend, api, bitrix]
@@ -237,8 +241,6 @@ services:
       PAYMENT_GATEWAY_NOTIFICATION_URL: ${PAYMENT_GATEWAY_NOTIFICATION_URL:-http://api:8000/_internal/payment/notifications}
       COMPOSER_HOME: /tmp/composer
       TRUSTED_PROXY_HOST: proxy
-    ports:
-      - "${API_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy

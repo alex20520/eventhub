@@ -27,6 +27,7 @@ export const localeRouting: ProxyFn = (request, response) => {
             destination.pathname = '/_not-found/unmatched'
             const requestHeaders = new Headers(request.headers)
             requestHeaders.set('x-url', request.url)
+            requestHeaders.delete('x-eventhub-ingress-secret')
             return NextResponse.rewrite(destination, { request: { headers: requestHeaders } })
         }
         return response

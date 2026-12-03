@@ -1,10 +1,17 @@
 import { spawnSync } from 'node:child_process'
 
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+import { e2eBackendUrl } from './e2e-backend-url.mjs'
 
-function runNpmScript(script, environment = process.env) {
-    const result = spawnSync(npmCommand, ['run', script], {
-        env: environment,
+const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const environment = {
+    ...process.env,
+    BACK_INTERNAL_URL: e2eBackendUrl(),
+    NEXT_PUBLIC_FRONT_URL: `http://localhost:${process.env.FRONT_PORT ?? '3000'}`,
+}
+
+function runNpmScript(script, scriptEnvironment = environment, args = []) {
+    const result = spawnSync(npmCommand, ['run', script, ...args], {
+        env: scriptEnvironment,
         stdio: 'inherit',
     })
 
@@ -18,8 +25,12 @@ function runNpmScript(script, environment = process.env) {
 process.exitCode = runNpmScript('build')
 
 if (process.exitCode === 0) {
-    process.exitCode = runNpmScript('test:e2e', {
-        ...process.env,
-        PLAYWRIGHT_SERVER_MODE: 'standalone',
-    })
+    process.exitCode = runNpmScript(
+        'test:e2e',
+        {
+            ...environment,
+            PLAYWRIGHT_SERVER_MODE: 'standalone',
+        },
+        ['--', ...process.argv.slice(2)],
+    )
 }

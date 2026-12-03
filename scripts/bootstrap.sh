@@ -8,6 +8,12 @@ fi
 if [ ! -f .env ]; then cp .env.example .env; fi
 if [ ! -f frontend/.env ]; then cp frontend/.env.example frontend/.env; fi
 if [ ! -f backend/.env ]; then cp backend/.env.example backend/.env; fi
+if ! grep -Eq '^EVENTHUB_INGRESS_SECRET=[a-f0-9]{64}$' .env; then
+    ingress_secret=$(openssl rand -hex 32)
+    sed -i '/^EVENTHUB_INGRESS_SECRET=/d' .env
+    printf '\nEVENTHUB_INGRESS_SECRET=%s\n' "$ingress_secret" >> .env
+    unset ingress_secret
+fi
 compose=(docker compose -f docker-compose.yml -f docker-compose.app.yml)
 "${compose[@]}" config --quiet
 "${compose[@]}" build api bitrix
@@ -37,20 +43,14 @@ fi
 source scripts/published-event-id.sh
 event_id=$(published_event_id "${compose[@]}")
 # Read published ports from Compose so .env and shell overrides are both respected.
-frontend_binding=$("${compose[@]}" port frontend 3000)
-api_binding=$("${compose[@]}" port api 8000)
 bitrix_binding=$("${compose[@]}" port bitrix 80)
 proxy_binding=$("${compose[@]}" port proxy 80)
 mailpit_binding=$("${compose[@]}" port mailpit 8025)
-frontend_port=${frontend_binding##*:}
-api_port=${api_binding##*:}
 bitrix_port=${bitrix_binding##*:}
 proxy_port=${proxy_binding##*:}
 mailpit_port=${mailpit_binding##*:}
 
 printf '\nBootstrap завершён. Адреса сервисов:\n'
-printf '  Сайт:          http://localhost:%s/events/%s\n' "$frontend_port" "$event_id"
-printf '  API:           http://localhost:%s/api/v1/ru/events/%s\n' "$api_port" "$event_id"
 printf '  Админка:       http://localhost:%s/bitrix/admin/\n' "$bitrix_port"
 printf '  Mailpit:       http://localhost:%s\n' "$mailpit_port"
 printf '\nЧерез прокси:\n'

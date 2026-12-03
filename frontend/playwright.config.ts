@@ -14,8 +14,6 @@ if (serverMode !== 'development' && serverMode !== 'standalone') {
     throw new Error(`Unsupported PLAYWRIGHT_SERVER_MODE: ${serverMode}`)
 }
 
-const usesStandaloneServer = serverMode === 'standalone'
-
 /** See https://playwright.dev/docs/test-configuration. */
 export default defineConfig({
     forbidOnly: CI,
@@ -28,6 +26,7 @@ export default defineConfig({
                 '**/event-booking.spec.ts',
                 '**/routing.spec.ts',
                 '**/registration-real.*.spec.ts',
+                '**/participant-ingress.spec.ts',
             ],
             use: { ...devices['Desktop Chrome'] },
         },
@@ -47,11 +46,10 @@ export default defineConfig({
     },
     webServer: [
         {
-            command: usesStandaloneServer ? 'npm run prod' : 'npm run dev',
-            env: { HOSTNAME: '127.0.0.1', PORT: port },
-            reuseExistingServer: !usesStandaloneServer,
+            command: `node tools/run-e2e-ingress.mjs ${serverMode}`,
+            reuseExistingServer: false,
             timeout: 2 * 60 * 1000,
-            url: baseURL,
+            url: `${baseURL}/api/health`,
         },
         {
             command: 'node src/tests/fixtures/catalog/server.mjs',
@@ -59,17 +57,10 @@ export default defineConfig({
             url: 'http://127.0.0.1:4101/health',
         },
         {
-            command: 'npx next dev --webpack',
-            env: {
-                BACK_INTERNAL_URL: 'http://127.0.0.1:4101',
-                HOSTNAME: '127.0.0.1',
-                NEXT_DIST_DIR: '.next/catalog',
-                NEXT_PUBLIC_FRONT_URL: catalogBaseURL,
-                PORT: '3101',
-            },
+            command: 'node tools/run-e2e-ingress.mjs catalog',
             reuseExistingServer: false,
             timeout: 120_000,
-            url: catalogBaseURL,
+            url: `${catalogBaseURL}/api/health`,
         },
     ],
     workers: 4,

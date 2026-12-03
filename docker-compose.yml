@@ -6,7 +6,6 @@ name: eventhub-doubles
 x-node-double: &node-double
   build: ./doubles
   image: eventhub-doubles-node:1.0
-  env_file: .env
   restart: unless-stopped
 
 services:
@@ -14,6 +13,22 @@ services:
     <<: *node-double
     command: ["node", "src/gateway.js"]
     environment:
+      PORT: "${PORT:-}"
+      GATEWAY_SHOP_ID: "${GATEWAY_SHOP_ID:-}"
+      GATEWAY_SECRET: "${GATEWAY_SECRET:-}"
+      GATEWAY_PUBLIC_URL: "${GATEWAY_PUBLIC_URL:-}"
+      GATEWAY_WEBHOOK_URL: "${GATEWAY_WEBHOOK_URL:-}"
+      GATEWAY_PAYMENT_TTL_MINUTES: "${GATEWAY_PAYMENT_TTL_MINUTES:-}"
+      GATEWAY_LATENCY_MAX_MS: "${GATEWAY_LATENCY_MAX_MS:-}"
+      GATEWAY_ERROR_RATE: "${GATEWAY_ERROR_RATE:-}"
+      GATEWAY_TIMEOUT_RATE: "${GATEWAY_TIMEOUT_RATE:-}"
+      GATEWAY_TIMEOUT_COMMIT_RATE: "${GATEWAY_TIMEOUT_COMMIT_RATE:-}"
+      GATEWAY_HANG_SECONDS: "${GATEWAY_HANG_SECONDS:-}"
+      GATEWAY_WEBHOOK_DELAY_MAX_SECONDS: "${GATEWAY_WEBHOOK_DELAY_MAX_SECONDS:-}"
+      GATEWAY_WEBHOOK_LATE_RATE: "${GATEWAY_WEBHOOK_LATE_RATE:-}"
+      GATEWAY_WEBHOOK_LATE_MAX_SECONDS: "${GATEWAY_WEBHOOK_LATE_MAX_SECONDS:-}"
+      GATEWAY_WEBHOOK_DUPLICATE_RATE: "${GATEWAY_WEBHOOK_DUPLICATE_RATE:-}"
+      GATEWAY_WEBHOOK_MAX_ATTEMPTS: "${GATEWAY_WEBHOOK_MAX_ATTEMPTS:-}"
       STATE_FILE: /data/gateway.json
     ports:
       - "${GATEWAY_PORT:-8081}:8080"
@@ -32,6 +47,16 @@ services:
     <<: *node-double
     command: ["node", "src/partner.js"]
     environment:
+      PORT: "${PORT:-}"
+      PARTNER_API_KEY: "${PARTNER_API_KEY:-}"
+      PARTNER_FAST_LATENCY_MAX_MS: "${PARTNER_FAST_LATENCY_MAX_MS:-}"
+      PARTNER_SLOW_RATE: "${PARTNER_SLOW_RATE:-}"
+      PARTNER_SLOW_MAX_SECONDS: "${PARTNER_SLOW_MAX_SECONDS:-}"
+      PARTNER_ERROR_RATE: "${PARTNER_ERROR_RATE:-}"
+      PARTNER_TIMEOUT_RATE: "${PARTNER_TIMEOUT_RATE:-}"
+      PARTNER_TIMEOUT_COMMIT_RATE: "${PARTNER_TIMEOUT_COMMIT_RATE:-}"
+      PARTNER_HANG_SECONDS: "${PARTNER_HANG_SECONDS:-}"
+      PARTNER_DUPLICATE_RATE: "${PARTNER_DUPLICATE_RATE:-}"
       STATE_FILE: /data/partner.json
     ports:
       - "${PARTNER_PORT:-8082}:8080"
@@ -78,6 +103,17 @@ services:
   mail-chaos:
     <<: *node-double
     command: ["node", "src/mail-chaos.js"]
+    environment:
+      TOXIPROXY_URL: "${TOXIPROXY_URL:-}"
+      MAIL_PROXY_NAME: "${MAIL_PROXY_NAME:-}"
+      MAIL_PROXY_LISTEN: "${MAIL_PROXY_LISTEN:-}"
+      MAIL_PROXY_UPSTREAM: "${MAIL_PROXY_UPSTREAM:-}"
+      MAIL_SLOW_RATE: "${MAIL_SLOW_RATE:-}"
+      MAIL_SLOW_LATENCY_MS: "${MAIL_SLOW_LATENCY_MS:-}"
+      MAIL_SLOW_JITTER_MS: "${MAIL_SLOW_JITTER_MS:-}"
+      MAIL_OUTAGE_RATE: "${MAIL_OUTAGE_RATE:-}"
+      MAIL_OUTAGE_CHECK_SECONDS: "${MAIL_OUTAGE_CHECK_SECONDS:-}"
+      MAIL_OUTAGE_SECONDS: "${MAIL_OUTAGE_SECONDS:-}"
     depends_on:
       - toxiproxy
 
