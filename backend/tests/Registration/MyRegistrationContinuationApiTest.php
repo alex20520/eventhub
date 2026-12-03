@@ -154,7 +154,10 @@ final class MyRegistrationContinuationApiTest extends WebTestCase
             self::assertSame(1, $list['pagination']['totalItems']);
             self::assertNull($list['items'][0]['actions']['pay']);
             $this->client->request('GET', $seat['event']['url']);
-            self::assertSame(404, $this->client->getResponse()->getStatusCode(), 'Доступ к снятому событию определяет каталог.');
+            self::assertResponseStatusCodeSame(200);
+            $details = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame('unpublished', $details['status']);
+            self::assertSame($this->eventId, $details['event']['sourceId']);
         }
         foreach (['/api/v1/ru/me/registration-groups/', '/api/v1/registration-groups/'] as $prefix) {
             $this->client->request('GET', $prefix.$this->groupId.('/api/v1/registration-groups/' === $prefix ? '/payment-status' : ''));
