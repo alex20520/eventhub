@@ -356,3 +356,149 @@ describe('Чтение и обновление результата', () => {
         },
     )
 })
+
+describe.each(['ru', 'en'] as const)('Истечение и последующий серверный итог: %s', (locale) => {
+    it.each(['confirmed', 'refund_pending'] as const)(
+        'часы не определяют истечение, следующий GET показывает %s, потеря сети сохраняет известный итог без создания заявки',
+        async (outcome) => {
+            const labels = getMessages(locale)
+            const boundary = Date.parse('2030-01-01T10:00:00Z')
+            vi.useFakeTimers({ toFake: ['Date'], now: boundary - 1000 })
+            const pending = snapshot()
+            pending.holdExpiresAt = new Date(boundary).toISOString()
+            const expired = structuredClone(pending)
+            expired.amountMinor = 0
+            expired.seats[0]!.effectiveStatus = 'expired'
+            const resolved = structuredClone(expired)
+            resolved.payment = {
+                paymentId: '019b1000-0000-7000-8000-000000000005',
+                paymentVersion: 1,
+                attemptNumber: 1,
+                status: 'succeeded',
+                amountMinor: 100,
+                currency: 'RUB',
+                holdExpiresAt: pending.holdExpiresAt,
+                createdAt: new Date(boundary - 60_000).toISOString(),
+                capturedAt: new Date(boundary + 1000).toISOString(),
+                accountedAt: new Date(boundary + 2000).toISOString(),
+                signedSuccessReceivedAt: new Date(boundary + 2000).toISOString(),
+                reviewStatus: outcome === 'refund_pending' ? 'refund_pending' : 'not_required',
+                refundedAmountMinor: 0,
+                pendingRefundAmountMinor: outcome === 'refund_pending' ? 100 : 0,
+            }
+
+            if (outcome === 'confirmed') {
+                resolved.seats[0]!.status = 'confirmed'
+                resolved.seats[0]!.effectiveStatus = 'confirmed'
+            }
+
+            let current = pending
+            let offline: 'group' | 'status' | null = null
+            let completeStatus!: (response: Response) => void
+            let waitForStatus = false
+            const request = vi.fn<typeof fetch>(async (url) => {
+                const statusRequest = typeof url === 'string' && url.endsWith('/payment-status')
+
+                if (offline === (statusRequest ? 'status' : 'group')) {
+                    throw new TypeError('Failed to fetch')
+                }
+
+                if (url === `/api/participant/registration-groups/${groupId}?locale=${locale}`) {
+                    return groupResponse()
+                }
+
+                if (url === `/api/participant/registration-groups/${groupId}/payment-status`) {
+                    if (waitForStatus) {
+                        return new Promise<Response>((resolve) => {
+                            completeStatus = resolve
+                        })
+                    }
+
+                    return Response.json(current)
+                }
+
+                throw new Error('Unexpected result request')
+            })
+            vi.stubGlobal('fetch', request)
+            const screen = await render(reader(locale))
+            const seats = page.getByRole('region', { name: labels.registration.seatStatus })
+            const refresh = page.getByRole('button', { name: labels.paymentResult.refresh })
+            await expect
+                .element(seats.getByText(labels.registration.pendingPayment, { exact: true }))
+                .toBeVisible()
+            vi.setSystemTime(boundary + 1000)
+            await expect
+                .element(seats.getByText(labels.registration.reservationExpired, { exact: true }))
+                .not.toBeInTheDocument()
+
+            current = expired
+            waitForStatus = true
+            await refresh.click()
+            await expect.poll(() => request.mock.calls.length).toBe(4)
+            await expect
+                .element(seats.getByText(labels.registration.pendingPayment, { exact: true }))
+                .toBeVisible()
+            completeStatus(Response.json(current))
+            waitForStatus = false
+            await expect
+                .element(seats.getByText(labels.registration.reservationExpired, { exact: true }))
+                .toBeVisible()
+            await expect.element(page.getByText(labels.paymentResult.expiredHint)).toBeVisible()
+            await expect
+                .element(page.getByRole('link', { name: labels.paymentResult.openCheckout }))
+                .not.toBeInTheDocument()
+
+            offline = 'group'
+            await refresh.click()
+            await expect
+                .element(page.getByRole('alert'))
+                .toHaveTextContent(labels.paymentResult.failed)
+            await expect
+                .element(seats.getByText(labels.registration.reservationExpired, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(page.getByText(labels.paymentResult.refundPending))
+                .not.toBeInTheDocument()
+
+            offline = null
+            current = resolved
+            await refresh.click()
+            const resultLabel =
+                outcome === 'confirmed'
+                    ? labels.registration.confirmed
+                    : labels.paymentResult.refundPending
+            await expect.element(page.getByText(resultLabel, { exact: true })).toBeVisible()
+            await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+
+            expect(page.getByText(labels.paymentResult.expiredHint).elements()).toHaveLength(
+                outcome === 'confirmed' ? 0 : 1,
+            )
+            expect(
+                seats.getByText(labels.registration.confirmed, { exact: true }).elements(),
+            ).toHaveLength(outcome === 'confirmed' ? 1 : 0)
+            expect(
+                seats.getByText(labels.registration.reservationExpired, { exact: true }).elements(),
+            ).toHaveLength(outcome === 'confirmed' ? 0 : 1)
+
+            offline = 'status'
+            await refresh.click()
+            await expect
+                .element(page.getByRole('alert'))
+                .toHaveTextContent(labels.paymentResult.failed)
+            await expect.element(page.getByText(resultLabel, { exact: true })).toBeVisible()
+            await expect.element(page.getByText(groupId, { exact: true })).toBeVisible()
+            expect(request).toHaveBeenCalledTimes(9)
+            await expect
+                .element(page.getByText(labels.paymentResult.paymentSucceeded, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(page.getByText(resolved.payment.paymentId, { exact: true }))
+                .toBeVisible()
+            expect(request.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
+            await expect
+                .element(page.getByText(labels.paymentResult.paymentFailed, { exact: true }))
+                .not.toBeInTheDocument()
+            await screen.unmount()
+        },
+    )
+})

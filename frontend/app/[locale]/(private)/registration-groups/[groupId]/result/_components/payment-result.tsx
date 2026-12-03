@@ -25,6 +25,7 @@ export function PaymentResult({
     }
     const groupPath = `/registration-groups/${encodeURIComponent(snapshot.groupId)}`
     const confirmed = snapshot.seats.some((seat) => seat.effectiveStatus === 'confirmed')
+    const expired = snapshot.seats.some((seat) => seat.effectiveStatus === 'expired')
     const showCheckout = snapshot.seats.some(
         (seat) => seat.effectiveStatus === 'pending_payment' && BigInt(seat.amountMinor) > 0n,
     )
@@ -34,6 +35,7 @@ export function PaymentResult({
             <p>
                 {labels.registration.groupId}: <code>{snapshot.groupId}</code>
             </p>
+            {expired ? <p>{labels.paymentResult.expiredHint}</p> : null}
             <section aria-label={labels.registration.seatStatus} className="grid min-w-0 gap-4">
                 <h2 className="font-display text-2xl">{labels.registration.seatStatus}</h2>
                 <ul className="grid min-w-0 gap-4">
@@ -124,9 +126,23 @@ function ResultPayment({ locale, snapshot }: { locale: Locale; snapshot: Payment
                         {payment.reviewStatus === 'open' ? (
                             <p>{labels.cabinet.place.reconciliation}</p>
                         ) : null}
+                        <ResultRefundPending payment={payment} locale={locale} />
                     </>
                 )}
             </Card>
         </section>
     )
+}
+
+function ResultRefundPending({
+    locale,
+    payment,
+}: {
+    locale: Locale
+    payment: NonNullable<PaymentResultSnapshot['payment']>
+}) {
+    const pending =
+        payment.reviewStatus === 'refund_pending' || BigInt(payment.pendingRefundAmountMinor) > 0n
+
+    return pending ? <p>{getMessages(locale).paymentResult.refundPending}</p> : null
 }

@@ -30,6 +30,9 @@ export const messages = {
             paymentApplying:
                 'Результат оплаты ещё применяется. Состояние каждого места показано отдельно.',
             paymentAccounted: 'Оплата учтена сервером.',
+            expiredHint:
+                'Сервер сообщил об истечении брони. После обработки оплаты результат может измениться. Обновите данные, чтобы узнать текущее состояние.',
+            refundPending: 'Возврат денег выполняется. Завершение ещё не подтверждено сервером.',
             emailHint:
                 'Доставка письма может занять время. Состояние места показано по данным сервера и не зависит от получения письма.',
         },
@@ -534,6 +537,9 @@ export const messages = {
             paymentApplying:
                 'The payment result is still being applied. Each seat status is shown separately.',
             paymentAccounted: 'The server has accounted for the payment.',
+            expiredHint:
+                'The server reported that the reservation expired. The result may change after payment processing. Refresh to see the current status.',
+            refundPending: 'A refund is in progress. The server has not confirmed completion yet.',
             emailHint:
                 'Email delivery may take time. Seat status comes from the server and does not depend on receiving an email.',
         },

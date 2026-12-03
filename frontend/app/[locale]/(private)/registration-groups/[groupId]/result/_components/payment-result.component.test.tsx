@@ -199,6 +199,37 @@ describe.each(['ru', 'en'] as const)('Подтверждённый резуль�
             .not.toBeInTheDocument()
     })
 
+    it.each(['review', 'amount'] as const)(
+        'показывает начатый сервером возврат по %s отдельно от истёкших мест и успешного списания',
+        async (source) => {
+            const data = snapshot(true)
+            data.amountMinor = 0
+            data.seats = data.seats.map((seat) => ({
+                ...seat,
+                status: 'pending_payment',
+                effectiveStatus: 'expired',
+            }))
+            data.payment!.reviewStatus = source === 'review' ? 'refund_pending' : 'not_required'
+            data.payment!.pendingRefundAmountMinor =
+                source === 'amount' ? data.payment!.amountMinor : 0
+            await render(<PaymentResult snapshot={data} locale={locale} />)
+            const payment = page.getByRole('region', { name: labels.status.payment })
+            await expect
+                .element(payment.getByText(labels.paymentResult.refundPending, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(payment.getByText(labels.paymentResult.paymentSucceeded, { exact: true }))
+                .toBeVisible()
+            expect(
+                page.getByText(labels.registration.reservationExpired, { exact: true }).elements(),
+            ).toHaveLength(2)
+            await expect.element(page.getByText(labels.paymentResult.expiredHint)).toBeVisible()
+            await expect
+                .element(page.getByText(labels.registration.confirmed, { exact: true }))
+                .not.toBeInTheDocument()
+        },
+    )
+
     it.each(['created', 'uncertain', 'pending', 'failed', 'expired'] as const)(
         'факт попытки %s не меняет серверное состояние места',
         async (status) => {
