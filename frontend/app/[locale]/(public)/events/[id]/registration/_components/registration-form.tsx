@@ -12,9 +12,9 @@ import { RadioGroup, RadioGroupItem } from '@repo/core/radio-group'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 
+import { RegistrationCurrentState } from '@/[locale]/(public)/events/[id]/registration/_components/registration-current-state'
 import { RegistrationParticipantRow } from '@/[locale]/(public)/events/[id]/registration/_components/registration-participant-row'
 import {
-    RegistrationAcceptedNotice,
     RegistrationActiveRecovery,
     RegistrationConflictNotice,
     RegistrationOtherEventNotice,
@@ -280,11 +280,22 @@ export function RegistrationForm({
         return <p role="alert">{labels.ownerChanged}</p>
     }
 
+    let currentGroupId: string | null = null
+
     if (recoveryMode === 'accepted' && recoveryContext?.status === 'accepted') {
+        currentGroupId = recoveryContext.groupId
+    } else if (submission.status === 'success' && submission.recovered) {
+        currentGroupId = submission.response.groupId
+    }
+
+    if (currentGroupId !== null) {
         return (
-            <RegistrationAcceptedNotice
-                groupId={recoveryContext.groupId}
+            <RegistrationCurrentState
+                key={currentGroupId}
+                eventId={eventId}
+                groupId={currentGroupId}
                 labels={labels}
+                locale={locale}
                 storageUnavailable={acceptedStorageWarning}
                 onStartNew={beginNewRegistration}
             />

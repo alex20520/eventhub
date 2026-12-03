@@ -291,7 +291,7 @@ it('offers explicit recovery without posting, then replays the immutable body an
     await screen.getByRole('button', { name: labels.retrySubmission }).click()
 
     await expect.element(screen.getByText('group-recovered', { exact: true })).toBeVisible()
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
     expect(request.mock.calls[0]?.[1]?.body).toBe(
         JSON.stringify({
             eventId: 'event-42',
@@ -491,7 +491,7 @@ it('warns honestly when accepted replacement and cleanup both fail', async () =>
     await screen.getByRole('button', { name: labels.retrySubmission }).click()
     await expect.element(screen.getByText('group-memory-only', { exact: true })).toBeVisible()
     await expect
-        .element(screen.getByRole('alert'))
+        .element(screen.getByText(labels.acceptedStorageUnavailable, { exact: true }))
         .toHaveTextContent(labels.acceptedStorageUnavailable)
     expect(sessionStorage.getItem(participantOperationContextKey)).toContain('Original')
 })
@@ -589,13 +589,16 @@ it('does not post an accepted operation after remount and does not expose saved 
             groupId: 'group-known',
         }),
     )
-    const request = vi.fn<typeof fetch>()
+    const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 503 }))
     vi.stubGlobal('fetch', request)
     const screen = await render(registrationForm(getMessages('en').registration))
 
     await expect.element(screen.getByText('group-known', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('Original', { exact: true })).not.toBeInTheDocument()
-    expect(request).not.toHaveBeenCalled()
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+        '/api/participant/registration-groups/group-known/payment-status',
+        expect.objectContaining({ method: 'GET', cache: 'no-store' }),
+    )
 })
 
 it('warns before POST when sessionStorage is unavailable and requires explicit continuation', async () => {

@@ -4,6 +4,7 @@ import type { SessionCookies } from '#/server/participant-session'
 
 import {
     cancelRegistration,
+    getGroupPaymentStatus,
     getMyActiveEventRegistration,
     getMyRegistration,
     getMyRegistrationGroup,
@@ -82,6 +83,8 @@ export async function getParticipantCabinet({
             getMyRegistration({ client, path: { locale, registrationId } }),
         getRegistrationGroup: async (locale: Locale, groupId: string) =>
             getMyRegistrationGroup({ client, path: { locale, groupId } }),
+        getGroupPaymentStatus: async (groupId: string) =>
+            getGroupPaymentStatus({ client, path: { groupId } }),
         cancelRegistration: async (registrationId: string, idempotencyKey: string) =>
             cancelRegistration({
                 client,

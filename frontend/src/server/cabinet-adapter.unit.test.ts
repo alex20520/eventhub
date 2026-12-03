@@ -12,6 +12,7 @@ import { CABINET_PAGE_SIZE } from '#/constants/cabinet'
 import { getParticipantCabinet } from '#/server/cabinet-adapter'
 import { participantSessionCookie } from '#/server/participant-session'
 import { GET as readOwnEvent } from '@/api/participant/events/[eventId]/registration/route'
+import { GET as readPaymentStatus } from '@/api/participant/registration-groups/[groupId]/payment-status/route'
 import { GET as readGroup } from '@/api/participant/registration-groups/[groupId]/route'
 import { POST as cancel } from '@/api/participant/registrations/[registrationId]/cancellation/route'
 import { GET as readPlace } from '@/api/participant/registrations/[registrationId]/route'
@@ -168,6 +169,33 @@ const operations = [
         body: { registration: { registrationId, status: 'confirmed', holdExpiresAt: null } },
         invoke: async (request: NextRequest) =>
             readOwnEvent(request, { params: Promise.resolve({ eventId: 'event-42' }) }),
+    },
+    {
+        name: 'состояние оплаты группы',
+        method: 'GET',
+        path: `/registration-groups/${groupId}/payment-status`,
+        upstream: `/registration-groups/${groupId}/payment-status`,
+        body: {
+            groupId,
+            eventId: 'event-42',
+            paymentVersion: 1,
+            amountMinor: 0,
+            currency: 'RUB',
+            holdExpiresAt: '2026-01-01T12:15:00Z',
+            seats: [
+                {
+                    registrationId,
+                    status: 'pending_payment',
+                    effectiveStatus: 'expired',
+                    amountMinor: 1000,
+                    currency: 'RUB',
+                },
+            ],
+            payment: null,
+            offer: null,
+        },
+        invoke: async (request: NextRequest) =>
+            readPaymentStatus(request, { params: Promise.resolve({ groupId }) }),
     },
 ]
 

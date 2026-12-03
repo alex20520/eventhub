@@ -278,6 +278,14 @@ export const messages = {
             recoveryAccepted:
                 'Эта заявка уже принята. Создание повторно не выполняется; сохранён только идентификатор заявки.',
             startNewRegistration: 'Начать новую заявку',
+            currentStateTitle: 'Текущее состояние заявки',
+            readingCurrentState: 'Уточняем состояние заявки…',
+            currentStateUnavailable:
+                'Не удалось прочитать текущее состояние заявки. Повторите обновление.',
+            refreshCurrentState: 'Обновить состояние',
+            openApplication: 'Открыть заявку в кабинете',
+            reservationExpired: 'Срок брони истёк',
+            cancelled: 'Отменено',
             acceptedStorageUnavailable:
                 'Идентификатор получен, но сохранить результат в этой вкладке не удалось. Он остаётся доступен только на этой странице.',
             submissionUnavailable:
@@ -726,6 +734,14 @@ export const messages = {
             recoveryAccepted:
                 'This registration was already accepted. Creation will not be repeated; only its registration ID is kept.',
             startNewRegistration: 'Start a new registration',
+            currentStateTitle: 'Current registration state',
+            readingCurrentState: 'Checking the current registration state…',
+            currentStateUnavailable:
+                'Could not read the current registration state. Try refreshing it.',
+            refreshCurrentState: 'Refresh state',
+            openApplication: 'Open the registration in your account',
+            reservationExpired: 'Reservation expired',
+            cancelled: 'Cancelled',
             acceptedStorageUnavailable:
                 'The ID was received, but this tab could not save the accepted result. It remains available only on this page.',
             submissionUnavailable:

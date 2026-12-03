@@ -21,7 +21,12 @@ import { interpretRegistrationError } from '@/[locale]/(public)/events/[id]/regi
 
 type SubmissionState =
     | ({ error: RegistrationErrorInterpretation } & { status: 'error' })
-    | { httpStatus: 200 | 201; response: RegistrationResponse; status: 'success' }
+    | {
+          httpStatus: 200 | 201
+          recovered: boolean
+          response: RegistrationResponse
+          status: 'success'
+      }
     | { status: 'idle' }
     | { status: 'owner-changed' }
     | { status: 'storage-unavailable' }
@@ -233,7 +238,11 @@ export function useRegistrationOperation({
     }
 
     // oxlint-disable-next-line sonarjs/cognitive-complexity
-    async function performSubmission(body: RegistrationCreateRequest, key: string) {
+    async function performSubmission(
+        body: RegistrationCreateRequest,
+        key: string,
+        recovered = false,
+    ) {
         if (inFlight.current) {
             return
         }
@@ -368,7 +377,12 @@ export function useRegistrationOperation({
             )
             clearOperationState()
             setAcceptedStorageWarning(!storedAccepted)
-            setSubmission({ status: 'success', response: result, httpStatus: response.status })
+            setSubmission({
+                status: 'success',
+                response: result,
+                httpStatus: response.status,
+                recovered: recovered || response.status === 200,
+            })
         } finally {
             inFlight.current = false
         }
@@ -425,7 +439,7 @@ export function useRegistrationOperation({
             return
         }
 
-        await performSubmission(operation.body, operation.key)
+        await performSubmission(operation.body, operation.key, true)
     }
 
     function recoverPendingOperation() {

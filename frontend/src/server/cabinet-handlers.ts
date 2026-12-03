@@ -207,6 +207,10 @@ export async function handleGetCabinetRegistrationGroup(request: NextRequest, gr
     )
 }
 
+export async function handleGetGroupPaymentStatus(request: NextRequest, groupId: string) {
+    return handleCabinetRequest(request, async (cabinet) => cabinet.getGroupPaymentStatus(groupId))
+}
+
 export async function handleCancelCabinetRegistration(
     request: NextRequest,
     registrationId: string,

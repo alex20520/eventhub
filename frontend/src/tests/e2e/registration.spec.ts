@@ -10,6 +10,8 @@ test.use({ viewport: { width: 1280, height: 900 } })
 test.setTimeout(60_000)
 
 const owner = { user: { id: 'participant-one' } }
+const groupId = '00000000-0000-4000-8000-000000000042'
+const registrationId = '00000000-0000-4000-8000-000000000043'
 
 function registrationResponse({
     amountMinor,
@@ -19,14 +21,14 @@ function registrationResponse({
     status: 'confirmed' | 'pending_payment'
 }) {
     return {
-        groupId: 'group-fixture-42',
+        groupId,
         eventId: 'catalog-one',
         amountMinor,
         holdExpiresAt: amountMinor === 0 ? null : '2099-12-10T12:00:00Z',
         currency: amountMinor === 0 ? null : 'RUB',
         seats: [
             {
-                registrationId: 'seat-fixture-42',
+                registrationId,
                 participantName: 'First Colleague',
                 status,
                 amountMinor,
@@ -48,6 +50,34 @@ async function mockParticipantApi(
 
     await page.route('**/api/participant/**', async (route) => {
         const request = route.request()
+
+        if (
+            new URL(request.url()).pathname ===
+            `/api/participant/registration-groups/${groupId}/payment-status`
+        ) {
+            await route.fulfill({
+                status: 200,
+                json: {
+                    ...registrationResponse({
+                        amountMinor,
+                        status: amountMinor === 0 ? 'confirmed' : 'pending_payment',
+                    }),
+                    paymentVersion: 1,
+                    seats: [
+                        {
+                            registrationId,
+                            status: 'pending_payment',
+                            effectiveStatus: 'pending_payment',
+                            amountMinor,
+                            currency: 'RUB',
+                        },
+                    ],
+                    payment: null,
+                    offer: null,
+                },
+            })
+            return
+        }
 
         if (request.url().endsWith('/api/participant/session') && request.method() === 'GET') {
             await route.fulfill({
@@ -108,7 +138,7 @@ test('creates a free individual registration and renders server IDs immediately'
         .fill('first@example.com')
     await form.getByRole('button', { name: labels.registration.submit }).click()
 
-    await expect(page.getByText('group-fixture-42')).toBeVisible()
+    await expect(page.getByText(groupId)).toBeVisible()
     expect(registrations).toHaveLength(1)
     expect(registrations[0]).toMatchObject({
         body: {
@@ -142,7 +172,7 @@ test('creates a paid group for colleagues without requiring their accounts', asy
         .fill('second@example.com')
     await form.getByRole('button', { name: labels.registration.submit }).click()
 
-    await expect(page.getByText('group-fixture-42')).toBeVisible()
+    await expect(page.getByText(groupId)).toBeVisible()
     expect(registrations[0]?.body).toEqual({
         eventId: 'catalog-one',
         participants: [
@@ -152,7 +182,7 @@ test('creates a paid group for colleagues without requiring their accounts', asy
     })
 })
 
-test('renders a 200 replay as an immutable creation result', async ({ page }) => {
+test('reads the current state after a 200 replay', async ({ page }) => {
     const labels = getMessages('en')
     const registrations = await mockParticipantApi(page, { status: 200, amountMinor: 1000 })
     await page.goto('/en/events/catalog-one/registration')
@@ -165,7 +195,10 @@ test('renders a 200 replay as an immutable creation result', async ({ page }) =>
         .fill('first@example.com')
     await form.getByRole('button', { name: labels.registration.submit }).click()
 
-    await expect(page.getByText(labels.registration.replayNotice, { exact: true })).toBeVisible()
+    await expect(
+        page.getByText(labels.registration.currentStateTitle, { exact: true }),
+    ).toBeVisible()
+    await expect(page.getByText(labels.registration.pendingPayment, { exact: true })).toBeVisible()
     expect(registrations).toHaveLength(1)
 })
 
@@ -184,7 +217,7 @@ test('does not create an independent operation on double submit', async ({ page 
     await submit.click()
     await expect(submit).toBeDisabled()
     expect(registrations).toHaveLength(1)
-    await expect(page.getByText('group-fixture-42')).toBeVisible()
+    await expect(page.getByText(groupId)).toBeVisible()
 })
 
 test('warns before the request when operation storage is unavailable', async ({ page }) => {
@@ -215,6 +248,6 @@ test('warns before the request when operation storage is unavailable', async ({ 
     ).toBeVisible()
     expect(registrations).toHaveLength(0)
     await form.getByRole('button', { name: labels.registration.continueWithoutRecovery }).click()
-    await expect(page.getByText('group-fixture-42')).toBeVisible()
+    await expect(page.getByText(groupId)).toBeVisible()
     expect(registrations).toHaveLength(1)
 })

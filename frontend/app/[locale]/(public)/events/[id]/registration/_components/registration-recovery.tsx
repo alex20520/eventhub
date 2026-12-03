@@ -5,33 +5,6 @@ import type { Messages } from '#/i18n/messages'
 import { Button } from '@repo/core/button'
 import Link from 'next/link'
 
-/** Stored outcome of this event. No participant data is rendered. */
-export function RegistrationAcceptedNotice({
-    groupId,
-    labels,
-    onStartNew,
-    storageUnavailable,
-}: {
-    groupId: string
-    labels: Messages['registration']
-    storageUnavailable: boolean
-    onStartNew: () => void
-}) {
-    return (
-        <section aria-label={labels.successTitle} className="grid gap-3" role="status">
-            <h2 className="font-display text-xl">{labels.successTitle}</h2>
-            <p>{labels.recoveryAccepted}</p>
-            <p>
-                {labels.groupId}: <code>{groupId}</code>
-            </p>
-            {storageUnavailable ? <p role="alert">{labels.acceptedStorageUnavailable}</p> : null}
-            <Button type="button" variant="outline" onClick={onStartNew}>
-                {labels.startNewRegistration}
-            </Button>
-        </section>
-    )
-}
-
 /** The saved operation belongs to another event: only offer the way back. */
 export function RegistrationOtherEventNotice({
     href,
