@@ -3,6 +3,13 @@ import type { GroupPaymentResponse } from '@repo/api'
 import type { PaymentOperation } from '#/modules/registration/payment-operation'
 import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
 
+export function isCheckoutCancelled(snapshot: Pick<CheckoutSnapshot, 'seats'>) {
+    return (
+        snapshot.seats.length > 0 &&
+        snapshot.seats.every((seat) => seat.effectiveStatus === 'cancelled')
+    )
+}
+
 export function canStartCheckoutPayment(snapshot: CheckoutSnapshot) {
     return (
         snapshot.payAllowed &&

@@ -19,6 +19,7 @@ export const messages = {
             currency: 'Валюта',
             snapshotHint: 'Цены сохранены при записи и не зависят от текущей цены мероприятия.',
             empty: 'В заявке нет оставшихся участников.',
+            cancelled: 'Все места в этой заявке отменены.',
             loading: 'Загружаем состав и сумму заявки…',
             failed: 'Не удалось загрузить актуальные данные заявки. Повторите загрузку.',
             unavailable: 'Заявка недоступна.',
@@ -502,6 +503,7 @@ export const messages = {
             snapshotHint:
                 'Prices were saved at registration and do not depend on the current event price.',
             empty: 'There are no remaining participants in this registration.',
+            cancelled: 'All seats in this registration have been cancelled.',
             loading: 'Loading registration participants and total…',
             failed: 'Could not load current registration data. Please retry.',
             unavailable: 'Registration unavailable.',

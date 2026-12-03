@@ -16,7 +16,10 @@ import { page } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
-import { clearPaymentOperation } from '#/modules/registration/payment-operation'
+import {
+    clearPaymentOperation,
+    savePaymentOperation,
+} from '#/modules/registration/payment-operation'
 import { Checkout } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
 import { CheckoutReader } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-reader'
 import { useCheckoutPayment } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-payment'
@@ -26,7 +29,7 @@ const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const groupPath = `/api/participant/registration-groups/${groupId}`
 
 afterEach(() => {
-    clearPaymentOperation()
+    clearPaymentOperation(ownerUserId, groupId)
     vi.useRealTimers()
     onlineManager.setOnline(true)
 })
@@ -187,6 +190,30 @@ function paidFixture() {
     })
 }
 
+function cancelledFixture(paymentStatus: 'pending' | 'succeeded' = 'pending') {
+    return fixture([seat(2, { status: 'cancelled' }), seat(3, { status: 'cancelled' })], {
+        amountMinor: 0,
+        paymentVersion: 3,
+        holdExpiresAt: deadline,
+        payment: {
+            paymentId: '019b1000-0000-7000-8000-000000000008',
+            paymentVersion: 2,
+            attemptNumber: 1,
+            status: paymentStatus,
+            amountMinor: 20_000,
+            currency: 'RUB',
+            holdExpiresAt: deadline,
+            createdAt: '2029-12-01T10:00:00Z',
+            capturedAt: paymentStatus === 'succeeded' ? '2030-01-01T12:14:30Z' : null,
+            accountedAt: null,
+            signedSuccessReceivedAt: null,
+            reviewStatus: 'not_required',
+            refundedAmountMinor: 0,
+            pendingRefundAmountMinor: 0,
+        },
+    })
+}
+
 function fakeClock(now: number) {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     vi.setSystemTime(now)
@@ -194,6 +221,158 @@ function fakeClock(now: number) {
 
 describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
     const labels = getMessages(locale).checkout
+
+    function expectCancelled(screen: Awaited<ReturnType<typeof render>>) {
+        expect(screen.container.querySelector('code')?.textContent).toBe(groupId)
+        expect(screen.container.textContent).not.toContain('Участник 2')
+        expect(screen.container.textContent).not.toContain('Участник 3')
+        expect(screen.container.textContent).not.toContain(
+            getMessages(locale).registration.confirmed,
+        )
+        expect(screen.container.querySelector('[role="timer"],time')).toBeNull()
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        expect(
+            [...screen.container.querySelectorAll('button')].map((item) => item.textContent),
+        ).toStrictEqual([labels.retry])
+        expect(screen.container.textContent).not.toContain(labels.paymentUnknown)
+        expect(screen.container.textContent).not.toContain(labels.paymentWaiting)
+        expect(screen.container.querySelector('dd')?.textContent?.replaceAll(/\s/g, ' ')).toBe(
+            locale === 'ru' ? '0 ₽' : 'RUB 0',
+        )
+    }
+
+    it('после полной отмены обновляет ту же заявку, убирает оплату и не восстанавливает места', async () => {
+        fakeClock(boundary - 60_000)
+        const data = fixture([seat(2), seat(3)], {
+            holdExpiresAt: deadline,
+            offer: { paymentId: '019b1000-0000-7000-8000-000000000008', redirectUrl },
+        })
+        allowPayment(data)
+        const request = mockReads(data, locale)
+        const screen = await render(checkout(locale))
+        await expect
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .toBeVisible()
+
+        const cancelled = cancelledFixture()
+        // Даже более раннее чтение кабинета не отменяет актуальное состояние платёжного API.
+        request.mockImplementation(async (input) =>
+            Response.json(input === `${groupPath}/payment-status` ? cancelled.status : data.group),
+        )
+        await screen.getByRole('button', { name: labels.retry }).click()
+        await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
+        expectCancelled(screen)
+        await expect
+            .element(
+                screen.getByRole('link', {
+                    name: getMessages(locale).registration.openApplication,
+                }),
+            )
+            .toHaveAttribute('href', `/${locale}/cabinet/registration-groups/${groupId}`)
+
+        await screen.getByRole('button', { name: labels.retry }).click()
+        await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
+        const readsBeforeDeadline = request.mock.calls.length
+        expect(readsBeforeDeadline).toBeGreaterThanOrEqual(6)
+        await vi.advanceTimersByTimeAsync(120_000)
+        expectCancelled(screen)
+        expect(request).toHaveBeenCalledTimes(readsBeforeDeadline)
+        expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
+    })
+
+    it.each(['pageshow', 'focus'] as const)(
+        'возврат из открытого шлюза через %s читает отменённую заявку, даже при успехе платежа',
+        async (eventType) => {
+            fakeClock(boundary - 60_000)
+            const data = fixture([seat(2), seat(3)], {
+                holdExpiresAt: deadline,
+                offer: { paymentId: '019b1000-0000-7000-8000-000000000008', redirectUrl },
+            })
+            allowPayment(data)
+            const request = mockReads(data, locale)
+            const screen = await render(checkout(locale))
+            await expect
+                .element(screen.getByRole('button', { name: labels.continuePayment }))
+                .toBeVisible()
+
+            const cancelled = cancelledFixture('succeeded')
+            const pending = Promise.withResolvers<Response>()
+            request.mockImplementation(async (input) =>
+                input === `${groupPath}/payment-status`
+                    ? pending.promise
+                    : Response.json(cancelled.group),
+            )
+            globalThis.dispatchEvent(
+                eventType === 'pageshow'
+                    ? new PageTransitionEvent('pageshow', { persisted: true })
+                    : new Event('focus'),
+            )
+            await expect.element(screen.getByText(labels.loading)).toBeVisible()
+            expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+            // Соседние события возврата не запускают перекрывающиеся чтения.
+            globalThis.dispatchEvent(new Event('focus'))
+            pending.resolve(Response.json(cancelled.status))
+            await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
+            expectCancelled(screen)
+            expect(request).toHaveBeenCalledTimes(4)
+            expect(request.mock.calls.map(([url]) => url)).toStrictEqual([
+                `${groupPath}?locale=${locale}`,
+                `${groupPath}/payment-status`,
+                `${groupPath}?locale=${locale}`,
+                `${groupPath}/payment-status`,
+            ])
+            expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
+        },
+    )
+
+    it('после перезагрузки с сохранённой попыткой читает полную отмену без восстановления оплаты', async () => {
+        fakeClock(boundary - 60_000)
+        const request = mockReads(cancelledFixture(), locale)
+        expect(
+            savePaymentOperation({
+                version: 1,
+                ownerUserId,
+                groupId,
+                paymentVersion: 2,
+                key: '019b1000-0000-7000-8000-000000000009',
+            }),
+        ).toBe(true)
+        const first = await render(checkout(locale))
+        await expect.element(first.getByText(labels.cancelled)).toBeVisible()
+        expectCancelled(first)
+        await first.unmount()
+
+        const screen = await render(checkout(locale))
+        await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
+        expectCancelled(screen)
+        await vi.advanceTimersByTimeAsync(120_000)
+        expect(request).toHaveBeenCalledTimes(4)
+
+        for (const [url, init] of request.mock.calls) {
+            expect([`${groupPath}?locale=${locale}`, `${groupPath}/payment-status`]).toContain(url)
+            expect(init).toMatchObject({ method: 'GET', cache: 'no-store' })
+        }
+    })
+
+    it.each(['created', 'uncertain'] as const)(
+        'учитывает свежий статус %s при ранее разрешённой оплате',
+        async (status) => {
+            fakeClock(boundary - 60_000)
+            const data = fixture([seat(2)], { holdExpiresAt: deadline })
+            allowPayment(data)
+            data.status.payment = {
+                ...cancelledFixture().status.payment!,
+                status,
+                paymentVersion: data.status.paymentVersion,
+            }
+            mockReads(data, locale)
+            const screen = await render(checkout(locale))
+            await expect.element(screen.getByText(labels.paymentWaiting)).toBeVisible()
+            await expect
+                .element(screen.getByRole('button', { name: labels.pay, exact: true }))
+                .not.toBeInTheDocument()
+        },
+    )
 
     it('после отмены одного из двух мест показывает 100 и исходный срок, ждёт без ссылки до нового предложения', async () => {
         fakeClock(boundary - 60_000)
@@ -205,8 +384,8 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const request = mockReads(data, locale)
         const screen = await render(checkout(locale))
         await expect
-            .element(screen.getByRole('link', { name: labels.continuePayment }))
-            .toHaveAttribute('href', redirectUrl)
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .toBeVisible()
 
         const cancelled = fixture([seat(2), seat(3, { status: 'cancelled' })], {
             holdExpiresAt: deadline,
@@ -249,8 +428,8 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         )
         await screen.getByRole('button', { name: labels.retry }).click()
         await expect
-            .element(screen.getByRole('link', { name: labels.continuePayment }))
-            .toHaveAttribute('href', newRedirect)
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .toBeVisible()
         expect(screen.container.textContent).not.toContain(labels.paymentWaiting)
         expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
         expect(request).toHaveBeenCalledTimes(6)
@@ -284,7 +463,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const request = vi.fn<typeof fetch>(async () => pending.promise)
         vi.stubGlobal('fetch', request)
         const screen = await render(renderPayment())
-        await screen.getByRole('link', { name: labels.continuePayment }).click()
+        await screen.getByRole('button', { name: labels.continuePayment }).click()
         await expect.poll(() => request.mock.calls.length).toBe(1)
 
         current = {
@@ -331,8 +510,8 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         }
         await screen.rerender(renderPayment())
         await expect
-            .element(screen.getByRole('link', { name: labels.continuePayment }))
-            .toHaveAttribute('href', newRedirect)
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .toBeVisible()
         expect(request).toHaveBeenCalledTimes(1)
         request.mockResolvedValue(
             Response.json(
@@ -347,7 +526,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
                 { status: 202 },
             ),
         )
-        await screen.getByRole('link', { name: labels.continuePayment }).click()
+        await screen.getByRole('button', { name: labels.continuePayment }).click()
         await expect.element(screen.getByTestId('payment-state')).toHaveTextContent('unknown')
         const [first, second] = request.mock.calls
         expect(first![1]?.body).toBe(JSON.stringify({ paymentVersion: 2 }))
@@ -540,14 +719,15 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
     it('ровно на сроке убирает прежнюю ссылку, читает сервер и принимает только его подтверждение', async () => {
         fakeClock(boundary - 1000)
         const data = paidFixture()
+        allowPayment(data)
         const request = mockReads(data, locale)
         const screen = await render(checkout(locale))
 
         await expect.element(screen.getByRole('timer')).toHaveTextContent('00:01')
         expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
         await expect
-            .element(screen.getByRole('link', { name: labels.continuePayment }))
-            .toHaveAttribute('href', redirectUrl)
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .toBeVisible()
         const pending = Promise.withResolvers<Response>()
         request.mockImplementation(async (input) =>
             input === `${groupPath}/payment-status` ? pending.promise : Response.json(data.group),
@@ -555,11 +735,14 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
 
         await vi.advanceTimersByTimeAsync(boundary - Date.now() - 1)
         expect(request).toHaveBeenCalledTimes(2)
-        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).not.toBeNull()
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        await expect
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .toBeVisible()
         await vi.advanceTimersByTimeAsync(1)
         expect(request).toHaveBeenCalledTimes(4)
         await expect
-            .element(screen.getByRole('link', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: labels.continuePayment }))
             .not.toBeInTheDocument()
         expect(screen.container.textContent).not.toContain(
             getMessages(locale).registration.confirmed,

@@ -187,7 +187,7 @@ for (const locale of ['ru', 'en'] as const) {
         expect(data.commands[0]?.headers().authorization).toBeUndefined()
         expect(data.reads()).toBe(3)
         await page.goto(`http://localhost:3101/${locale}/registration-groups/${groupId}/checkout`)
-        await expect(page.getByRole('link', { name: labels.continuePayment })).toBeVisible()
+        await expect(page.getByRole('button', { name: labels.continuePayment })).toBeVisible()
         expect(
             await page.evaluate((key) => sessionStorage.getItem(key), paymentOperationContextKey),
         ).toBeNull()
@@ -311,7 +311,7 @@ test('does not navigate on a delayed payment response after the original deadlin
     release()
     await expect(page.getByText(labels.deadlineReached, { exact: true })).toBeVisible()
     expect(page.url()).toContain(`/registration-groups/${groupId}/checkout`)
-    await expect(page.getByRole('link', { name: labels.continuePayment })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: labels.continuePayment })).toHaveCount(0)
     await expect(page.getByRole('button', { name: labels.pay, exact: true })).toHaveCount(0)
     expect(data.commands).toHaveLength(1)
 })

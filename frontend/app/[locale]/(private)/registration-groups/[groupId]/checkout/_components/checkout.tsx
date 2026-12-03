@@ -12,6 +12,7 @@ import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { eventPrice } from '#/modules/events/price'
 import { checkoutCountdown } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-deadline'
+import { isCheckoutCancelled } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-payment'
 import { useCheckoutDeadline } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-deadline'
 
 export type CheckoutSnapshot = Omit<GroupPaymentStatusResponse, 'seats'> & {
@@ -51,10 +52,14 @@ export function Checkout({
     onPay: () => void
 }) {
     const labels = getMessages(locale)
-    const remainingSeconds = useCheckoutDeadline(snapshot.holdExpiresAt, onDeadline)
+    const allCancelled = isCheckoutCancelled(snapshot)
+    const holdExpiresAt = allCancelled ? null : snapshot.holdExpiresAt
+    const remainingSeconds = useCheckoutDeadline(holdExpiresAt, onDeadline)
+    const emptyMessage = allCancelled ? labels.checkout.cancelled : labels.checkout.empty
     const paymentOpen =
         !paymentBlocked &&
         !snapshot.awaitingReconciliation &&
+        snapshot.seats.some((seat) => seat.effectiveStatus === 'pending_payment') &&
         remainingSeconds !== null &&
         remainingSeconds > 0
     const offer = paymentOpen ? snapshot.offer : null
@@ -65,6 +70,7 @@ export function Checkout({
         snapshot.seats.some((seat) => seat.effectiveStatus === 'pending_payment')
     const previousRejected =
         snapshot.payment?.status === 'failed' || snapshot.payment?.status === 'expired'
+    const startLabel = previousRejected ? labels.checkout.retryPayment : labels.checkout.pay
     const seats = snapshot.seats.filter((seat) => seat.effectiveStatus !== 'cancelled')
     const statuses = {
         pending_payment: labels.registration.pendingPayment,
@@ -82,7 +88,7 @@ export function Checkout({
                 <h2 id="checkout-participants" className="font-display text-2xl">
                     {labels.checkout.participants}
                 </h2>
-                {seats.length === 0 ? <p>{labels.checkout.empty}</p> : null}
+                {seats.length === 0 ? <p role="status">{emptyMessage}</p> : null}
                 <ul className="grid min-w-0 gap-4">
                     {seats.map((seat) => (
                         <li key={seat.registrationId} className="min-w-0">
@@ -125,7 +131,7 @@ export function Checkout({
                 </dl>
                 <p className="text-sm text-muted-foreground">{labels.checkout.snapshotHint}</p>
             </Card>
-            {remainingSeconds === null || snapshot.holdExpiresAt === null ? null : (
+            {remainingSeconds === null || holdExpiresAt === null ? null : (
                 <section aria-label={labels.checkout.deadline} className="grid gap-2">
                     <p>
                         {labels.checkout.remaining}:{' '}
@@ -133,30 +139,18 @@ export function Checkout({
                             {checkoutCountdown(remainingSeconds)}
                         </span>
                     </p>
-                    <time dateTime={snapshot.holdExpiresAt}>
+                    <time dateTime={holdExpiresAt}>
                         {new Intl.DateTimeFormat(locale, {
                             dateStyle: 'medium',
                             timeStyle: 'long',
-                        }).format(new Date(snapshot.holdExpiresAt))}
+                        }).format(new Date(holdExpiresAt))}
                     </time>
                     {remainingSeconds === 0 ? <p>{labels.checkout.deadlineReached}</p> : null}
                 </section>
             )}
-            {offer === null ? null : (
-                <a
-                    className="w-fit text-primary underline"
-                    href={offer.redirectUrl}
-                    onClick={(event) => {
-                        event.preventDefault()
-                        onPay()
-                    }}
-                >
-                    {labels.checkout.continuePayment}
-                </a>
-            )}
-            {offer === null && canPay ? (
+            {canPay ? (
                 <Button type="button" className="w-fit" onClick={onPay}>
-                    {previousRejected ? labels.checkout.retryPayment : labels.checkout.pay}
+                    {offer !== null ? labels.checkout.continuePayment : startLabel}
                 </Button>
             ) : null}
             <Link

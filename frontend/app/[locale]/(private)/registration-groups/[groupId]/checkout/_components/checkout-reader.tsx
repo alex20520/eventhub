@@ -6,12 +6,47 @@ import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/
 import { zGroupPaymentStatusResponse, zMyRegistrationGroupResponse } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { getMessages } from '#/i18n/messages'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { Checkout } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
+import { isCheckoutCancelled } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-payment'
 import { useCheckoutPayment } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-payment'
+
+function useCheckoutReturn(refresh: () => void, blocked: boolean) {
+    const refreshOnReturn = useEffectEvent(() => {
+        if (!blocked) {
+            refresh()
+        }
+    })
+
+    useEffect(() => {
+        const show = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                refreshOnReturn()
+            }
+        }
+
+        const focus = () => refreshOnReturn()
+
+        const visibility = () => {
+            if (document.visibilityState === 'visible') {
+                refreshOnReturn()
+            }
+        }
+
+        globalThis.addEventListener('pageshow', show)
+        globalThis.addEventListener('focus', focus)
+        document.addEventListener('visibilitychange', visibility)
+
+        return () => {
+            globalThis.removeEventListener('pageshow', show)
+            globalThis.removeEventListener('focus', focus)
+            document.removeEventListener('visibilitychange', visibility)
+        }
+    }, [])
+}
 
 export function CheckoutReader({ groupId, locale }: { groupId: string; locale: Locale }) {
     const { ownerUserId } = useParticipantSession()
@@ -109,17 +144,25 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                 })
 
                 const payAllowed =
+                    snapshot.payment?.accountedAt == null &&
                     group.isGroupAuthor &&
                     group.seats.some(
                         (seat) =>
                             seat.actions.pay?.allowed &&
                             seat.actions.pay.paymentVersion === snapshot.paymentVersion,
                     )
-                const awaitingReconciliation = group.seats.some(
-                    (seat) =>
-                        seat.actions.pay?.paymentVersion === snapshot.paymentVersion &&
-                        seat.actions.pay.reason === 'awaiting_reconciliation',
-                )
+                const { payment } = snapshot
+                const awaitingReconciliation =
+                    payment?.status === 'created' ||
+                    payment?.status === 'uncertain' ||
+                    (payment?.accountedAt === null &&
+                        (payment.status === 'succeeded' ||
+                            payment.signedSuccessReceivedAt !== null)) ||
+                    group.seats.some(
+                        (seat) =>
+                            seat.actions.pay?.paymentVersion === snapshot.paymentVersion &&
+                            seat.actions.pay.reason === 'awaiting_reconciliation',
+                    )
                 return { ...snapshot, seats, payAllowed, awaitingReconciliation }
             },
         },
@@ -128,26 +171,16 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
 
     const snapshot = query.isSuccess && !query.isFetching ? query.data : undefined
     const payment = useCheckoutPayment(groupId, async () => {
-        const result = await query.refetch()
+        const result = await query.refetch({ cancelRefetch: false })
 
         if (result.isError || result.isFetching || result.data === undefined) {
             throw new Error('checkout_read_failed')
         }
         return result.data
     })
-    const paymentLabels = getMessages(locale).registration
-    const paymentMessage = snapshot?.awaitingReconciliation
-        ? labels.paymentWaiting
-        : {
-              idle: null,
-              busy: labels.paymentLoading,
-              unknown: labels.paymentUnknown,
-              storage: paymentLabels.storageUnavailable,
-              rejected: labels.paymentRejected,
-              waiting: snapshot?.offer ? null : labels.paymentWaiting,
-              unavailable: labels.paymentUnavailable,
-              conflict: labels.paymentConflict,
-          }[payment.state]
+    useCheckoutReturn(() => {
+        void query.refetch({ cancelRefetch: false })
+    }, payment.state === 'busy')
 
     const refreshDeadline = () => {
         const deadline = snapshot?.holdExpiresAt
@@ -158,7 +191,7 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
             !checkedDeadlines.current.has(deadline)
         ) {
             checkedDeadlines.current.add(deadline)
-            void query.refetch()
+            void query.refetch({ cancelRefetch: false })
         }
     }
 
@@ -183,12 +216,60 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     }}
                 />
             ) : null}
+            <CheckoutPaymentFeedback locale={locale} payment={payment} snapshot={snapshot} />
+            <Button
+                type="button"
+                variant="outline"
+                disabled={query.isFetching || payment.state === 'busy'}
+                onClick={() => {
+                    void query.refetch({ cancelRefetch: false })
+                }}
+            >
+                {labels.retry}
+            </Button>
+        </div>
+    )
+}
+
+function CheckoutPaymentFeedback({
+    locale,
+    payment,
+    snapshot,
+}: {
+    locale: Locale
+    payment: ReturnType<typeof useCheckoutPayment>
+    snapshot: CheckoutSnapshot | null | undefined
+}) {
+    const labels = getMessages(locale).checkout
+    const paymentLabels = getMessages(locale).registration
+
+    if (snapshot != null && isCheckoutCancelled(snapshot)) {
+        return null
+    }
+
+    const paymentMessage = snapshot?.awaitingReconciliation
+        ? labels.paymentWaiting
+        : {
+              idle: null,
+              busy: labels.paymentLoading,
+              unknown: labels.paymentUnknown,
+              storage: paymentLabels.storageUnavailable,
+              rejected: labels.paymentRejected,
+              waiting: snapshot?.offer ? null : labels.paymentWaiting,
+              unavailable: labels.paymentUnavailable,
+              conflict: labels.paymentConflict,
+          }[payment.state]
+    const recoveryVisible =
+        snapshot != null && payment.operation !== null && payment.state === 'unknown'
+    const memoryVisible = snapshot != null && payment.state === 'storage'
+
+    return (
+        <>
             {paymentMessage !== null ? <p role="status">{paymentMessage}</p> : null}
-            {payment.operation !== null && payment.state === 'unknown' ? (
+            {recoveryVisible ? (
                 <Button
                     type="button"
                     className="w-fit"
-                    disabled={query.isFetching || snapshot === undefined}
                     onClick={() => {
                         void payment.pay()
                     }}
@@ -196,11 +277,10 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     {labels.recoverPayment}
                 </Button>
             ) : null}
-            {payment.state === 'storage' ? (
+            {memoryVisible ? (
                 <Button
                     type="button"
                     className="w-fit"
-                    disabled={query.isFetching || snapshot === undefined}
                     onClick={() => {
                         void payment.pay(true)
                     }}
@@ -208,16 +288,6 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     {paymentLabels.continueWithoutRecovery}
                 </Button>
             ) : null}
-            <Button
-                type="button"
-                variant="outline"
-                disabled={query.isFetching || payment.state === 'busy'}
-                onClick={() => {
-                    void query.refetch()
-                }}
-            >
-                {labels.retry}
-            </Button>
-        </div>
+        </>
     )
 }
