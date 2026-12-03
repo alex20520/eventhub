@@ -54,3 +54,53 @@ Ingress и внутренний Next.js слушают только loopback. П
 и forwarding-заголовки, сохраняет Host и Origin, удаляет `X-Middleware-Subrequest`.
 Прямой Next.js без секрета отклоняет запросы; флага отключения защиты нет.
 Это тест HTTP-сценариев, без HMR WebSocket и без доказательства поведения Nginx.
+
+`bash scripts/run-registration-acceptance.sh --check` выполняет только статический
+разбор Compose. Полная приёмка с реальным Symfony/PostgreSQL, почтой и Nginx
+доступна через `--isolated-docker` только на выделенном хосте или CI.
+Этот режим создаёт и удаляет сеть Docker; не запускайте его на рабочем ПК с Cisco VPN.
+На хост публикуются только ingress и Mailpit, временный секрет создаёт runner;
+cleanup сессии также идёт через ingress. Переиспользование имён проекта/сети запрещено.
+Delivery-harness в `docker-compose.test.yml` открывает SSR через внутренний `http://proxy`;
+скрипты `check-event-delivery.sh` и `check-programme-delivery.sh` создают секрет до старта.
+
+## Проверки
+
+Статическая проверка использует файлы `.env.example` из репозитория:
+
+```bash
+bash scripts/check-participant-ingress.sh
+```
+
+По умолчанию скрипт вызывает только `docker compose config`: проверяет три конфигурации,
+отсутствие host ports у frontend/API и передачу одного серверного секрета. Вывод
+конфигурации и секретов подавляется. Docker daemon, DNS и HTTP не используются.
+Это не успешная интеграционная проверка.
+
+Чистые локальные проверки логики заголовков и защиты:
+
+```bash
+cd frontend
+node --test tools/test-ingress-headers.test.mjs
+npm run test:unit -- src/proxy/participant-ingress.unit.test.ts src/proxy/inject-headers.unit.test.ts
+```
+
+Отдельная живая проверка на выделенном Docker-хосте или CI:
+
+```bash
+bash scripts/check-participant-ingress.sh --isolated-docker
+```
+
+Нужны Docker Compose с `extends`/`!override`, Node.js 24 и npm.
+Только этот явный режим создаёт уникальный Compose-проект, сеть, cache volume и случайный localhost-порт
+Nginx. Настоящие Nginx и Next.js используют конфигурацию сервисов приложения через
+`extends`; API — наблюдаемый HTTP-двойник для проверки фактических вызовов.
+Playwright проверяет отсутствие публикаций frontend/API, прямые запросы внутри сети
+без секрета и с подставленным секретом, замену клиентских ingress-заголовков,
+успешный запрос кода и независимый отказ Origin до API.
+После проверки скрипт удаляет только свой проект и том. Действующий стенд не перезапускается.
+
+Это целевая проверка границы Nginx → Next.js. Она не доказывает доставку письма,
+работу Identity Symfony или независимость лимитов посетителей: последняя требует
+передачи проверенного адреса из Next.js в Symfony и настройки доверенных прокси
+в задаче 1.9. Секрет туда передавать нельзя.

@@ -51,13 +51,13 @@ class Acceptance:
                     "url": f"http://api:8000/api/v1/{locale}/events/{source_id}",
                 }
                 requests[f"html:{locale}:{source_id}"] = {
-                    "url": f"http://frontend:3000{prefix}/events/{source_id}", "html": True,
+                    "url": f"http://proxy{prefix}/events/{source_id}", "html": True,
                 }
             requests[f"catalog:{locale}"] = {
                 "url": f"http://api:8000/api/v1/{locale}/events?page_size=100",
             }
             requests[f"home:{locale}"] = {
-                "url": f"http://frontend:3000{prefix}", "html": True,
+                "url": f"http://proxy{prefix}", "html": True,
             }
             for event in self.originals:
                 if event["published"]:
@@ -67,7 +67,7 @@ class Acceptance:
                     "url": f"http://api:8000/api/v1/{locale}/events/{source_id}",
                 }
                 requests[f"hidden-html:{locale}:{source_id}"] = {
-                    "url": f"http://frontend:3000{prefix}/events/{source_id}", "html": True,
+                    "url": f"http://proxy{prefix}/events/{source_id}", "html": True,
                 }
         return requests
 

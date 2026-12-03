@@ -6,12 +6,27 @@ umask 077
 
 cd "$(dirname "$0")/.."
 
+if [[ $# -eq 1 && $1 == --check ]]; then
+    exec python3 scripts/check-registration-compose.py
+fi
+if [[ $# -ne 1 || $1 != --isolated-docker ]]; then
+    echo 'Usage: run-registration-acceptance.sh [--check | --isolated-docker]' >&2
+    exit 2
+fi
+if [[ -n ${EVENTHUB_REGISTRATION_PROJECT:-} || -n ${EVENTHUB_REGISTRATION_NETWORK:-} ]]; then
+    echo 'Project/network overrides are disabled: the runner must own its isolated resources.' >&2
+    exit 2
+fi
+
 front_port=${REGISTRATION_FRONT_PORT:-3300}
-api_port=${REGISTRATION_API_PORT:-38000}
 mailpit_port=${REGISTRATION_MAILPIT_PORT:-38025}
 run_id=${REAL_REGISTRATION_RUN_ID:-$(date +%Y%m%d%H%M%S)}
-project=${EVENTHUB_REGISTRATION_PROJECT:-eventhub-real-registration-$run_id}
-network=${EVENTHUB_REGISTRATION_NETWORK:-$project}
+if [[ ! "$run_id" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+    echo 'Invalid acceptance run identifier.' >&2
+    exit 2
+fi
+project="eventhub-real-registration-$(date +%s)-$$-$RANDOM"
+network=$project
 state_dir="$(pwd)/var/acceptance"
 state_file="$state_dir/registration-real-$run_id-state.json"
 storage_dir="$(mktemp -d "${TMPDIR:-/tmp}/eventhub-registration-$run_id.XXXXXX")"
@@ -32,7 +47,7 @@ export EVENTHUB_TEST_NETWORK="$network"
 export LOCAL_UID="${LOCAL_UID:-$(id -u)}"
 export LOCAL_GID="${LOCAL_GID:-$(id -g)}"
 export REGISTRATION_FRONT_PORT="$front_port"
-export REGISTRATION_API_PORT="$api_port"
+export EVENTHUB_INGRESS_SECRET="$(openssl rand -hex 32)"
 export REGISTRATION_MAILPIT_PORT="$mailpit_port"
 export REAL_REGISTRATION_RUN_ID="$run_id"
 export REAL_REGISTRATION_BASE_URL="http://127.0.0.1:$front_port"
@@ -48,9 +63,10 @@ compose=(docker compose -p "$project" -f docker-compose.test.yml -f docker-compo
 wait_for_http() {
     local name=$1
     local url=$2
+    shift 2
     local deadline=$((SECONDS + 120))
 
-    until curl --fail --silent --show-error --max-time 2 -o /dev/null "$url"; do
+    until curl --fail --silent --show-error --max-time 2 -o /dev/null "$@" "$url"; do
         if ((SECONDS >= deadline)); then
             echo "Timed out waiting for $name readiness." >&2
             return 1
@@ -88,8 +104,9 @@ trap 'exit 143' TERM
 echo "Starting isolated project $project (run $run_id)"
 "${compose[@]}" run --rm --no-deps api composer install --no-interaction >/dev/null
 "${compose[@]}" --profile registration --profile delivery up -d --wait --wait-timeout 120 \
-    postgres bitrix-db bitrix api mailpit frontend-cache-init frontend
-wait_for_http 'Symfony API' "http://127.0.0.1:$api_port/ready"
+    postgres bitrix-db bitrix api mailpit frontend-cache-init frontend proxy
+wait_for_http 'Symfony API via ingress' "http://127.0.0.1:$front_port/ready" \
+    -H 'Host: api.eventhub.127.0.0.1.nip.io'
 wait_for_http 'Mailpit' "http://127.0.0.1:$mailpit_port/api/v1/info"
 wait_for_http 'frontend' "http://127.0.0.1:$front_port/api/health"
 

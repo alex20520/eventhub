@@ -123,7 +123,7 @@ if action == "exec":
             print("404", end="")
         elif any("http://api:" in argument for argument in command):
             print(json.dumps({"event": {"capacity": 57}}))
-        elif any("http://frontend:" in argument for argument in command):
+        elif any("http://proxy/" in argument for argument in command):
             print(state["speaker"] + " " + state["venue"])
     elif "psql" in command:
         if "SELECT source_id FROM bitrix_import_job" in joined:

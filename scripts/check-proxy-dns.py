@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check proxy recovery after upstream IP changes, without touching the app stack."""
 import pathlib
+import secrets
 import subprocess
 import time
 import uuid
@@ -41,7 +42,11 @@ try:
     docker('network', 'create', network)
     start_upstream(containers[0], 'first')
     docker('run', '-d', '--name', containers[1], '--network', network,
-           '-v', f'{config}:/etc/nginx/nginx.conf:ro', 'nginx:stable-alpine')
+           '-e', f'EVENTHUB_INGRESS_SECRET={secrets.token_hex(32)}',
+           '-e', 'NGINX_ENVSUBST_FILTER=^EVENTHUB_INGRESS_SECRET$',
+           '-e', 'NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx',
+           '-v', f'{config}:/etc/nginx/templates/nginx.conf.template:ro',
+           'nginx:stable-alpine')
     expect_response('first')
     proxy_id = docker('inspect', '--format', '{{.State.StartedAt}}', containers[1]).stdout
     first_ip = docker('inspect', '--format', '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}', containers[0]).stdout.strip()

@@ -8,6 +8,10 @@ Frontend, backend, Битрикс и инфраструктура входят �
 на хост не выводятся. Перед первым ручным запуском задайте в корневом `.env`
 `EVENTHUB_INGRESS_SECRET` из `openssl rand -hex 32`; `make bootstrap` создаёт его автоматически.
 Конфигурация и проверки: [ingress участника](frontend/docs/participant-ingress.md).
+Обычные E2E используют HTTP ingress на Node.js без управления Docker. Скрипты
+`check-participant-ingress.sh` и `run-registration-acceptance.sh` с флагом `--check`
+проверяют конфигурацию Compose; полный стенд запускается с `--isolated-docker`
+на выделенном хосте или CI, поскольку этот режим создаёт и удаляет сеть Docker.
 
 Ниже сохранена исходная документация тестовых двойников; команды `make up` и `make smoke` относятся к ним.
 

@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.." || exit
 
 project=${EVENTHUB_TEST_PROJECT:-eventhub-ecr-test}
 export EVENTHUB_TEST_NETWORK=${EVENTHUB_TEST_NETWORK:-$project}
+export EVENTHUB_INGRESS_SECRET="${EVENTHUB_INGRESS_SECRET:-$(openssl rand -hex 32)}"
 
 # Полный лог прогона по однозначному пути. Секретов в выводе нет: значения
 # паролей и токенов в команды не печатаются, а ошибки синка санируются.

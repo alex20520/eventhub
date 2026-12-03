@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 project="eventhub-delivery-check-$$-$RANDOM"
 export EVENTHUB_TEST_PROJECT=$project
 export EVENTHUB_TEST_NETWORK=$project
+export EVENTHUB_INGRESS_SECRET="${EVENTHUB_INGRESS_SECRET:-$(openssl rand -hex 32)}"
 compose=(docker compose -p "$project" -f docker-compose.test.yml --profile delivery)
 limit=${DELIVERY_CHECK_TIMEOUT_SECONDS:-60}
 
@@ -68,7 +69,7 @@ pages_have_marker() {
     local id html
     for id in "${page_ids[@]}"; do
         html=$("${compose[@]}" exec -T bitrix curl --silent --fail --max-time 8 \
-            -H 'Accept-Language: ru' "http://frontend:3000/events/$id") || return 1
+            -H 'Accept-Language: ru' "http://proxy/ru/events/$id") || return 1
         grep -Fq -- "$marker" <<< "$html" || return 1
     done
 }
@@ -129,7 +130,7 @@ speaker=$(probe get speaker)
 mapfile -t page_ids < <(jq -r '.sourceIds[]' <<< "$speaker")
 (( ${#page_ids[@]} >= 2 ))
 for id in "${page_ids[@]}"; do
-    "${compose[@]}" exec -T bitrix curl --silent --fail --max-time 30 "http://frontend:3000/events/$id" >/dev/null
+    "${compose[@]}" exec -T bitrix curl --silent --fail --max-time 30 "http://proxy/ru/events/$id" >/dev/null
 done
 
 marker="Live biography $(date +%s%N)"

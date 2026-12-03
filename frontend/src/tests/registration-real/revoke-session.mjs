@@ -12,8 +12,9 @@ try {
     const headers = {
         Cookie: `${session.name}=${session.value}`,
         Origin: process.env.NEXT_PUBLIC_FRONT_URL,
+        Host: new URL(process.env.NEXT_PUBLIC_FRONT_URL).host,
     }
-    const url = 'http://127.0.0.1:3000/api/participant/session'
+    const url = 'http://proxy/api/participant/session'
     const revoke = await fetch(url, {
         method: 'DELETE',
         headers,

@@ -1,0 +1,31 @@
+services:
+  frontend-cache-init:
+    extends:
+      file: docker-compose.app.yml
+      service: frontend-cache-init
+
+  frontend:
+    extends:
+      file: docker-compose.app.yml
+      service: frontend
+    environment:
+      NEXT_PUBLIC_FRONT_URL: http://eventhub.127.0.0.1.nip.io
+
+  proxy:
+    extends:
+      file: docker-compose.app.yml
+      service: proxy
+    ports: !override
+      - "127.0.0.1::80"
+
+  api:
+    image: node:24.22.3-alpine
+    volumes:
+      - ./frontend/src/tests/fixtures/ingress/api.mjs:/fixture.mjs:ro
+    command: [node, /fixture.mjs]
+
+  bitrix:
+    image: nginx:stable-alpine
+
+volumes:
+  frontend-next-cache:

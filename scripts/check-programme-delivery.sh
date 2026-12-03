@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 project="eventhub-programme-check-$$-$RANDOM"
 export EVENTHUB_TEST_PROJECT="$project"
 export EVENTHUB_TEST_NETWORK="$project"
+export EVENTHUB_INGRESS_SECRET="${EVENTHUB_INGRESS_SECRET:-$(openssl rand -hex 32)}"
 compose=(docker compose -p "$project" -f docker-compose.test.yml --profile delivery)
 limit="${DELIVERY_CHECK_TIMEOUT_SECONDS:-60}"
 if [[ ! "$limit" =~ ^[1-9][0-9]*$ ]] || ((limit > 60)); then

@@ -1,23 +1,38 @@
 # Real registration acceptance
 
 The dedicated acceptance uses a uniquely named Compose project and retained
-isolated volumes. It runs the browser through the Next.js same-origin BFF and
+isolated volumes. It runs the browser through Nginx, the Next.js same-origin BFF and
 generated SDK, then through Symfony, PostgreSQL, the real email worker, and a
 private Mailpit instance. It does not install the fixture catalog server and
 does not use Playwright route fulfillment.
 
 Use the project's Node 24 runtime for the host Playwright CLI and installed
 Chromium. Next.js itself runs in the isolated Docker Node 24 service. From the
-repository root:
+repository root, use the following command to validate Compose configuration offline:
 
 ```sh
-bash scripts/run-registration-acceptance.sh
+bash scripts/run-registration-acceptance.sh --check
 ```
 
-The runner binds ports `3300` (frontend), `38000` (Symfony) and `38025`
-(Mailpit) only on `127.0.0.1`. Override them with `REGISTRATION_FRONT_PORT`,
-`REGISTRATION_API_PORT` and `REGISTRATION_MAILPIT_PORT` when needed. The
-three sanitized Playwright phase reports, a sanitized aggregate, and the full
+It does not prove a live registration. To run the full acceptance on a dedicated
+Docker host or CI, explicitly select the lifecycle mode:
+
+```sh
+bash scripts/run-registration-acceptance.sh --isolated-docker
+```
+
+That mode creates and removes a Docker network and containers; do not use it on
+the workstation affected by Cisco VPN reconnects. Project/network name overrides
+are rejected so cleanup cannot target an existing stack. Normal Playwright uses
+a loopback Node.js HTTP ingress fixture and needs no Docker lifecycle.
+
+The runner binds ports `3300` (Nginx) and `38025` (Mailpit) only on `127.0.0.1`.
+Override them with `REGISTRATION_FRONT_PORT` and `REGISTRATION_MAILPIT_PORT` when needed.
+Next.js and Symfony have no host publications; `REGISTRATION_API_PORT` is no longer used.
+A fresh server-only ingress secret is generated per run. Nginx uses the application's
+header replacement rules and forwards the unchanged public Host; Origin remains an
+independent check. Cleanup revokes the session through that same ingress.
+The three sanitized Playwright phase reports, a sanitized aggregate, and the full
 runner log are written below `var/acceptance/`; the reports contain only
 synthetic IDs and test metadata. The authenticated Playwright storage state is
 different: it is created with mode `0600` inside a temporary mode `0700`
