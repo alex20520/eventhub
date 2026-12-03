@@ -15,10 +15,10 @@ export function activeNavHref(pathname: string, links: readonly Pick<NavigationL
     let activeHref: string | undefined
 
     for (const { href } of links) {
-        if (pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))) {
-            if (activeHref === undefined || href.length > activeHref.length) {
-                activeHref = href
-            }
+        const matches = pathname === href || (href !== '/' && pathname.startsWith(`${href}/`))
+
+        if (matches && href.length > (activeHref?.length ?? 0)) {
+            activeHref = href
         }
     }
 
