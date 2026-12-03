@@ -3,12 +3,13 @@ import type { GroupPaymentStatusPayment } from '@repo/api'
 import type { PaymentResultSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/result/_components/payment-result-read'
 
 import { zGroupPaymentStatusResponse } from '@repo/api/schemas'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
+import { Checkout } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
 import { PaymentResult } from '@/[locale]/(private)/registration-groups/[groupId]/result/_components/payment-result'
 
 const groupId = '019b1000-0000-7000-8000-000000000004'
@@ -65,11 +66,133 @@ function snapshot(paid = false): PaymentResultSnapshot {
 }
 
 afterEach(() => {
+    vi.useRealTimers()
     document.documentElement.removeAttribute('data-theme')
 })
 
 describe.each(['ru', 'en'] as const)('Подтверждённый результат: %s', (locale) => {
     const labels = getMessages(locale)
+
+    it.each([
+        ['до начала', '2030-01-01T18:59:00Z', 'confirmed'],
+        ['ровно в начало', '2030-01-01T19:00:00Z', 'refund_pending'],
+        ['после начала', '2030-01-01T19:00:01Z', 'refund_pending'],
+    ] as const)(
+        'после локального нуля и серверного expired показывает ответ задержанного webhook: списание %s',
+        async (_boundary, capturedAt, outcome) => {
+            const holdExpiresAt = '2030-01-01T18:59:30Z'
+            const startsAt = '2030-01-01T19:00:00Z'
+            const receivedAt = '2030-01-01T19:02:00Z'
+            vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(holdExpiresAt) - 1000 })
+            const pending = snapshot(true)
+            pending.holdExpiresAt = holdExpiresAt
+            pending.payment = null
+            pending.seats = pending.seats.map((seat) => ({
+                ...seat,
+                status: 'pending_payment',
+                effectiveStatus: 'pending_payment',
+            }))
+            const onDeadline = vi.fn()
+            const onPay = vi.fn()
+            const screen = await render(
+                <Checkout
+                    snapshot={{ ...pending, awaitingReconciliation: false, payAllowed: true }}
+                    locale={locale}
+                    paymentBlocked={false}
+                    onDeadline={onDeadline}
+                    onPay={onPay}
+                />,
+            )
+            await expect.element(page.getByRole('timer')).toHaveTextContent('00:01')
+            await expect
+                .element(page.getByRole('button', { name: labels.checkout.pay, exact: true }))
+                .toBeVisible()
+
+            vi.setSystemTime(Date.parse(holdExpiresAt))
+            globalThis.dispatchEvent(new Event('focus'))
+            await expect.element(page.getByRole('timer')).toHaveTextContent('00:00')
+            expect(onDeadline).toHaveBeenCalledTimes(1)
+            expect(onPay).not.toHaveBeenCalled()
+            await expect
+                .element(page.getByRole('button', { name: labels.checkout.pay, exact: true }))
+                .not.toBeInTheDocument()
+            await expect
+                .element(page.getByText(labels.paymentResult.refundPending, { exact: true }))
+                .not.toBeInTheDocument()
+
+            const expired = structuredClone(pending)
+            expired.amountMinor = 0
+            expired.seats = expired.seats.map((seat) => ({
+                ...seat,
+                status: 'expired',
+                effectiveStatus: 'expired',
+            }))
+            await screen.rerender(<PaymentResult snapshot={expired} locale={locale} />)
+            await expect.element(page.getByText(labels.paymentResult.expiredHint)).toBeVisible()
+            expect(
+                page.getByText(labels.registration.reservationExpired, { exact: true }).elements(),
+            ).toHaveLength(2)
+
+            vi.setSystemTime(Date.parse(receivedAt))
+            expect(Date.now()).toBeGreaterThan(Date.parse(startsAt))
+            const resolved = snapshot(true)
+            resolved.holdExpiresAt = holdExpiresAt
+            resolved.payment = {
+                ...resolved.payment!,
+                holdExpiresAt,
+                createdAt: '2030-01-01T18:45:00Z',
+                capturedAt,
+                signedSuccessReceivedAt: receivedAt,
+                accountedAt: receivedAt,
+                reviewStatus: outcome === 'confirmed' ? 'not_required' : 'refund_pending',
+                pendingRefundAmountMinor:
+                    outcome === 'confirmed' ? 0 : resolved.payment!.amountMinor,
+            }
+
+            if (outcome === 'refund_pending') {
+                resolved.amountMinor = 0
+                resolved.seats = expired.seats
+            }
+
+            await screen.rerender(<PaymentResult snapshot={resolved} locale={locale} />)
+            expect(
+                page.getByText(labels.registration.confirmed, { exact: true }).elements(),
+            ).toHaveLength(outcome === 'confirmed' ? 2 : 0)
+            expect(
+                page.getByText(labels.registration.reservationExpired, { exact: true }).elements(),
+            ).toHaveLength(outcome === 'confirmed' ? 0 : 2)
+            expect(page.getByText(labels.paymentResult.expiredHint).elements()).toHaveLength(
+                outcome === 'confirmed' ? 0 : 1,
+            )
+            const refund = page.getByRole('region', {
+                name: labels.paymentResult.refundPendingTotal,
+            })
+            const refundCount = outcome === 'refund_pending' ? 1 : 0
+
+            expect(refund.elements()).toHaveLength(refundCount)
+            expect(
+                refund.getByText(labels.paymentResult.refundPending, { exact: true }).elements(),
+            ).toHaveLength(refundCount)
+            expect(
+                refund
+                    .getByText(`${eventPrice(resolved.payment, locale)} · RUB`, { exact: true })
+                    .elements(),
+            ).toHaveLength(refundCount)
+            await expect
+                .element(
+                    page.getByRole('region', { name: labels.paymentResult.refundCompletedTotal }),
+                )
+                .not.toBeInTheDocument()
+            await expect
+                .element(page.getByText(labels.paymentResult.paymentAccounted, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(page.getByRole('link', { name: labels.paymentResult.openCheckout }))
+                .not.toBeInTheDocument()
+            await expect.element(page.getByRole('timer')).not.toBeInTheDocument()
+            await screen.unmount()
+        },
+    )
 
     it('сразу показывает бесплатные именные места без оплаты и таймера; письмо не объявляется доставленным', async () => {
         const data = snapshot()
