@@ -58,6 +58,21 @@ async function expectResult(page: Page, locale: Locale, status: string) {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
 }
 
+test('Назад в браузере перечитывает финальный результат заявки', async ({ context, page }) => {
+    await setSession(context)
+    const requests = capture(page)
+    const target = `/ru/registration-groups/${groupId}/result`
+    await page.goto(target)
+    await expectResult(page, 'ru', getMessages('ru').registration.confirmed)
+    expect(requests.reads).toHaveLength(1)
+    await page.goto('/api/health')
+    await page.goBack()
+    await expect(page).toHaveURL(target)
+    await expectResult(page, 'ru', getMessages('ru').registration.confirmed)
+    await expect.poll(() => requests.reads.length).toBe(2)
+    expect(requests.commands).toEqual([])
+})
+
 // oxlint-disable-next-line vitest/prefer-each -- Playwright не предоставляет test.each.
 for (const locale of ['ru', 'en'] as const) {
     test(`${locale}: вход по прямой ссылке без черновика и перезагрузка читают ту же бесплатную заявку`, async ({
