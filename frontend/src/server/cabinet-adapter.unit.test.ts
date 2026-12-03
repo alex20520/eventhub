@@ -26,6 +26,7 @@ vi.mock('#/env/server', () => ({
 }))
 vi.mock('next/headers', () => ({
     cookies: async () => ({ get: () => ({ value: 'server-component-token' }) }),
+    headers: async () => new Headers({ 'x-eventhub-client-ip': '203.0.113.42' }),
 }))
 
 const token = 'private-cabinet-token'
@@ -274,10 +275,12 @@ describe('Серверный адаптер кабинета', () => {
 
             expect([...new Headers(calls[0]?.[1]?.headers)]).toStrictEqual([
                 ['authorization', `Bearer ${token}`],
+                ['x-forwarded-for', '203.0.113.42'],
             ])
             expect([...new Headers(calls[1]?.[1]?.headers)]).toStrictEqual([
                 ['authorization', `Bearer ${token}`],
                 ...(operation.method === 'POST' ? [['idempotency-key', idempotencyKey]] : []),
+                ['x-forwarded-for', '203.0.113.42'],
             ])
             expect(calls[1]?.[1]?.method).toBe(operation.method)
             expect(calls[1]?.[1]?.body).toBeUndefined()

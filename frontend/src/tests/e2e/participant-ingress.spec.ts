@@ -97,11 +97,15 @@ test('participant ingress overwrites client source and secret before the Next.js
         'x-eventhub-client-ip',
         'x-eventhub-ingress-secret',
         'forwarded',
-        'x-forwarded-for',
         'x-real-ip',
     ]) {
         expect(recorded.at(-1)?.headers[header]).toBeUndefined()
     }
+
+    const source = recorded.at(-1)?.headers['x-forwarded-for']
+    expect(source).toBeTruthy()
+    expect(source).not.toContain('192.0.2.100')
+    expect(source).not.toContain(',')
 })
 
 test('participant ingress preserves the independent Origin check', async ({ request }) => {

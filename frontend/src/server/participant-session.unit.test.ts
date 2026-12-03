@@ -16,6 +16,7 @@ vi.mock('#/env/server', () => ({
 }))
 vi.mock('next/headers', () => ({
     cookies: async () => ({ get: () => ({ value: 'server-component-token' }) }),
+    headers: async () => new Headers({ 'x-eventhub-client-ip': '203.0.113.42' }),
 }))
 
 const token = 'private-session-token'
@@ -122,7 +123,7 @@ describe('participant session server boundary', () => {
             }),
         )
         const headers = new Headers(vi.mocked(fetch).mock.calls[0]?.[1]?.headers)
-        expect([...headers.keys()]).toStrictEqual(['content-type'])
+        expect([...headers.keys()]).toStrictEqual(['content-type', 'x-forwarded-for'])
     })
 
     it.each(['https:', 'http:'])('sets bounded HttpOnly Lax cookies over %s', async (protocol) => {
@@ -177,7 +178,10 @@ describe('participant session server boundary', () => {
             expect.objectContaining({ method: 'GET', cache: 'no-store', credentials: 'omit' }),
         )
         const headers = new Headers(vi.mocked(fetch).mock.calls[0]?.[1]?.headers)
-        expect([...headers]).toStrictEqual([['authorization', `Bearer ${token}`]])
+        expect([...headers]).toStrictEqual([
+            ['authorization', `Bearer ${token}`],
+            ['x-forwarded-for', '203.0.113.42'],
+        ])
     })
 
     it('supports server component cookie reads through the same adapter', async () => {
@@ -308,8 +312,6 @@ describe('participant session server boundary', () => {
         },
     )
 
-    // These are handler + real SDK transport tests, not independent IP-limit
-    // tests. There is no authenticated ingress or registration handler here yet.
     it.each([
         {
             name: 'request code',
@@ -398,7 +400,10 @@ describe('participant session server boundary', () => {
                 ...init,
                 headers: [...new Headers(init?.headers)],
             }))
-            expect(requests[0]?.headers).toStrictEqual(operation.headers)
+            expect(requests[0]?.headers).toStrictEqual([
+                ...operation.headers,
+                ['x-forwarded-for', '203.0.113.42'],
+            ])
             expect(requests[1]).toStrictEqual(requests[0])
             expect(requests[2]).toStrictEqual(requests[0])
             expect(requests[0]?.url).toMatch(/^http:\/\/backend\.example\.test\/api\/v1\/auth\//)

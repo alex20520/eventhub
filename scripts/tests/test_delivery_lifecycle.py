@@ -469,7 +469,7 @@ print(path)
         self.assertNotIn("ipam", base["networks"]["default"])
         self.assertNotIn("ipam", app["networks"]["default"])
         self.assertNotIn("networks", app["services"]["proxy"])
-        self.assertEqual("proxy", app["services"]["api"]["environment"]["TRUSTED_PROXY_HOST"])
+        self.assertEqual("proxy,frontend", app["services"]["api"]["environment"]["TRUSTED_PROXY_HOST"])
 
 
 if __name__ == "__main__":

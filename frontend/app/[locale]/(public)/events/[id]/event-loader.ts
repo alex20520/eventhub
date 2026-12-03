@@ -22,7 +22,7 @@ export const loadEvent = cache(async (id: string, locale: Locale): Promise<Loade
         const signal = AbortSignal.timeout(10_000)
         const read = async (credential: string | null) =>
             getEvent({
-                client: participantClient(credential ?? undefined),
+                client: await participantClient(credential ?? undefined),
                 path: { locale, sourceId: id },
                 signal,
             })

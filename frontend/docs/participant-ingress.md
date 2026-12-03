@@ -43,6 +43,17 @@ Healthcheck `/api/health`, `/api/ready`, `/api/metrics` и статически�
 Серверный Sentry исключает ingress-секрет из сбора HTTP-заголовков.
 Origin, cookie и права Symfony проверяются отдельно.
 
+Серверный адаптер Next.js читает проверенный IP текущего запроса и передаёт Symfony
+единственный `X-Forwarded-For`, создавая заголовки заново. Исходные клиентские
+forwarding-заголовки, `X-EventHub-Client-IP` и ingress-секрет в этот запрос не входят.
+Некорректный или отсутствующий IP останавливает вызов без общего запасного источника.
+В Compose API доверяет только адресам `proxy` и `frontend` через список
+`TRUSTED_PROXY_HOST=proxy,frontend`; при каждом HTTP-запросе имена разрешаются заново,
+ошибка разрешения не добавляет доверенных адресов. Не заменяйте список всей подсетью.
+При отдельном развёртывании настройте разрешённые прокси в `SYMFONY_TRUSTED_PROXIES`
+или `TRUSTED_PROXY_HOST` и сохраните запрет прямого доступа к Next.js/API.
+Лимиты Symfony для источника и автора независимы: смена адреса не обходит лимит автора.
+
 Для ручного `next dev` нужен такой же локальный Nginx с тем же серверным секретом.
 Прямой доступ к страницам и participant API без него намеренно отклоняется.
 Штатный Playwright (`npm run test:e2e`, включая catalog и standalone) запускает
@@ -83,6 +94,7 @@ bash scripts/check-participant-ingress.sh
 cd frontend
 node --test tools/test-ingress-headers.test.mjs
 npm run test:unit -- src/proxy/participant-ingress.unit.test.ts src/proxy/inject-headers.unit.test.ts
+npm run test:unit -- src/server/participant-source.unit.test.ts
 ```
 
 Отдельная живая проверка на выделенном Docker-хосте или CI:
@@ -100,7 +112,10 @@ Playwright проверяет отсутствие публикаций frontend
 успешный запрос кода и независимый отказ Origin до API.
 После проверки скрипт удаляет только свой проект и том. Действующий стенд не перезапускается.
 
-Это целевая проверка границы Nginx → Next.js. Она не доказывает доставку письма,
-работу Identity Symfony или независимость лимитов посетителей: последняя требует
-передачи проверенного адреса из Next.js в Symfony и настройки доверенных прокси
-в задаче 1.9. Секрет туда передавать нельзя.
+Это целевая проверка границы Nginx → Next.js с HTTP-двойником API. Она не доказывает
+доставку письма, работу Identity Symfony или независимость лимитов реального развёртывания.
+Локальный `participant-source.unit.test.ts` проверяет Proxy → обработчик → generated SDK
+на синтетических заголовках, а backend `ParticipantSourceTest` — определение источника
+и отдельные лимиты реальным listener/RateLimiter без БД (блокировки в памяти).
+Сквозной прогон с настоящими Nginx/Symfony/PostgreSQL и нагрузка через сайт остаются
+условием приёмки на выделенном хосте; эти локальные проверки их не заменяют.

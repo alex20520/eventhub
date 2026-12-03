@@ -7,6 +7,7 @@ const cookie = vi.hoisted(() => ({ token: undefined as string | undefined }))
 
 vi.mock('server-only', () => ({}))
 vi.mock('next/headers', () => ({
+    headers: async () => new Headers({ 'x-eventhub-client-ip': '203.0.113.42' }),
     cookies: async () => ({
         get: (name: string) =>
             name === 'eventhub-participant-session' && cookie.token !== undefined

@@ -240,7 +240,7 @@ services:
       PAYMENT_GATEWAY_RETURN_URL: ${PAYMENT_GATEWAY_RETURN_URL:-}
       PAYMENT_GATEWAY_NOTIFICATION_URL: ${PAYMENT_GATEWAY_NOTIFICATION_URL:-http://api:8000/_internal/payment/notifications}
       COMPOSER_HOME: /tmp/composer
-      TRUSTED_PROXY_HOST: proxy
+      TRUSTED_PROXY_HOST: proxy,frontend
     depends_on:
       postgres:
         condition: service_healthy

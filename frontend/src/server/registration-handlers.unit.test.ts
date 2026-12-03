@@ -11,6 +11,9 @@ vi.mock('#/env/client', () => ({ clientEnvironment: environment }))
 vi.mock('#/env/server', () => ({
     serverEnvironment: { BACK_INTERNAL_URL: 'http://backend.example.test' },
 }))
+vi.mock('next/headers', () => ({
+    headers: async () => new Headers({ 'x-eventhub-client-ip': '203.0.113.42' }),
+}))
 
 const token = 'registration-session-token'
 const key = 'operation-1'
@@ -114,6 +117,7 @@ describe('participant registration server boundary', () => {
                 ['authorization', `Bearer ${token}`],
                 ['content-type', 'application/json'],
                 ['idempotency-key', key],
+                ['x-forwarded-for', '203.0.113.42'],
             ])
         },
     )

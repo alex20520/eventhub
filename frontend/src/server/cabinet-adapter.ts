@@ -59,7 +59,7 @@ export async function getParticipantCabinet({
     }
 
     // Cookie читается один раз: проверка личности и бизнес-операция используют один Bearer.
-    const client = participantClient(token)
+    const client = await participantClient(token)
 
     return {
         ownerUserId: session.data.user.id,

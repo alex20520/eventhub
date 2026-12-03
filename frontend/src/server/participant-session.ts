@@ -4,6 +4,8 @@ import type {
     RequestEmailCodeBody,
 } from '@repo/api'
 
+import { isIP } from 'node:net'
+
 import {
     createRegistrationGroup,
     createSession,
@@ -12,7 +14,7 @@ import {
     revokeSession,
 } from '@repo/api'
 import { createClient } from '@repo/api/client'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 
 import { serverEnvironment } from '#/env/server'
 
@@ -29,29 +31,35 @@ export function readParticipantSessionToken(store: SessionCookies): string | nul
     return token !== undefined && token !== '' ? token : null
 }
 
-export function participantClient(token?: string) {
-    // Bypass the starter's browser/mock transport. Credentials stay on this server,
-    // and neither incoming Cookie/Authorization nor forwarded headers are copied.
-    // Without real ingress, the API sees the single adapter connection source.
-    // Independent visitor-source limits require authenticated ingress source
-    // propagation and matching API proxy trust configuration (docs/bff-proxy.md).
+export async function participantClient(token?: string) {
+    // Proxy допускает только аутентифицированный ingress и удаляет его секрет.
+    const requestHeaders = await headers()
+    const address = requestHeaders.get('x-eventhub-client-ip') ?? ''
+
+    if (isIP(address) === 0) {
+        throw new Error('Verified participant source is unavailable')
+    }
+
     return createClient({
         baseUrl: serverEnvironment.BACK_INTERNAL_URL,
         fetch: async (input, init) => globalThis.fetch(input, init),
         credentials: 'omit',
         cache: 'no-store',
         redirect: 'error',
-        headers: token !== undefined && token !== '' ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+            'X-Forwarded-For': address,
+            ...(token !== undefined && token !== '' ? { Authorization: `Bearer ${token}` } : {}),
+        },
     })
 }
 
 export async function requestParticipantEmailCode(body: RequestEmailCodeBody) {
-    return requestEmailCode({ client: participantClient(), body })
+    return requestEmailCode({ client: await participantClient(), body })
 }
 
 /** The credential result must only be consumed by the login Route Handler. */
 export async function createParticipantSession(body: CreateSessionBody) {
-    return createSession({ client: participantClient(), body })
+    return createSession({ client: await participantClient(), body })
 }
 
 /** Server Components may omit the store; Route Handlers pass request.cookies. */
@@ -61,12 +69,12 @@ export async function getParticipantSession(store?: SessionCookies) {
 }
 
 export async function getParticipantSessionWithToken(token: string) {
-    return getSession({ client: participantClient(token) })
+    return getSession({ client: await participantClient(token) })
 }
 
 export async function revokeParticipantSession(store?: SessionCookies) {
     const token = readParticipantSessionToken(store ?? (await cookies()))
-    return token === null ? null : revokeSession({ client: participantClient(token) })
+    return token === null ? null : revokeSession({ client: await participantClient(token) })
 }
 
 /** Reuse the credential already captured and authenticated by the Route Handler. */
@@ -76,7 +84,7 @@ export async function createParticipantRegistration(
     token: string,
 ) {
     return createRegistrationGroup({
-        client: participantClient(token),
+        client: await participantClient(token),
         body,
         headers: { 'Idempotency-Key': idempotencyKey },
     })

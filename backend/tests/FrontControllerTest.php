@@ -17,6 +17,9 @@ final class FrontControllerTest extends TestCase
     public static function proxyCases(): iterable
     {
         yield 'resolved proxy' => ['localhost', '127.0.0.1', '198.51.100.23'];
+        yield 'resolved adapter in configured list' => ['eventhub-proxy.invalid, localhost', '127.0.0.1', '198.51.100.23'];
+        yield 'list does not trust direct clients' => ['localhost,localhost', '192.0.2.45', '192.0.2.45'];
+        yield 'list of failed hosts does not trust the peer' => ['eventhub-proxy.invalid, eventhub-frontend.invalid', '127.0.0.1', '127.0.0.1'];
         yield 'direct client cannot spoof headers' => ['localhost', '192.0.2.45', '192.0.2.45'];
         yield 'DNS failure does not trust the peer' => ['eventhub-proxy.invalid', '127.0.0.1', '127.0.0.1'];
         yield 'explicit deployment configuration still works' => [null, '192.0.2.10', '198.51.100.23'];
