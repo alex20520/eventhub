@@ -116,10 +116,12 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
                 expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
                     globalThis.innerWidth,
                 )
-                const link = screen.getByRole('link').element()
-                expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
-                link.focus()
-                await expect.element(link).toHaveFocus()
+
+                for (const link of screen.getByRole('link').elements()) {
+                    expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+                    link.focus()
+                    await expect.element(link).toHaveFocus()
+                }
             }
         } finally {
             await browserPage.viewport(1280, 720)
@@ -136,6 +138,9 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
             seat(7, { status: 'cancelled' }),
         ])
         const screen = await render(<CabinetGroup group={data} locale={locale} />)
+        await expect
+            .element(screen.getByRole('link', { name: labels.paymentResult.open }))
+            .toHaveAttribute('href', `/${locale}/registration-groups/${data.groupId}/result`)
         const statuses = [
             labels.status.states.placeConfirmed,
             labels.status.states.bookingPending,

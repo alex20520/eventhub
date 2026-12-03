@@ -3,6 +3,7 @@ import { setTimeout } from 'node:timers/promises'
 
 import { handleCabinetFixture } from './cabinet.mjs'
 import { handleOwnEventBooking } from './own-event-booking.mjs'
+import { handlePaymentResultFixture } from './payment-result.mjs'
 
 function event(locale) {
     return {
@@ -84,6 +85,7 @@ function handleCabinetEventAccess(request, response, id, locale) {
 async function handleParticipantFixture(request, response, url, id, locale) {
     return (
         handleOwnEventBooking(request, response, url) ||
+        handlePaymentResultFixture(request, response, url) ||
         (await handleCabinetFixture(request, response, url)) ||
         handleCabinetEventAccess(request, response, id, locale)
     )

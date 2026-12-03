@@ -59,6 +59,34 @@ describe('Контракт чтения состояния оплаты заяв
     it.each([
         { label: 'действующее предложение', value: statusResponse() },
         {
+            label: 'бесплатная подтверждённая заявка',
+            value: statusResponse({
+                amountMinor: 0,
+                currency: null,
+                holdExpiresAt: null,
+                seats: [
+                    {
+                        ...statusResponse().seats[0],
+                        status: 'confirmed',
+                        effectiveStatus: 'confirmed',
+                        amountMinor: 0,
+                        currency: null,
+                    },
+                ],
+                payment: null,
+                offer: null,
+            }),
+        },
+        {
+            label: 'фактически истёкшая бронь без запуска воркера',
+            value: statusResponse({
+                amountMinor: 0,
+                seats: [{ ...statusResponse().seats[0], effectiveStatus: 'expired' }],
+                payment: null,
+                offer: null,
+            }),
+        },
+        {
             label: 'попыток ещё нет',
             value: statusResponse({ payment: null, offer: null }),
         },

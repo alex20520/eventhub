@@ -11,7 +11,7 @@ export const localeRouting: ProxyFn = (request, response) => {
     const [, prefix] = pathname.split('/')
 
     if (
-        !/^(?:\/|\/auth|\/cabinet(?:\/(?:registrations|registration-groups)\/[^/]+)?|\/events\/[^/]+(?:\/registration)?)$/.test(
+        !/^(?:\/|\/auth|\/cabinet(?:\/(?:registrations|registration-groups)\/[^/]+)?|\/registration-groups\/[^/]+\/(?:checkout|result)|\/events\/[^/]+(?:\/registration)?)$/.test(
             pathname,
         )
     ) {

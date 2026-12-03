@@ -237,7 +237,7 @@ services:
       PAYMENT_GATEWAY_SHOP_ID: ${GATEWAY_SHOP_ID:-eventhub-shop}
       PAYMENT_GATEWAY_SECRET: ${GATEWAY_SECRET:-test_secret_change_me}
       PAYMENT_GATEWAY_TIMEOUT: ${PAYMENT_GATEWAY_TIMEOUT:-10}
-      PAYMENT_GATEWAY_RETURN_URL: ${PAYMENT_GATEWAY_RETURN_URL:-}
+      PAYMENT_GATEWAY_RETURN_URL: ${PAYMENT_GATEWAY_RETURN_URL:-${NEXT_PUBLIC_FRONT_URL:-http://eventhub.127.0.0.1.nip.io:${APP_PORT:-8080}}/registration-groups/{groupId}/result}
       PAYMENT_GATEWAY_NOTIFICATION_URL: ${PAYMENT_GATEWAY_NOTIFICATION_URL:-http://api:8000/_internal/payment/notifications}
       COMPOSER_HOME: /tmp/composer
       TRUSTED_PROXY_HOST: proxy,frontend

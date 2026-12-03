@@ -11,6 +11,28 @@ export function isLocale(value: string | null | undefined): value is Locale {
 
 export const messages = {
     ru: {
+        paymentResult: {
+            title: 'Результат заявки',
+            open: 'Открыть результат заявки',
+            loading: 'Загружаем текущее состояние заявки…',
+            failed: 'Не удалось прочитать результат заявки. Обновите данные.',
+            unavailable: 'Заявка недоступна.',
+            refresh: 'Обновить результат',
+            openCheckout: 'Открыть страницу оплаты заявки',
+            paymentId: 'Идентификатор попытки оплаты',
+            paymentMissing: 'Попыток оплаты пока нет.',
+            paymentCreated: 'Попытка оплаты создаётся.',
+            paymentUncertain: 'Результат попытки оплаты пока неизвестен.',
+            paymentPending: 'Попытка ожидает оплаты.',
+            paymentSucceeded: 'Списание подтверждено сервером.',
+            paymentFailed: 'Попытка оплаты отклонена.',
+            paymentExpired: 'Срок попытки оплаты истёк.',
+            paymentApplying:
+                'Результат оплаты ещё применяется. Состояние каждого места показано отдельно.',
+            paymentAccounted: 'Оплата учтена сервером.',
+            emailHint:
+                'Доставка письма может занять время. Состояние места показано по данным сервера и не зависит от получения письма.',
+        },
         checkout: {
             title: 'Оплата заявки',
             participants: 'Оставшиеся участники',
@@ -493,6 +515,28 @@ export const messages = {
         },
     },
     en: {
+        paymentResult: {
+            title: 'Registration result',
+            open: 'Open registration result',
+            loading: 'Loading the current registration status…',
+            failed: 'Could not read the registration result. Please refresh.',
+            unavailable: 'Registration unavailable.',
+            refresh: 'Refresh result',
+            openCheckout: 'Open registration checkout',
+            paymentId: 'Payment attempt ID',
+            paymentMissing: 'There are no payment attempts yet.',
+            paymentCreated: 'The payment attempt is being created.',
+            paymentUncertain: 'The payment attempt result is not yet known.',
+            paymentPending: 'The attempt is awaiting payment.',
+            paymentSucceeded: 'The server confirmed the charge.',
+            paymentFailed: 'The payment attempt was declined.',
+            paymentExpired: 'The payment attempt has expired.',
+            paymentApplying:
+                'The payment result is still being applied. Each seat status is shown separately.',
+            paymentAccounted: 'The server has accounted for the payment.',
+            emailHint:
+                'Email delivery may take time. Seat status comes from the server and does not depend on receiving an email.',
+        },
         checkout: {
             title: 'Registration checkout',
             participants: 'Remaining participants',

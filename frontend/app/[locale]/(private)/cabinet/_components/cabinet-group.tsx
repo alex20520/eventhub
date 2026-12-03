@@ -35,6 +35,21 @@ export function CabinetGroup({
                 </dl>
                 <CabinetReschedule event={group.event} locale={locale} />
             </Card>
+            {group.isGroupAuthor ? (
+                <Link
+                    href={localizedPath(
+                        `/registration-groups/${encodeURIComponent(group.groupId)}/result`,
+                        locale,
+                    )}
+                    prefetch={false}
+                    className={buttonVariants({
+                        variant: 'outline',
+                        className: 'justify-self-start whitespace-normal',
+                    })}
+                >
+                    {getMessages(locale).paymentResult.open}
+                </Link>
+            ) : null}
             <ul aria-label={labels.groupDetails.participants} className="grid min-w-0 gap-8">
                 {group.seats.map((seat) => (
                     <li key={seat.registrationId} className="min-w-0">
