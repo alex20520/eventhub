@@ -10,7 +10,7 @@ import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
-import { CabinetPlaceReader } from '@/[locale]/(private)/cabinet/_components/cabinet-place-reader'
+import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
@@ -92,10 +92,11 @@ function interactivePlace(item?: MyRegistrationItem, locale: Locale = 'ru', owne
         <ParticipantSessionContext
             value={{ ownerUserId: owner, runProtected: async (_owner, operation) => operation() }}
         >
-            <CabinetPlaceReader
+            <CabinetDetailReader
+                kind="place"
                 initialData={item === undefined ? undefined : { registration: item }}
                 locale={locale}
-                registrationId={registrationId}
+                resourceId={registrationId}
             />
         </ParticipantSessionContext>
     )
@@ -105,7 +106,13 @@ describe.each(['ru', 'en'] as const)('Детали места: %s', (locale) => 
     const labels = getMessages(locale)
 
     it('показывает бесплатное подтверждение без платежа, срока и кнопки оплаты', async () => {
-        const screen = await render(<CabinetPlace item={seat()} locale={locale} />)
+        const screen = await render(
+            <ParticipantSessionContext
+                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
+            >
+                <CabinetPlace item={seat()} locale={locale} />
+            </ParticipantSessionContext>,
+        )
         await expect
             .element(screen.getByRole('region', { name: labels.status.place }))
             .toHaveTextContent(`${labels.status.place}${labels.status.states.placeConfirmed}`)
@@ -116,7 +123,10 @@ describe.each(['ru', 'en'] as const)('Детали места: %s', (locale) => 
         await expect
             .element(screen.getByRole('region', { name: labels.cabinet.place.refund }))
             .toMatchTextContent(labels.cabinet.place.refundUnknown)
-        expect(screen.container.querySelector('button')).toBeNull()
+        await expect
+            .element(screen.getByRole('button', { name: labels.cabinet.cancellationPreview.open }))
+            .toBeVisible()
+        expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
         expect(screen.container.textContent).not.toContain(
             labels.status.details.holdUntil.split('{time}')[0],
         )

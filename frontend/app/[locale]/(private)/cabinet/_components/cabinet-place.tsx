@@ -17,6 +17,8 @@ import { eventPrice } from '#/modules/events/price'
 import { registrationLabel, registrationTones } from '#/modules/registration/registration-status'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
+import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
+import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
 import { CabinetCancellationSnapshot } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-snapshot'
 import { CabinetEvent } from '@/[locale]/(private)/cabinet/_components/cabinet-event'
 import { CabinetGroupLink } from '@/[locale]/(private)/cabinet/_components/cabinet-group-link'
@@ -145,7 +147,15 @@ function PlaceRefund({
     )
 }
 
-export function CabinetPlace({ item, locale }: { item: MyRegistrationItem; locale: Locale }) {
+export function CabinetPlace({
+    item,
+    locale,
+    onAccepted,
+}: {
+    item: MyRegistrationItem
+    locale: Locale
+    onAccepted?: () => void
+}) {
     return (
         <div className="grid min-w-0 gap-6 wrap-anywhere">
             <CabinetEvent item={item} locale={locale} />
@@ -153,6 +163,17 @@ export function CabinetPlace({ item, locale }: { item: MyRegistrationItem; local
                 <CabinetGroupLink groupId={item.groupId} locale={locale} />
             ) : null}
             <CabinetSeatDetails item={item} locale={locale} timezone={item.event.timezone} />
+            <CabinetActions
+                actions={item.actions}
+                isGroupAuthor={item.isGroupAuthor}
+                locale={locale}
+            />
+            <CabinetCancellation
+                registrationId={item.registrationId}
+                locale={locale}
+                allowed={item.actions.cancel.allowed}
+                onAccepted={onAccepted}
+            />
         </div>
     )
 }

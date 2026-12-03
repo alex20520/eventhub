@@ -11,7 +11,7 @@ import { ParticipantSessionContext } from '#/modules/participant-session/session
 import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
 import { CabinetList } from '@/[locale]/(private)/cabinet/_components/cabinet-list'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
-import { CabinetPlaceReader } from '@/[locale]/(private)/cabinet/_components/cabinet-place-reader'
+import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
@@ -91,10 +91,11 @@ function interactivePlace(item: MyRegistrationItem, locale: Locale) {
         <ParticipantSessionContext
             value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
         >
-            <CabinetPlaceReader
+            <CabinetDetailReader
+                kind="place"
                 initialData={{ registration: item }}
                 locale={locale}
-                registrationId={registrationId}
+                resourceId={registrationId}
             />
         </ParticipantSessionContext>
     )

@@ -9,10 +9,20 @@ import Link from 'next/link'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { eventPrice } from '#/modules/events/price'
+import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
+import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
 import { CabinetSeatDetails } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
 import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
 
-export function CabinetGroup({ group, locale }: { group: MyRegistrationGroup; locale: Locale }) {
+export function CabinetGroup({
+    group,
+    locale,
+    onAccepted,
+}: {
+    group: MyRegistrationGroup
+    locale: Locale
+    onAccepted?: () => void
+}) {
     const labels = getMessages(locale).cabinet
 
     return (
@@ -47,6 +57,18 @@ export function CabinetGroup({ group, locale }: { group: MyRegistrationGroup; lo
                                 item={seat}
                                 locale={locale}
                                 timezone={group.event.timezone}
+                            />
+                            <CabinetActions
+                                actions={seat.actions}
+                                isGroupAuthor={group.isGroupAuthor}
+                                locale={locale}
+                            />
+
+                            <CabinetCancellation
+                                allowed={seat.actions.cancel.allowed}
+                                registrationId={seat.registrationId}
+                                locale={locale}
+                                onAccepted={onAccepted}
                             />
                         </article>
                     </li>

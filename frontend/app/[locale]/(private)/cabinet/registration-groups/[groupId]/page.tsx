@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
+import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 import { readCabinetRoute } from '@/[locale]/(private)/cabinet/_components/cabinet-read'
 import {
     CabinetReadError,
@@ -45,7 +45,12 @@ async function GroupRoute({ params }: GroupPageProps) {
             title={labels.group}
         >
             {result.status === 'ready' ? (
-                <CabinetGroup group={result.data.group} locale={locale} />
+                <CabinetDetailReader
+                    kind="group"
+                    initialData={result.data}
+                    locale={locale}
+                    resourceId={groupId}
+                />
             ) : (
                 <CabinetReadError locale={locale} status={result.status} />
             )}
