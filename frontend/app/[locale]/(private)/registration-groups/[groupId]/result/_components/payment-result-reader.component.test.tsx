@@ -85,6 +85,94 @@ function groupResponse() {
     return Response.json(groupData())
 }
 
+function latePaymentOutcome(restored: boolean, published: boolean, cancelled: boolean) {
+    const group = groupData()
+    const holdExpiresAt = '2026-01-01T10:00:00Z'
+    const paymentId = '019b1000-0000-7000-8000-000000000005'
+    const baseSeat = group.group.seats[0]!
+    group.group.event.published = published
+    group.group.holdExpiresAt = holdExpiresAt
+    group.group.currency = 'RUB'
+    group.group.amountMinor = restored ? 19_800 : 0
+    group.group.seats = [registrationId, '019b1000-0000-7000-8000-000000000002'].map(
+        (id, index) => ({
+            ...baseSeat,
+            registrationId: id,
+            participant: { name: `Late colleague ${index}`, email: `late${index}@example.test` },
+            status: restored ? 'confirmed' : 'expired',
+            amountMinor: 9900,
+            currency: 'RUB',
+            holdExpiresAt,
+            refund: restored
+                ? null
+                : [
+                      {
+                          refundId: `019b1000-0000-7000-8000-00000000001${index}`,
+                          paymentId,
+                          status: 'reserved',
+                          reason: 'late_capture_unrestored',
+                          amountMinor: 9900,
+                          currency: 'RUB',
+                      },
+                  ],
+        }),
+    )
+
+    if (cancelled) {
+        group.group.seats.push({
+            ...baseSeat,
+            registrationId: '019b1000-0000-7000-8000-000000000007',
+            participant: { name: 'Cancelled colleague', email: 'cancelled@example.test' },
+            status: 'cancelled',
+            amountMinor: 9900,
+            currency: 'RUB',
+            refund: [
+                {
+                    refundId: '019b1000-0000-7000-8000-000000000012',
+                    paymentId,
+                    status: 'reserved',
+                    reason: 'cancelled_share',
+                    amountMinor: 9900,
+                    currency: 'RUB',
+                },
+            ],
+        })
+    }
+
+    const status: GroupPaymentStatusResponse = {
+        ...snapshot(),
+        amountMinor: group.group.amountMinor,
+        currency: 'RUB',
+        holdExpiresAt,
+        paymentVersion: cancelled ? 2 : 1,
+        seats: group.group.seats.map((seat) => ({
+            registrationId: seat.registrationId,
+            status: seat.status,
+            effectiveStatus: seat.status,
+            amountMinor: seat.amountMinor,
+            currency: seat.currency,
+        })),
+        payment: {
+            paymentId,
+            paymentVersion: 1,
+            attemptNumber: 1,
+            status: 'succeeded',
+            amountMinor: cancelled ? 29_700 : 19_800,
+            currency: 'RUB',
+            holdExpiresAt,
+            createdAt: '2026-01-01T09:45:00Z',
+            capturedAt: '2026-01-01T10:05:00Z',
+            accountedAt: '2026-01-01T10:06:00Z',
+            signedSuccessReceivedAt: '2026-01-01T10:06:00Z',
+            reviewStatus: !restored || cancelled ? 'refund_pending' : 'not_required',
+            pendingRefundAmountMinor: restored ? (cancelled ? 9900 : 0) : 19_800,
+            refundedAmountMinor: 0,
+        },
+    }
+
+    return { group, status }
+}
+
 function reader(locale: 'en' | 'ru' = 'ru', owner = ownerUserId, client = new QueryClient()) {
     return (
         <StrictMode>
@@ -101,6 +189,169 @@ function reader(locale: 'en' | 'ru' = 'ru', owner = ownerUserId, client = new Qu
         </StrictMode>
     )
 }
+
+describe.each(['ru', 'en'] as const)('Поздняя оплата группы по ответам API: %s', (locale) => {
+    const labels = getMessages(locale)
+
+    it.each([
+        { published: true, cancelled: false },
+        { published: false, cancelled: false },
+        { published: true, cancelled: true },
+        { published: false, cancelled: true },
+    ])(
+        'показывает всех восстановленных с исходной ценой; published=$published, добровольная отмена=$cancelled',
+        async ({ cancelled, published }) => {
+            const { group, status } = latePaymentOutcome(true, published, cancelled)
+            const request = vi.fn<typeof fetch>(async (url) =>
+                Response.json(
+                    typeof url === 'string' && url.endsWith('/payment-status') ? status : group,
+                ),
+            )
+            vi.stubGlobal('fetch', request)
+            const screen = await render(reader(locale))
+            const seats = page.getByRole('region', { name: labels.registration.seatStatus })
+            await expect
+                .poll(
+                    () =>
+                        seats.getByText(labels.registration.confirmed, { exact: true }).elements()
+                            .length,
+                )
+                .toBe(2)
+
+            for (const seat of group.group.seats) {
+                const card = seats.getByRole('listitem').filter({ hasText: seat.registrationId })
+                await expect
+                    .element(card.getByText(seat.participant.name, { exact: true }))
+                    .toBeVisible()
+                await expect
+                    .element(card.getByText(seat.participant.email, { exact: true }))
+                    .toBeVisible()
+                await expect
+                    .element(card.getByText(eventPrice(seat, locale), { exact: true }))
+                    .toBeVisible()
+                const state =
+                    seat.status === 'cancelled'
+                        ? labels.registration.cancelled
+                        : labels.registration.confirmed
+                await expect.element(card.getByText(state, { exact: true })).toBeVisible()
+            }
+
+            for (const seat of group.group.seats.filter((seat) => seat.status === 'cancelled')) {
+                const card = seats.getByRole('listitem').filter({ hasText: seat.registrationId })
+                await expect
+                    .element(card.getByText(labels.registration.confirmed, { exact: true }))
+                    .not.toBeInTheDocument()
+                await expect
+                    .element(
+                        card.getByText(labels.paymentResult.refundReasons.cancelled_share, {
+                            exact: true,
+                        }),
+                    )
+                    .toBeVisible()
+            }
+
+            const payment = page.getByRole('region', { name: labels.status.payment })
+            await expect
+                .element(payment.getByText(labels.paymentResult.paymentSucceeded, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(payment.getByText(labels.paymentResult.paymentAccounted, { exact: true }))
+                .toBeVisible()
+            const pending = page.getByRole('region', {
+                name: labels.paymentResult.refundPendingTotal,
+            })
+
+            expect(pending.elements()).toHaveLength(cancelled ? 1 : 0)
+            expect(
+                pending
+                    .getByText(
+                        `${eventPrice({ amountMinor: 9900, currency: 'RUB' }, locale)} · RUB`,
+                        {
+                            exact: true,
+                        },
+                    )
+                    .elements(),
+            ).toHaveLength(cancelled ? 1 : 0)
+
+            await expect
+                .element(seats.getByText(labels.registration.reservationExpired, { exact: true }))
+                .not.toBeInTheDocument()
+            await expect
+                .element(page.getByRole('link', { name: labels.paymentResult.openCheckout }))
+                .not.toBeInTheDocument()
+            await expect.element(page.getByRole('timer')).not.toBeInTheDocument()
+            expect(request).toHaveBeenCalledTimes(2)
+            expect(request.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
+            await screen.unmount()
+        },
+    )
+
+    it('показывает отказ всей группе и возврат всех долей при нехватке мест, занятом email или лимите представителя', async () => {
+        // API передаёт этим трём отказам одну причину late_capture_unrestored.
+        const { group, status } = latePaymentOutcome(false, true, false)
+        const request = vi.fn<typeof fetch>(async (url) =>
+            Response.json(
+                typeof url === 'string' && url.endsWith('/payment-status') ? status : group,
+            ),
+        )
+        vi.stubGlobal('fetch', request)
+        const screen = await render(reader(locale))
+        const seats = page.getByRole('region', { name: labels.registration.seatStatus })
+        const pending = page.getByRole('region', { name: labels.paymentResult.refundPendingTotal })
+        await expect
+            .element(
+                pending.getByText(`${eventPrice(status.payment!, locale)} · RUB`, { exact: true }),
+            )
+            .toBeVisible()
+
+        for (const seat of group.group.seats) {
+            const card = seats.getByRole('listitem').filter({ hasText: seat.registrationId })
+            await expect
+                .element(card.getByText(seat.participant.name, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(card.getByText(labels.registration.reservationExpired, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(
+                    card.getByText(labels.paymentResult.refundReasons.late_capture_unrestored, {
+                        exact: true,
+                    }),
+                )
+                .toBeVisible()
+            await expect
+                .element(
+                    card.getByText(labels.cabinet.cancellationResult.refundStatuses.reserved, {
+                        exact: true,
+                    }),
+                )
+                .toBeVisible()
+            await expect
+                .element(card.getByText(`${eventPrice(seat, locale)} · RUB`, { exact: true }))
+                .toBeVisible()
+        }
+
+        await expect
+            .element(seats.getByText(labels.registration.confirmed, { exact: true }))
+            .not.toBeInTheDocument()
+        await expect
+            .element(page.getByRole('region', { name: labels.paymentResult.refundCompletedTotal }))
+            .not.toBeInTheDocument()
+        await expect
+            .element(page.getByText(labels.paymentResult.emailHint, { exact: true }))
+            .not.toBeInTheDocument()
+        await expect
+            .element(page.getByRole('link', { name: labels.paymentResult.openCheckout }))
+            .not.toBeInTheDocument()
+        const payment = page.getByRole('region', { name: labels.status.payment })
+        await expect
+            .element(payment.getByText(labels.paymentResult.paymentSucceeded, { exact: true }))
+            .toBeVisible()
+        expect(request).toHaveBeenCalledTimes(2)
+        expect(request.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
+        await screen.unmount()
+    })
+})
 
 describe('Чтение и обновление результата', () => {
     it('при возврате после минуты перечитывает результат и открывает новый цикл', async () => {
