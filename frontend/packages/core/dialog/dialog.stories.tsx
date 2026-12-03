@@ -1,10 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 
+import { useId, useRef, useState } from 'react'
+
 import { Button } from '../button'
+import { Checkbox } from '../checkbox'
 import { Input } from '../input'
 import { Label } from '../label'
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogFooter,
@@ -145,4 +149,78 @@ export const LongContent: Story = {
             </DialogContent>
         </Dialog>
     ),
+}
+
+function AccessibleConfirmationDemo() {
+    const closeRef = useRef<HTMLButtonElement>(null)
+    const acknowledgementId = useId()
+    const [acknowledged, setAcknowledged] = useState(false)
+    const [accepted, setAccepted] = useState(false)
+
+    function confirm() {
+        closeRef.current?.focus({ preventScroll: true })
+        setAccepted(true)
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger render={<Button variant="outline" />}>
+                Открыть подтверждение
+            </DialogTrigger>
+            <DialogContent
+                showCloseButton={false}
+                initialFocus={closeRef}
+                className="min-w-0 wrap-anywhere"
+            >
+                <DialogTitle>Подтверждение действия</DialogTitle>
+                <DialogDescription>
+                    Проверьте последствия. Escape закрывает диалог и возвращает фокус.
+                </DialogDescription>
+                <DialogClose
+                    ref={closeRef}
+                    render={<Button variant="outline" className="min-w-0 whitespace-normal" />}
+                >
+                    {accepted ? 'Закрыть' : 'Сохранить данные и закрыть'}
+                </DialogClose>
+                <p role="status" aria-live="polite" aria-atomic="true">
+                    {accepted ? 'Действие подтверждено.' : ''}
+                </p>
+                {accepted ? null : (
+                    <>
+                        <label
+                            htmlFor={acknowledgementId}
+                            className="flex min-h-11 items-center gap-3"
+                        >
+                            <Checkbox id={acknowledgementId} className={`
+                                size-11
+                                after:inset-0
+                                focus-visible:outline-3 focus-visible:outline-offset-3
+                                focus-visible:outline-ring focus-visible:outline-solid
+                            `} checked={acknowledged} onCheckedChange={setAcknowledged} />
+                            <span>Я ознакомился с последствиями необратимого действия.</span>
+                        </label>
+                        <Button
+                            variant="destructive"
+                            className="min-w-0 whitespace-normal"
+                            disabled={!acknowledged}
+                            onClick={confirm}
+                        >
+                            Подтвердить действие
+                        </Button>
+                    </>
+                )}
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+export const AccessibleConfirmation: Story = {
+    parameters: {
+        docs: {
+            description: {
+                story: 'Переиспользуемые Dialog, Button и Checkbox: безопасное действие получает начальный фокус, подтверждение требует ознакомления, live region сообщает результат. Эти примитивы используются диалогом отмены места в кабинете.',
+            },
+        },
+    },
+    render: () => <AccessibleConfirmationDemo />,
 }
