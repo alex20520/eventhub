@@ -11,6 +11,19 @@ export function isLocale(value: string | null | undefined): value is Locale {
 
 export const messages = {
     ru: {
+        checkout: {
+            title: 'Оплата заявки',
+            participants: 'Оставшиеся участники',
+            seatPrice: 'Сохранённая цена места',
+            total: 'Общая сумма заявки',
+            currency: 'Валюта',
+            snapshotHint: 'Цены сохранены при записи и не зависят от текущей цены мероприятия.',
+            empty: 'В заявке нет оставшихся участников.',
+            loading: 'Загружаем состав и сумму заявки…',
+            failed: 'Не удалось загрузить актуальные данные заявки. Повторите загрузку.',
+            unavailable: 'Заявка недоступна.',
+            retry: 'Повторить загрузку',
+        },
         cabinet: {
             title: 'Мои события',
             eyebrow: 'Личный кабинет',
@@ -462,6 +475,20 @@ export const messages = {
         },
     },
     en: {
+        checkout: {
+            title: 'Registration checkout',
+            participants: 'Remaining participants',
+            seatPrice: 'Saved seat price',
+            total: 'Registration total',
+            currency: 'Currency',
+            snapshotHint:
+                'Prices were saved at registration and do not depend on the current event price.',
+            empty: 'There are no remaining participants in this registration.',
+            loading: 'Loading registration participants and total…',
+            failed: 'Could not load current registration data. Please retry.',
+            unavailable: 'Registration unavailable.',
+            retry: 'Retry loading',
+        },
         cabinet: {
             title: 'My events',
             eyebrow: 'Personal account',
