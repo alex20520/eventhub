@@ -20,12 +20,101 @@ export const messages = {
             registration: 'Место участника',
             group: 'Групповая заявка',
             wholeGroup: 'Вся заявка',
+            actions: {
+                title: 'Доступные действия',
+                checkoutUnavailable: 'Продолжение оплаты на сайте пока недоступно.',
+                payerOnly: 'Общую оплату заявки может продолжить только её автор.',
+                payReasons: {
+                    free: 'Оплата заявки не требуется.',
+                    hold_expired: 'Срок брони истёк. Продолжить оплату нельзя.',
+                    no_pending_seats: 'В заявке нет мест, ожидающих оплаты.',
+                    payment_already_accounted: 'Оплата заявки уже учтена.',
+                    awaiting_reconciliation:
+                        'Результат предыдущей оплаты ещё сверяется. Дождитесь сверки перед продолжением оплаты.',
+                    unavailable: 'Продолжение оплаты сейчас недоступно. Обновите данные.',
+                },
+                cancelReasons: {
+                    cancelled: 'Место уже отменено.',
+                    expired: 'Срок брони места истёк. Отмена недоступна.',
+                    cancellation_closed: 'Срок отмены места завершён.',
+                    unavailable: 'Отмена сейчас недоступна. Обновите данные.',
+                },
+            },
             reschedule: {
                 title: 'Мероприятие перенесено',
                 previous: 'Прежнее начало',
                 next: 'Новое начало после переноса',
                 conditions:
                     'Сроки новой отмены определяет актуальная дата мероприятия. Окончательные условия проверяет сервер.',
+            },
+            cancellationPreview: {
+                open: 'Отменить место',
+                title: 'Отмена места участника',
+                description: 'Проверьте выбранное место и последствия отмены до подтверждения.',
+                loading: 'Проверяем место и условия отмены…',
+                ready: 'Условия отмены загружены. Проверьте последствия перед подтверждением.',
+                failed: 'Не удалось проверить условия отмены. Повторите загрузку.',
+                missing: 'Сервер не предоставил прогноз возврата. Подтверждение недоступно.',
+                cutoff: 'Отмена доступна до',
+                release:
+                    'После принятия отмены освободится только это место. Остальные места заявки сохранятся.',
+                forecast: 'Серверный прогноз возврата',
+                outcomes: {
+                    not_required: 'Возврат не требуется: для этого места нет учтённой оплаты.',
+                    full_refund:
+                        'Прогнозируется полный возврат оплаченной доли этого места. Зачисление может занять время.',
+                    no_refund: 'Место будет отменено без возврата оплаты.',
+                    awaiting_reconciliation:
+                        'Оплата ещё сверяется. Отмена освободит место, но списание и окончательная сумма возврата пока неизвестны.',
+                },
+                payer: 'Возможный возврат получит плательщик заявки. Возврат относится только к доле выбранного места.',
+                provisional:
+                    'Это прогноз на момент чтения. При отправке отмены сервер повторно проверит условия; они могут измениться.',
+                acknowledge:
+                    'Я понимаю, чьё место освободится, и ознакомился с прогнозом возврата.',
+                confirm: 'Подтвердить отмену места',
+                keep: 'Сохранить место и закрыть',
+            },
+            cancellationResult: {
+                announcement: 'Состояние отмены места',
+                open: 'Результат отмены',
+                description:
+                    'Состояние отмены и сведения о месте. При неизвестном исходе повтор требует отдельного действия.',
+                close: 'Закрыть',
+                submitting: 'Отправляем отмену места…',
+                accepted: 'Сервер принял отмену: место отменено.',
+                rejected: 'Сервер отклонил отмену места.',
+                unknown:
+                    'Результат отмены неизвестен. Обновите сведения о месте или явно повторите исходную отмену с тем же ключом. Автоматического повтора нет.',
+                storageUnavailable:
+                    'Восстановление после перезагрузки недоступно: хранилище вкладки не работает. Повтор исходной отмены сохранится только в открытом представлении.',
+                keyConflict:
+                    'Ключ операции уже использован для другой команды. Новый ключ автоматически не создаётся. Обновите сведения о месте.',
+                rateLimited:
+                    'Сервер ограничил частоту запросов. Повтор исходной отмены доступен только по вашему действию.',
+                retryAfter: 'Повтор доступен после:',
+                retryOperation: 'Повторить исходную отмену',
+                requestId: 'Номер запроса',
+                financial: 'Результат обработки денег',
+                outcomes: {
+                    not_required: 'Возврат не требуется по данным сервера.',
+                    awaiting_reconciliation:
+                        'Место отменено. Оплата ещё сверяется, окончательная сумма возврата неизвестна.',
+                    no_refund: 'Место отменено без возврата оплаты.',
+                    refund_pending:
+                        'Возврат оплаченной доли места обрабатывается. Зачисление может занять время.',
+                    refunded: 'Возврат оплаченной доли места выполнен.',
+                    refund_failed: 'Возврат завершился ошибкой. Место остаётся отменённым.',
+                },
+                refundStatuses: {
+                    reserved: 'Возврат запланирован',
+                    uncertain: 'Результат возврата уточняется',
+                    succeeded: 'Возврат выполнен',
+                    failed: 'Ошибка возврата',
+                },
+                refreshing: 'Обновляем сведения о месте…',
+                refreshFailed:
+                    'Не удалось обновить сведения о месте. Повторите чтение, чтобы проверить его состояние.',
             },
             cancellationSnapshot: {
                 title: 'Сохранённая отмена',
@@ -50,6 +139,9 @@ export const messages = {
             groupDetails: {
                 total: 'Сумма оставшихся мест',
                 participants: 'Участники заявки',
+                refresh: 'Обновить данные заявки',
+                refreshing: 'Обновляем данные заявки…',
+                updated: 'Данные заявки обновлены.',
             },
             unavailable: 'Запись недоступна',
             failed: 'Не удалось загрузить записи. Повторите попытку позже.',
@@ -371,12 +463,105 @@ export const messages = {
             registration: 'Participant seat',
             group: 'Group registration',
             wholeGroup: 'Whole registration',
+            actions: {
+                title: 'Available actions',
+                checkoutUnavailable: 'Payment cannot be continued on this site yet.',
+                payerOnly: 'Only the registration author can continue the group payment.',
+                payReasons: {
+                    free: 'No payment is required for this registration.',
+                    hold_expired: 'The reservation has expired. Payment cannot be continued.',
+                    no_pending_seats: 'No seats in this registration are awaiting payment.',
+                    payment_already_accounted:
+                        'Payment for this registration has already been accounted for.',
+                    awaiting_reconciliation:
+                        'The previous payment is still being reconciled. Wait for reconciliation before continuing payment.',
+                    unavailable: 'Payment cannot be continued right now. Refresh the data.',
+                },
+                cancelReasons: {
+                    cancelled: 'This seat has already been cancelled.',
+                    expired: 'The seat reservation has expired. Cancellation is unavailable.',
+                    cancellation_closed: 'The cancellation deadline has passed.',
+                    unavailable: 'Cancellation is unavailable right now. Refresh the data.',
+                },
+            },
             reschedule: {
                 title: 'Event rescheduled',
                 previous: 'Previous start',
                 next: 'New start after rescheduling',
                 conditions:
                     'The current event date determines the deadlines for a new cancellation. The server checks the final conditions.',
+            },
+            cancellationPreview: {
+                open: 'Cancel seat',
+                title: 'Cancel participant seat',
+                description:
+                    'Review the selected seat and the cancellation consequences before confirming.',
+                loading: 'Checking the seat and cancellation terms…',
+                ready: 'Cancellation terms loaded. Review the consequences before confirming.',
+                failed: 'Could not check the cancellation terms. Try loading them again.',
+                missing:
+                    'The server did not provide a refund forecast. Confirmation is unavailable.',
+                cutoff: 'Cancellation available until',
+                release:
+                    'Once cancellation is accepted, only this seat will be released. The other seats in the registration will remain.',
+                forecast: 'Server refund forecast',
+                outcomes: {
+                    not_required:
+                        'No refund is required: no payment has been accounted for this seat.',
+                    full_refund:
+                        'A full refund of the paid share for this seat is forecast. The transfer may take time.',
+                    no_refund: 'The seat will be cancelled without a refund.',
+                    awaiting_reconciliation:
+                        'Payment is still being reconciled. Cancellation will release the seat, but any charge and the final refund amount are still unknown.',
+                },
+                payer: 'Any refund goes to the registration payer and covers only the selected seat’s share.',
+                provisional:
+                    'This forecast reflects the time of this reading. The server will check the terms again when cancellation is submitted; they may change.',
+                acknowledge:
+                    'I understand whose seat will be released and have reviewed the refund forecast.',
+                confirm: 'Confirm seat cancellation',
+                keep: 'Keep seat and close',
+            },
+            cancellationResult: {
+                announcement: 'Seat cancellation status',
+                open: 'Cancellation result',
+                description:
+                    'Cancellation status and seat details. Retrying an unknown outcome requires a separate action.',
+                close: 'Close',
+                submitting: 'Submitting seat cancellation…',
+                accepted: 'The server accepted the cancellation: the seat is cancelled.',
+                rejected: 'The server rejected the seat cancellation.',
+                unknown:
+                    'The cancellation outcome is unknown. Refresh the seat details or explicitly retry the original cancellation with the same key. There is no automatic retry.',
+                storageUnavailable:
+                    'Recovery after reload is unavailable because tab storage is not working. The original cancellation can only be retried in this open view.',
+                keyConflict:
+                    'This operation key was already used for a different command. A new key will not be generated automatically. Refresh the seat details.',
+                rateLimited:
+                    'The server has limited request frequency. Retrying the original cancellation requires your action.',
+                retryAfter: 'Retry available after:',
+                retryOperation: 'Retry original cancellation',
+                requestId: 'Request ID',
+                financial: 'Financial result',
+                outcomes: {
+                    not_required: 'No refund is required according to the server.',
+                    awaiting_reconciliation:
+                        'The seat is cancelled. Payment is still being reconciled and the final refund amount is unknown.',
+                    no_refund: 'The seat is cancelled without a refund.',
+                    refund_pending:
+                        'The paid share for this seat is being refunded. The transfer may take time.',
+                    refunded: 'The paid share for this seat has been refunded.',
+                    refund_failed: 'The refund failed. The seat remains cancelled.',
+                },
+                refundStatuses: {
+                    reserved: 'Refund scheduled',
+                    uncertain: 'Refund outcome is being checked',
+                    succeeded: 'Refund completed',
+                    failed: 'Refund failed',
+                },
+                refreshing: 'Refreshing seat details…',
+                refreshFailed:
+                    'Could not refresh the seat details. Retry the read to check its state.',
             },
             cancellationSnapshot: {
                 title: 'Saved cancellation',
@@ -401,6 +586,9 @@ export const messages = {
             groupDetails: {
                 total: 'Remaining seats total',
                 participants: 'Registration participants',
+                refresh: 'Refresh registration data',
+                refreshing: 'Refreshing registration data…',
+                updated: 'Registration data updated.',
             },
             unavailable: 'Registration unavailable',
             failed: 'Could not load registrations. Please try again later.',
