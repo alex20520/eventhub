@@ -1,10 +1,12 @@
 import type {
+    GroupPaymentResponse,
     GroupPaymentStatusResponse,
     MyRegistrationGroupResponse,
     MyRegistrationGroupSeat,
 } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
+import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
 
 import { onlineManager } from '@tanstack/react-query'
 import { StrictMode } from 'react'
@@ -14,13 +16,17 @@ import { page } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { clearPaymentOperation } from '#/modules/registration/payment-operation'
+import { Checkout } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
 import { CheckoutReader } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-reader'
+import { useCheckoutPayment } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-payment'
 
 const groupId = '019b1000-0000-7000-8000-000000000004'
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const groupPath = `/api/participant/registration-groups/${groupId}`
 
 afterEach(() => {
+    clearPaymentOperation()
     vi.useRealTimers()
     onlineManager.setOnline(true)
 })
@@ -129,6 +135,48 @@ const deadline = '2030-01-01T12:15:00Z'
 const boundary = Date.parse(deadline)
 const redirectUrl = 'https://gateway.example.test/pay/current-attempt'
 
+function allowPayment(data: ReturnType<typeof fixture>, waiting = false) {
+    for (const item of data.group.group.seats) {
+        item.actions.pay = {
+            allowed: !waiting,
+            reason: waiting ? 'awaiting_reconciliation' : null,
+            groupId,
+            paymentVersion: data.status.paymentVersion,
+            amountMinor: data.status.amountMinor,
+            currency: data.status.currency,
+            holdExpiresAt: data.status.holdExpiresAt,
+            paymentStatusUrl: `${groupPath}/payment-status`,
+        }
+    }
+}
+
+function PaymentRace({
+    current,
+    locale,
+    readCurrent,
+}: {
+    current: CheckoutSnapshot
+    locale: Locale
+    readCurrent: () => Promise<CheckoutSnapshot>
+}) {
+    const payment = useCheckoutPayment(groupId, readCurrent)
+
+    return (
+        <>
+            <Checkout
+                snapshot={current}
+                locale={locale}
+                paymentBlocked={payment.operation !== null || payment.state === 'busy'}
+                onDeadline={() => {}}
+                onPay={() => {
+                    void payment.pay()
+                }}
+            />
+            <p data-testid="payment-state">{payment.state}</p>
+        </>
+    )
+}
+
 function paidFixture() {
     return fixture([seat(2, { holdExpiresAt: deadline })], {
         holdExpiresAt: deadline,
@@ -146,6 +194,169 @@ function fakeClock(now: number) {
 
 describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
     const labels = getMessages(locale).checkout
+
+    it('после отмены одного из двух мест показывает 100 и исходный срок, ждёт без ссылки до нового предложения', async () => {
+        fakeClock(boundary - 60_000)
+        const data = fixture([seat(2), seat(3)], {
+            holdExpiresAt: deadline,
+            offer: { paymentId: '019b1000-0000-7000-8000-000000000008', redirectUrl },
+        })
+        allowPayment(data)
+        const request = mockReads(data, locale)
+        const screen = await render(checkout(locale))
+        await expect
+            .element(screen.getByRole('link', { name: labels.continuePayment }))
+            .toHaveAttribute('href', redirectUrl)
+
+        const cancelled = fixture([seat(2), seat(3, { status: 'cancelled' })], {
+            holdExpiresAt: deadline,
+            amountMinor: 10_000,
+            paymentVersion: 3,
+        })
+        allowPayment(cancelled, true)
+        const pending = Promise.withResolvers<Response>()
+        request.mockImplementation(async (input) =>
+            input === `${groupPath}/payment-status`
+                ? pending.promise
+                : Response.json(cancelled.group),
+        )
+        await screen.getByRole('button', { name: labels.retry }).click()
+        await expect.element(screen.getByText(labels.loading)).toBeVisible()
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        pending.resolve(Response.json(cancelled.status))
+        await expect.element(screen.getByText(labels.paymentWaiting)).toBeVisible()
+        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        expect(screen.container.textContent).not.toContain('Участник 3')
+        expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
+        await expect.element(screen.getByRole('timer')).toHaveTextContent('01:00')
+        const amounts = [...screen.container.querySelectorAll('dd')].map((item) =>
+            item.textContent?.replaceAll(/\s/g, ' '),
+        )
+        expect(amounts[2]).toBe(locale === 'ru' ? '100 ₽' : 'RUB 100')
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        expect(screen.container.textContent).not.toContain(labels.pay)
+
+        const newRedirect = 'https://gateway.example.test/pay/remaining-seat'
+        cancelled.status.offer = {
+            paymentId: '019b1000-0000-7000-8000-000000000009',
+            redirectUrl: newRedirect,
+        }
+        allowPayment(cancelled)
+        request.mockImplementation(async (input) =>
+            Response.json(
+                input === `${groupPath}/payment-status` ? cancelled.status : cancelled.group,
+            ),
+        )
+        await screen.getByRole('button', { name: labels.retry }).click()
+        await expect
+            .element(screen.getByRole('link', { name: labels.continuePayment }))
+            .toHaveAttribute('href', newRedirect)
+        expect(screen.container.textContent).not.toContain(labels.paymentWaiting)
+        expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
+        expect(request).toHaveBeenCalledTimes(6)
+        expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
+    })
+
+    it('запоздавший POST прежней версии не возвращает ссылку и новая явная оплата получает отдельный ключ', async () => {
+        fakeClock(boundary - 60_000)
+        const old = fixture([seat(2), seat(3)], {
+            holdExpiresAt: deadline,
+            offer: { paymentId: '019b1000-0000-7000-8000-000000000008', redirectUrl },
+        })
+        let current: CheckoutSnapshot = {
+            ...old.status,
+            payAllowed: true,
+            awaitingReconciliation: false,
+            seats: old.status.seats.map((item, index) => ({
+                ...item,
+                participant: old.group.group.seats[index]!.participant,
+            })),
+        }
+        const readCurrent = vi.fn(async () => current)
+        const renderPayment = () => (
+            <ParticipantSessionContext
+                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
+            >
+                <PaymentRace current={current} locale={locale} readCurrent={readCurrent} />
+            </ParticipantSessionContext>
+        )
+        const pending = Promise.withResolvers<Response>()
+        const request = vi.fn<typeof fetch>(async () => pending.promise)
+        vi.stubGlobal('fetch', request)
+        const screen = await render(renderPayment())
+        await screen.getByRole('link', { name: labels.continuePayment }).click()
+        await expect.poll(() => request.mock.calls.length).toBe(1)
+
+        current = {
+            ...current,
+            paymentVersion: 3,
+            amountMinor: 10_000,
+            payAllowed: false,
+            awaitingReconciliation: true,
+            offer: null,
+            seats: current.seats.map((item, index) =>
+                index === 1 ? { ...item, status: 'cancelled', effectiveStatus: 'cancelled' } : item,
+            ),
+        }
+        await screen.rerender(renderPayment())
+        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        expect(screen.container.textContent).not.toContain('Участник 3')
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+
+        const oldAttempt: GroupPaymentResponse = {
+            groupId,
+            paymentId: old.status.offer!.paymentId,
+            paymentVersion: 2,
+            currentPaymentVersion: 2,
+            attemptNumber: 1,
+            status: 'pending',
+            amountMinor: 20_000,
+            currency: 'RUB',
+            holdExpiresAt: deadline,
+            redirectUrl,
+            createdAt: '2029-12-01T10:00:00Z',
+        }
+        pending.resolve(Response.json(oldAttempt, { status: 201 }))
+        await expect.element(screen.getByTestId('payment-state')).toHaveTextContent('waiting')
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        expect(request).toHaveBeenCalledTimes(1)
+        expect(readCurrent).toHaveBeenCalledTimes(2)
+
+        const newRedirect = 'https://gateway.example.test/pay/remaining-seat'
+        current = {
+            ...current,
+            payAllowed: true,
+            awaitingReconciliation: false,
+            offer: { paymentId: '019b1000-0000-7000-8000-000000000009', redirectUrl: newRedirect },
+        }
+        await screen.rerender(renderPayment())
+        await expect
+            .element(screen.getByRole('link', { name: labels.continuePayment }))
+            .toHaveAttribute('href', newRedirect)
+        expect(request).toHaveBeenCalledTimes(1)
+        request.mockResolvedValue(
+            Response.json(
+                {
+                    ...oldAttempt,
+                    paymentVersion: 3,
+                    currentPaymentVersion: 3,
+                    status: 'uncertain',
+                    redirectUrl: null,
+                    amountMinor: 10_000,
+                },
+                { status: 202 },
+            ),
+        )
+        await screen.getByRole('link', { name: labels.continuePayment }).click()
+        await expect.element(screen.getByTestId('payment-state')).toHaveTextContent('unknown')
+        const [first, second] = request.mock.calls
+        expect(first![1]?.body).toBe(JSON.stringify({ paymentVersion: 2 }))
+        expect(second![1]?.body).toBe(JSON.stringify({ paymentVersion: 3 }))
+        expect(new Headers(first![1]?.headers).get('Idempotency-Key')).not.toBe(
+            new Headers(second![1]?.headers).get('Idempotency-Key'),
+        )
+        expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
+    })
 
     it('в StrictMode не запускает перекрывающиеся операции общей границы сессии', async () => {
         const request = mockReads(fixture(), locale)

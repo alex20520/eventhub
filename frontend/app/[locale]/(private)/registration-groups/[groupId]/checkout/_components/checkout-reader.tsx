@@ -30,6 +30,7 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
     const { ownerUserId, runProtected } = useParticipantSession()
     const [client] = useState(() => new QueryClient())
     const checkedDeadlines = useRef(new Set<string>())
+    const readSequence = useRef(0)
     const query = useQuery<CheckoutSnapshot | null>(
         {
             queryKey: ['checkout', ownerUserId, groupId, locale],
@@ -38,6 +39,14 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
             gcTime: 0,
             refetchOnWindowFocus: false,
             queryFn: async () => {
+                const sequence = ++readSequence.current
+
+                const checkSequence = () => {
+                    if (sequence !== readSequence.current) {
+                        throw new Error('checkout_read_superseded')
+                    }
+                }
+
                 const path = `/api/participant/registration-groups/${encodeURIComponent(groupId)}`
                 const responses = []
 
@@ -46,6 +55,7 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     `${path}?${new URLSearchParams({ locale })}`,
                     `${path}/payment-status`,
                 ]) {
+                    checkSequence()
                     responses.push(
                         await runProtected(ownerUserId, async () =>
                             fetch(url, {
@@ -63,6 +73,7 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                 }
 
                 const [groupResponse, statusResponse] = responses
+                checkSequence()
 
                 if (groupResponse?.status === 404 || statusResponse?.status === 404) {
                     return null
@@ -74,6 +85,7 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
 
                 const { group } = zMyRegistrationGroupResponse.parse(await groupResponse.json())
                 const snapshot = zGroupPaymentStatusResponse.parse(await statusResponse.json())
+                checkSequence()
 
                 if (
                     group.groupId !== groupId ||
@@ -103,7 +115,12 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                             seat.actions.pay?.allowed &&
                             seat.actions.pay.paymentVersion === snapshot.paymentVersion,
                     )
-                return { ...snapshot, seats, payAllowed }
+                const awaitingReconciliation = group.seats.some(
+                    (seat) =>
+                        seat.actions.pay?.paymentVersion === snapshot.paymentVersion &&
+                        seat.actions.pay.reason === 'awaiting_reconciliation',
+                )
+                return { ...snapshot, seats, payAllowed, awaitingReconciliation }
             },
         },
         client,
@@ -113,22 +130,24 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
     const payment = useCheckoutPayment(groupId, async () => {
         const result = await query.refetch()
 
-        if (result.isError || result.data === undefined) {
+        if (result.isError || result.isFetching || result.data === undefined) {
             throw new Error('checkout_read_failed')
         }
         return result.data
     })
     const paymentLabels = getMessages(locale).registration
-    const paymentMessage = {
-        idle: null,
-        busy: labels.paymentLoading,
-        unknown: labels.paymentUnknown,
-        storage: paymentLabels.storageUnavailable,
-        rejected: labels.paymentRejected,
-        waiting: labels.paymentWaiting,
-        unavailable: labels.paymentUnavailable,
-        conflict: labels.paymentConflict,
-    }[payment.state]
+    const paymentMessage = snapshot?.awaitingReconciliation
+        ? labels.paymentWaiting
+        : {
+              idle: null,
+              busy: labels.paymentLoading,
+              unknown: labels.paymentUnknown,
+              storage: paymentLabels.storageUnavailable,
+              rejected: labels.paymentRejected,
+              waiting: snapshot?.offer ? null : labels.paymentWaiting,
+              unavailable: labels.paymentUnavailable,
+              conflict: labels.paymentConflict,
+          }[payment.state]
 
     const refreshDeadline = () => {
         const deadline = snapshot?.holdExpiresAt
@@ -189,18 +208,16 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     {paymentLabels.continueWithoutRecovery}
                 </Button>
             ) : null}
-            {query.isError || payment.state === 'waiting' || payment.state === 'unavailable' ? (
-                <Button
-                    type="button"
-                    variant="outline"
-                    disabled={payment.state === 'busy'}
-                    onClick={() => {
-                        void query.refetch()
-                    }}
-                >
-                    {labels.retry}
-                </Button>
-            ) : null}
+            <Button
+                type="button"
+                variant="outline"
+                disabled={query.isFetching || payment.state === 'busy'}
+                onClick={() => {
+                    void query.refetch()
+                }}
+            >
+                {labels.retry}
+            </Button>
         </div>
     )
 }

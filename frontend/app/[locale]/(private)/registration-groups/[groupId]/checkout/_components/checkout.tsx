@@ -14,7 +14,8 @@ import { eventPrice } from '#/modules/events/price'
 import { checkoutCountdown } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-deadline'
 import { useCheckoutDeadline } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-deadline'
 
-export type CheckoutSnapshot = GroupPaymentStatusResponse & {
+export type CheckoutSnapshot = Omit<GroupPaymentStatusResponse, 'seats'> & {
+    awaitingReconciliation: boolean
     payAllowed: boolean
     seats: (GroupPaymentStatusResponse['seats'][number] & {
         participant: MyRegistrationParticipant
@@ -51,7 +52,11 @@ export function Checkout({
 }) {
     const labels = getMessages(locale)
     const remainingSeconds = useCheckoutDeadline(snapshot.holdExpiresAt, onDeadline)
-    const paymentOpen = !paymentBlocked && remainingSeconds !== null && remainingSeconds > 0
+    const paymentOpen =
+        !paymentBlocked &&
+        !snapshot.awaitingReconciliation &&
+        remainingSeconds !== null &&
+        remainingSeconds > 0
     const offer = paymentOpen ? snapshot.offer : null
     const canPay =
         paymentOpen &&

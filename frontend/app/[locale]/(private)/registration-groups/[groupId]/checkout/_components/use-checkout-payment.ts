@@ -1,7 +1,5 @@
 'use client'
 
-import type { GroupPaymentResponse } from '@repo/api'
-
 import type { PaymentOperation } from '#/modules/registration/payment-operation'
 import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
 
@@ -16,6 +14,10 @@ import {
     readPaymentOperation,
     savePaymentOperation,
 } from '#/modules/registration/payment-operation'
+import {
+    canStartCheckoutPayment,
+    checkoutPaymentRedirect,
+} from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-payment'
 
 type PaymentState =
     | 'busy'
@@ -35,44 +37,6 @@ const refusalCodes = new Set([
     'payment_not_available',
     'payment_already_accounted',
 ])
-
-export function canStartCheckoutPayment(snapshot: CheckoutSnapshot) {
-    return (
-        snapshot.payAllowed &&
-        snapshot.holdExpiresAt !== null &&
-        Date.parse(snapshot.holdExpiresAt) > Date.now() &&
-        BigInt(snapshot.amountMinor) > 0n &&
-        snapshot.seats.some((seat) => seat.effectiveStatus === 'pending_payment')
-    )
-}
-
-function paymentRedirect(
-    current: CheckoutSnapshot | null,
-    attempt: GroupPaymentResponse,
-    operation: PaymentOperation,
-) {
-    if (current === null) {
-        return null
-    }
-
-    const { offer } = current
-
-    if (current.holdExpiresAt === null || offer === null) {
-        return null
-    }
-
-    const offered =
-        attempt.status === 'pending' &&
-        Date.parse(current.holdExpiresAt) > Date.now() &&
-        current.paymentVersion === operation.paymentVersion &&
-        attempt.paymentVersion === current.paymentVersion &&
-        attempt.currentPaymentVersion === current.paymentVersion &&
-        attempt.holdExpiresAt === current.holdExpiresAt &&
-        offer.paymentId === attempt.paymentId &&
-        offer.redirectUrl === attempt.redirectUrl
-
-    return offered ? offer.redirectUrl : null
-}
 
 export function useCheckoutPayment(
     groupId: string,
@@ -209,7 +173,7 @@ export function useCheckoutPayment(
         }
 
         setState('waiting')
-        const redirect = paymentRedirect(current, attempt, prepared)
+        const redirect = checkoutPaymentRedirect(current, attempt, prepared)
 
         if (redirect !== null) {
             globalThis.location.assign(redirect)
