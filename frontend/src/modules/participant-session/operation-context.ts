@@ -1,6 +1,7 @@
 /** Reserved for recovery. This boundary only checks ownership and removes context. */
 export const participantOperationContextKey = 'eventhub-participant-operation'
 export const cancellationOperationContextKey = 'eventhub-participant-cancellations'
+export const paymentOperationContextKey = 'eventhub-participant-payment'
 export const participantAccessDisabledKey = 'eventhub-participant-access-disabled'
 
 export function clearRegistrationOperationContext() {
@@ -16,13 +17,18 @@ export function clearParticipantOperationContext() {
 
     try {
         sessionStorage.removeItem(cancellationOperationContextKey)
+        sessionStorage.removeItem(paymentOperationContextKey)
     } catch {
         // Хранилище вкладки может быть недоступно.
     }
 }
 
 export function reconcileParticipantOperationOwner(ownerUserId: string) {
-    for (const key of [participantOperationContextKey, cancellationOperationContextKey]) {
+    for (const key of [
+        participantOperationContextKey,
+        cancellationOperationContextKey,
+        paymentOperationContextKey,
+    ]) {
         try {
             const saved = sessionStorage.getItem(key)
 

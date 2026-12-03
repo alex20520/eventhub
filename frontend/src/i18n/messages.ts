@@ -28,6 +28,19 @@ export const messages = {
             deadlineReached:
                 'Время брони по часам устройства закончилось. Результат заявки и оплаты определяется сервером.',
             continuePayment: 'Продолжить оплату',
+            pay: 'Оплатить всю заявку',
+            retryPayment: 'Начать новую попытку оплаты',
+            recoverPayment: 'Восстановить попытку оплаты',
+            paymentLoading: 'Проверяем заявку и запрашиваем общую оплату…',
+            paymentUnknown:
+                'Результат попытки оплаты пока неизвестен. Восстановите исходную операцию с прежним ключом.',
+            paymentRejected:
+                'Шлюз окончательно отклонил попытку. Если сервер разрешает оплату, можно явно начать новую попытку в пределах исходной брони.',
+            paymentWaiting: 'Результат оплаты обрабатывается сервером. Обновите данные заявки.',
+            paymentUnavailable:
+                'Сейчас продолжить оплату нельзя. Проверьте актуальные данные заявки.',
+            paymentConflict:
+                'Ключ оплаты связан с другой операцией. Новая попытка автоматически не создаётся.',
         },
         cabinet: {
             title: 'Мои события',
@@ -498,6 +511,20 @@ export const messages = {
             deadlineReached:
                 'The reservation time has elapsed on this device. The server determines the registration and payment outcome.',
             continuePayment: 'Continue payment',
+            pay: 'Pay for the whole registration',
+            retryPayment: 'Start a new payment attempt',
+            recoverPayment: 'Recover payment attempt',
+            paymentLoading: 'Checking the registration and requesting a group payment…',
+            paymentUnknown:
+                'The payment attempt outcome is unknown. Recover the original operation with the same key.',
+            paymentRejected:
+                'The gateway definitively rejected this attempt. If the server allows payment, you can explicitly start another attempt within the original reservation.',
+            paymentWaiting:
+                'The server is processing the payment outcome. Refresh the registration data.',
+            paymentUnavailable:
+                'Payment cannot be continued now. Check the current registration data.',
+            paymentConflict:
+                'This payment key belongs to another operation. No new attempt is created automatically.',
         },
         cabinet: {
             title: 'My events',

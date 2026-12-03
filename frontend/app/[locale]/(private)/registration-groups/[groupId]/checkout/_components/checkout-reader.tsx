@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { getMessages } from '#/i18n/messages'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { Checkout } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
+import { useCheckoutPayment } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-payment'
 
 export function CheckoutReader({ groupId, locale }: { groupId: string; locale: Locale }) {
     const { ownerUserId } = useParticipantSession()
@@ -95,13 +96,40 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     return { ...seat, participant }
                 })
 
-                return { ...snapshot, seats }
+                const payAllowed =
+                    group.isGroupAuthor &&
+                    group.seats.some(
+                        (seat) =>
+                            seat.actions.pay?.allowed &&
+                            seat.actions.pay.paymentVersion === snapshot.paymentVersion,
+                    )
+                return { ...snapshot, seats, payAllowed }
             },
         },
         client,
     )
 
     const snapshot = query.isSuccess && !query.isFetching ? query.data : undefined
+    const payment = useCheckoutPayment(groupId, async () => {
+        const result = await query.refetch()
+
+        if (result.isError || result.data === undefined) {
+            throw new Error('checkout_read_failed')
+        }
+        return result.data
+    })
+    const paymentLabels = getMessages(locale).registration
+    const paymentMessage = {
+        idle: null,
+        busy: labels.paymentLoading,
+        unknown: labels.paymentUnknown,
+        storage: paymentLabels.storageUnavailable,
+        rejected: labels.paymentRejected,
+        waiting: labels.paymentWaiting,
+        unavailable: labels.paymentUnavailable,
+        conflict: labels.paymentConflict,
+    }[payment.state]
+
     const refreshDeadline = () => {
         const deadline = snapshot?.holdExpiresAt
 
@@ -125,13 +153,47 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
                     key={snapshot.holdExpiresAt ?? 'free'}
                     snapshot={snapshot}
                     locale={locale}
+                    paymentBlocked={
+                        payment.operation !== null ||
+                        payment.state === 'busy' ||
+                        payment.state === 'conflict'
+                    }
                     onDeadline={refreshDeadline}
+                    onPay={() => {
+                        void payment.pay()
+                    }}
                 />
             ) : null}
-            {query.isError ? (
+            {paymentMessage !== null ? <p role="status">{paymentMessage}</p> : null}
+            {payment.operation !== null && payment.state === 'unknown' ? (
+                <Button
+                    type="button"
+                    className="w-fit"
+                    disabled={query.isFetching || snapshot === undefined}
+                    onClick={() => {
+                        void payment.pay()
+                    }}
+                >
+                    {labels.recoverPayment}
+                </Button>
+            ) : null}
+            {payment.state === 'storage' ? (
+                <Button
+                    type="button"
+                    className="w-fit"
+                    disabled={query.isFetching || snapshot === undefined}
+                    onClick={() => {
+                        void payment.pay(true)
+                    }}
+                >
+                    {paymentLabels.continueWithoutRecovery}
+                </Button>
+            ) : null}
+            {query.isError || payment.state === 'waiting' || payment.state === 'unavailable' ? (
                 <Button
                     type="button"
                     variant="outline"
+                    disabled={payment.state === 'busy'}
                     onClick={() => {
                         void query.refetch()
                     }}

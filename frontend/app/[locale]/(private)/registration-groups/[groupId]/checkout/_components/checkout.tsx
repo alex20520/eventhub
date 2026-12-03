@@ -4,6 +4,7 @@ import type { GroupPaymentStatusResponse, MyRegistrationParticipant } from '@rep
 
 import type { Locale } from '#/i18n/messages'
 
+import { Button } from '@repo/core/button'
 import { Card } from '@repo/core/card'
 import Link from 'next/link'
 
@@ -14,6 +15,7 @@ import { checkoutCountdown } from '@/[locale]/(private)/registration-groups/[gro
 import { useCheckoutDeadline } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-deadline'
 
 export type CheckoutSnapshot = GroupPaymentStatusResponse & {
+    payAllowed: boolean
     seats: (GroupPaymentStatusResponse['seats'][number] & {
         participant: MyRegistrationParticipant
     })[]
@@ -37,15 +39,27 @@ function checkoutPrice(
 export function Checkout({
     locale,
     onDeadline,
+    onPay,
+    paymentBlocked,
     snapshot,
 }: {
     locale: Locale
+    paymentBlocked: boolean
     snapshot: CheckoutSnapshot
     onDeadline: () => void
+    onPay: () => void
 }) {
     const labels = getMessages(locale)
     const remainingSeconds = useCheckoutDeadline(snapshot.holdExpiresAt, onDeadline)
-    const offer = remainingSeconds !== null && remainingSeconds > 0 ? snapshot.offer : null
+    const paymentOpen = !paymentBlocked && remainingSeconds !== null && remainingSeconds > 0
+    const offer = paymentOpen ? snapshot.offer : null
+    const canPay =
+        paymentOpen &&
+        snapshot.payAllowed &&
+        BigInt(snapshot.amountMinor) > 0n &&
+        snapshot.seats.some((seat) => seat.effectiveStatus === 'pending_payment')
+    const previousRejected =
+        snapshot.payment?.status === 'failed' || snapshot.payment?.status === 'expired'
     const seats = snapshot.seats.filter((seat) => seat.effectiveStatus !== 'cancelled')
     const statuses = {
         pending_payment: labels.registration.pendingPayment,
@@ -127,10 +141,19 @@ export function Checkout({
                 <a
                     className="w-fit text-primary underline"
                     href={offer.redirectUrl}
+                    onClick={(event) => {
+                        event.preventDefault()
+                        onPay()
+                    }}
                 >
                     {labels.checkout.continuePayment}
                 </a>
             )}
+            {offer === null && canPay ? (
+                <Button type="button" className="w-fit" onClick={onPay}>
+                    {previousRejected ? labels.checkout.retryPayment : labels.checkout.pay}
+                </Button>
+            ) : null}
             <Link
                 className="w-fit text-primary underline"
                 href={localizedPath(

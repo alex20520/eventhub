@@ -1,9 +1,14 @@
-import type { ListMyRegistrationsPath, ListMyRegistrationsQuery } from '@repo/api'
+import type {
+    GroupPaymentRequest,
+    ListMyRegistrationsPath,
+    ListMyRegistrationsQuery,
+} from '@repo/api'
 
 import type { SessionCookies } from '#/server/participant-session'
 
 import {
     cancelRegistration,
+    createGroupPayment,
     getGroupPaymentStatus,
     getMyActiveEventRegistration,
     getMyRegistration,
@@ -85,6 +90,13 @@ export async function getParticipantCabinet({
             getMyRegistrationGroup({ client, path: { locale, groupId } }),
         getGroupPaymentStatus: async (groupId: string) =>
             getGroupPaymentStatus({ client, path: { groupId } }),
+        createGroupPayment: async (groupId: string, body: GroupPaymentRequest, key: string) =>
+            createGroupPayment({
+                client,
+                path: { groupId },
+                body,
+                headers: { 'Idempotency-Key': key },
+            }),
         cancelRegistration: async (registrationId: string, idempotencyKey: string) =>
             cancelRegistration({
                 client,
