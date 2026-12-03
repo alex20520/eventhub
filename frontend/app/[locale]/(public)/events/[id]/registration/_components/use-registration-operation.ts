@@ -9,8 +9,9 @@ import type { RegistrationErrorInterpretation } from '@/[locale]/(public)/events
 import { zRegistrationResponse } from '@repo/api/schemas'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { clearParticipantOperationContext } from '#/modules/participant-session/operation-context'
+import { clearRegistrationOperationContext } from '#/modules/participant-session/operation-context'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
+import { newIdempotencyKey } from '#/modules/registration/idempotency-key'
 import {
     readRegistrationOperationContext,
     saveAcceptedRegistrationOperation,
@@ -69,25 +70,6 @@ async function readRegistrationError(
     locale: 'en' | 'ru',
 ) {
     return interpretRegistrationError(response, labels, body.participants, locale)
-}
-
-function newRegistrationKey(): string {
-    if (typeof crypto.randomUUID === 'function') {
-        return crypto.randomUUID()
-    }
-
-    // На HTTP-стенде randomUUID недоступен. Формируем UUID v4 из криптографических байтов.
-    const bytes = crypto.getRandomValues(new Uint8Array(16))
-    bytes[6] = (bytes[6]! & 0x0f) | 0x40
-    bytes[8] = (bytes[8]! & 0x3f) | 0x80
-    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-    return [
-        hex.slice(0, 8),
-        hex.slice(8, 12),
-        hex.slice(12, 16),
-        hex.slice(16, 20),
-        hex.slice(20),
-    ].join('-')
 }
 
 /**
@@ -161,7 +143,7 @@ export function useRegistrationOperation({
         }
 
         if (context.ownerUserId !== session.ownerUserId) {
-            clearParticipantOperationContext()
+            clearRegistrationOperationContext()
             return
         }
 
@@ -312,7 +294,7 @@ export function useRegistrationOperation({
                         error.code === 'participant_owner_precondition_required'
                     ) {
                         clearOperationState()
-                        clearParticipantOperationContext()
+                        clearRegistrationOperationContext()
                         onRestoreForm(emptyRegistrationBody(eventId))
                         setSubmission({ status: 'owner-changed' })
                         return
@@ -332,7 +314,7 @@ export function useRegistrationOperation({
                         setRecoveryMode('conflict')
                     } else {
                         clearOperationState()
-                        clearParticipantOperationContext()
+                        clearRegistrationOperationContext()
                     }
                 }
 
@@ -397,7 +379,7 @@ export function useRegistrationOperation({
             return
         }
 
-        const key = newRegistrationKey()
+        const key = newIdempotencyKey()
         const operation = { body, key }
         pendingOperation.current = operation
         setOriginalOperation(operation)
@@ -476,7 +458,7 @@ export function useRegistrationOperation({
     }
 
     function beginNewRegistration() {
-        clearParticipantOperationContext()
+        clearRegistrationOperationContext()
         pendingOperation.current = null
         setOriginalOperation(null)
         setRecoveryContext(null)

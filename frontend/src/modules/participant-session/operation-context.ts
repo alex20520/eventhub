@@ -1,8 +1,9 @@
 /** Reserved for recovery. This boundary only checks ownership and removes context. */
 export const participantOperationContextKey = 'eventhub-participant-operation'
+export const cancellationOperationContextKey = 'eventhub-participant-cancellations'
 export const participantAccessDisabledKey = 'eventhub-participant-access-disabled'
 
-export function clearParticipantOperationContext() {
+export function clearRegistrationOperationContext() {
     try {
         sessionStorage.removeItem(participantOperationContextKey)
     } catch {
@@ -10,26 +11,42 @@ export function clearParticipantOperationContext() {
     }
 }
 
-export function reconcileParticipantOperationOwner(ownerUserId: string) {
+export function clearParticipantOperationContext() {
+    clearRegistrationOperationContext()
+
     try {
-        const saved = sessionStorage.getItem(participantOperationContextKey)
-
-        if (saved === null) {
-            return
-        }
-
-        const context: unknown = JSON.parse(saved)
-
-        if (
-            typeof context !== 'object' ||
-            context === null ||
-            !('ownerUserId' in context) ||
-            context.ownerUserId !== ownerUserId
-        ) {
-            clearParticipantOperationContext()
-        }
+        sessionStorage.removeItem(cancellationOperationContextKey)
     } catch {
-        clearParticipantOperationContext()
+        // Хранилище вкладки может быть недоступно.
+    }
+}
+
+export function reconcileParticipantOperationOwner(ownerUserId: string) {
+    for (const key of [participantOperationContextKey, cancellationOperationContextKey]) {
+        try {
+            const saved = sessionStorage.getItem(key)
+
+            if (saved === null) {
+                continue
+            }
+
+            const context: unknown = JSON.parse(saved)
+
+            if (
+                typeof context !== 'object' ||
+                context === null ||
+                !('ownerUserId' in context) ||
+                context.ownerUserId !== ownerUserId
+            ) {
+                sessionStorage.removeItem(key)
+            }
+        } catch {
+            try {
+                sessionStorage.removeItem(key)
+            } catch {
+                // Проверка доступа на сервере обязательна и при недоступном storage.
+            }
+        }
     }
 }
 
