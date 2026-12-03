@@ -230,8 +230,9 @@ test.describe('изоляция сессии кабинета', () => {
         await page.goto('/en/cabinet')
         await expect(title(page)).toBeVisible()
         await page
-            .getByRole('main')
+            .getByRole('banner')
             .getByRole('link', { name: getMessages('en').shell.catalog, exact: true })
+            .filter({ visible: true })
             .click()
         await expect(page).toHaveURL('/en')
         await setSession(context, 'cabinet-owner-b')
