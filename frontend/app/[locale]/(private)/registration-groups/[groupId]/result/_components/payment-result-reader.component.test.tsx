@@ -222,6 +222,7 @@ describe('Чтение и обновление результата', () => {
             .toBeVisible()
         await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
         expect(request).toHaveBeenCalledTimes(6)
+        await expect.element(seats.getByText('Result participant', { exact: true })).toBeVisible()
 
         for (const [index, [url, options]] of request.mock.calls.entries()) {
             expect(url).toBe(
@@ -284,8 +285,10 @@ describe('Чтение и обновление результата', () => {
             `/api/participant/registration-groups/${groupId}?locale=ru`,
         )
         await expect
+            .element(page.getByText('Result participant', { exact: true }))
             .not.toBeInTheDocument()
         completeGroup(groupResponse())
+        await expect.element(page.getByText('Result participant', { exact: true })).toBeVisible()
         expect(request).toHaveBeenCalledTimes(2)
         await screen.unmount()
     })
@@ -306,6 +309,7 @@ describe('Чтение и обновление результата', () => {
                 .toBeVisible()
             expect(request).toHaveBeenCalledTimes(1)
             await expect
+                .element(page.getByText('Result participant', { exact: true }))
                 .not.toBeInTheDocument()
         },
     )
@@ -321,6 +325,7 @@ describe('Чтение и обновление результата', () => {
             .toBeVisible()
         expect(request).toHaveBeenCalledTimes(1)
         await expect
+            .element(page.getByText('Result participant', { exact: true }))
             .not.toBeInTheDocument()
     })
 
@@ -346,6 +351,7 @@ describe('Чтение и обновление результата', () => {
                 .element(page.getByRole('alert'))
                 .toHaveTextContent(getMessages('ru').paymentResult.failed)
             await expect
+                .element(page.getByText('Result participant', { exact: true }))
                 .not.toBeInTheDocument()
         },
     )
