@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 import { zMyRegistrationGroupResponse } from '@repo/api/schemas'
 
 import { getMessages } from '#/i18n/messages'
+import { eventPrice } from '#/modules/events/price'
 import { paymentOperationContextKey } from '#/modules/participant-session/operation-context'
 
 // GET/POST оплаты заданы UI-фикстурами, настоящую границу сессии выполняет Next.js.
@@ -39,11 +40,16 @@ function attempt(
     }
 }
 
-async function prepare(page: Page, context: BrowserContext, locale: Locale = 'en') {
+async function prepare(
+    page: Page,
+    context: BrowserContext,
+    locale: Locale = 'en',
+    token = 'cabinet-owner',
+) {
     await context.addCookies([
         {
             name: 'eventhub-participant-session',
-            value: 'cabinet-owner',
+            value: token,
             url: 'http://localhost:3101',
             httpOnly: true,
             sameSite: 'Lax',
@@ -94,6 +100,7 @@ async function prepare(page: Page, context: BrowserContext, locale: Locale = 'en
     }
     const commands: Request[] = []
     let reads = 0
+    let groupReads = 0
     let reply: (
         request: Request,
     ) => Promise<{ json: unknown; status: number } | null> = async () => ({
@@ -106,6 +113,7 @@ async function prepare(page: Page, context: BrowserContext, locale: Locale = 'en
         const requestPath = new URL(request.url()).pathname
 
         if (requestPath === path && request.method() === 'GET') {
+            groupReads += 1
             await route.fulfill({ json: group })
         } else if (requestPath === `${path}/payment-status`) {
             reads += 1
@@ -143,6 +151,7 @@ async function prepare(page: Page, context: BrowserContext, locale: Locale = 'en
         commands,
         setAttempt,
         reads: () => reads,
+        groupReads: () => groupReads,
         reply: (value: typeof reply) => {
             reply = value
         },
@@ -158,6 +167,59 @@ async function prepare(page: Page, context: BrowserContext, locale: Locale = 'en
 
 // oxlint-disable-next-line vitest/prefer-each -- Playwright не предоставляет test.each.
 for (const locale of ['ru', 'en'] as const) {
+    test(`переходит из кабинета в исходный checkout и перечитывает предложение без POST: ${locale}`, async ({
+        context,
+        page,
+    }) => {
+        const data = await prepare(page, context, locale, 'cabinet-group-checkout')
+        const labels = getMessages(locale)
+        const commands: string[] = []
+        page.on('request', (request) => {
+            if (request.method() === 'POST') {
+                commands.push(new URL(request.url()).pathname)
+            }
+        })
+        await page.goto(`/${locale}/cabinet/registration-groups/${groupId}`)
+        const link = page.getByRole('link', { name: labels.checkout.pay, exact: true }).first()
+        await expect(link).toBeVisible({ timeout: 30_000 })
+        await expect(link).toHaveAttribute(
+            'href',
+            `/${locale}/registration-groups/${groupId}/checkout`,
+        )
+        expect(data.reads()).toBe(0)
+        expect(data.groupReads()).toBe(0)
+
+        data.current.paymentVersion = 4
+        data.current.amountMinor = 10_000
+        data.current.seats[0]!.status = 'cancelled'
+        data.current.seats[0]!.effectiveStatus = 'cancelled'
+        data.group.group.amountMinor = 10_000
+        data.group.group.seats[0]!.status = 'cancelled'
+        data.group.group.seats[0]!.actions.pay = null
+        const remainingPay = data.group.group.seats[1]!.actions.pay!
+        remainingPay.paymentVersion = 4
+        remainingPay.amountMinor = 10_000
+        await link.click()
+        await expect(page).toHaveURL(`/${locale}/registration-groups/${groupId}/checkout`)
+        await expect(
+            page.getByRole('button', { name: labels.checkout.pay, exact: true }),
+        ).toBeVisible()
+        expect(data.reads()).toBe(1)
+        expect(data.groupReads()).toBe(1)
+        await expect(page.locator('time')).toHaveAttribute('datetime', deadline)
+        const participants = page.getByRole('region', { name: labels.checkout.participants })
+        await expect(participants.getByRole('listitem')).toHaveCount(1)
+        await expect(participants).toContainText(data.group.group.seats[1]!.participant.name)
+        const total = page
+            .getByText(labels.checkout.total, { exact: true })
+            .locator('..')
+            .getByRole('definition')
+        await expect(total).toBeVisible()
+        await expect(total).toHaveText(eventPrice(data.current, locale))
+        expect(commands).toEqual([])
+        expect(data.commands).toEqual([])
+    })
+
     test(`posts one group payment with the freshly read version and follows the server link: ${locale}`, async ({
         context,
         page,

@@ -2,7 +2,11 @@ import type { RegistrationActions } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { buttonVariants } from '@repo/core/button'
+import Link from 'next/link'
+
 import { getMessages } from '#/i18n/messages'
+import { localizedPath } from '#/i18n/paths'
 
 export function CabinetActions({
     actions,
@@ -13,15 +17,12 @@ export function CabinetActions({
     isGroupAuthor: boolean
     locale: Locale
 }) {
-    const labels = getMessages(locale).cabinet.actions
+    const messages = getMessages(locale)
+    const labels = messages.cabinet.actions
     const pay = isGroupAuthor ? actions.pay : null
-    let paymentLabel: string = isGroupAuthor ? labels.payReasons.unavailable : labels.payerOnly
-
-    if (pay !== null) {
-        paymentLabel = pay.allowed
-            ? labels.checkoutUnavailable
-            : (labels.payReasons[pay.reason ?? 'unavailable'] ?? labels.payReasons.unavailable)
-    }
+    const paymentLabel = isGroupAuthor
+        ? (labels.payReasons[pay?.reason ?? 'unavailable'] ?? labels.payReasons.unavailable)
+        : labels.payerOnly
 
     const cancellationLabel = actions.cancel.allowed
         ? null
@@ -30,7 +31,22 @@ export function CabinetActions({
 
     return (
         <section aria-label={labels.title} className="grid gap-2 text-sm text-muted-foreground">
-            <p>{paymentLabel}</p>
+            {pay?.allowed ? (
+                <Link
+                    href={localizedPath(
+                        `/registration-groups/${encodeURIComponent(pay.groupId)}/checkout`,
+                        locale,
+                    )}
+                    prefetch={false}
+                    className={buttonVariants({
+                        className: 'justify-self-start whitespace-normal',
+                    })}
+                >
+                    {messages.checkout.pay}
+                </Link>
+            ) : (
+                <p>{paymentLabel}</p>
+            )}
             {cancellationLabel === null ? null : <p>{cancellationLabel}</p>}
         </section>
     )

@@ -54,7 +54,6 @@ export const messages = {
             wholeGroup: 'Вся заявка',
             actions: {
                 title: 'Доступные действия',
-                checkoutUnavailable: 'Продолжение оплаты на сайте пока недоступно.',
                 payerOnly: 'Общую оплату заявки может продолжить только её автор.',
                 payReasons: {
                     free: 'Оплата заявки не требуется.',
@@ -539,7 +538,6 @@ export const messages = {
             wholeGroup: 'Whole registration',
             actions: {
                 title: 'Available actions',
-                checkoutUnavailable: 'Payment cannot be continued on this site yet.',
                 payerOnly: 'Only the registration author can continue the group payment.',
                 payReasons: {
                     free: 'No payment is required for this registration.',

@@ -75,7 +75,22 @@ function registration(locale, token) {
     } else if (token?.startsWith('cabinet-group-')) {
         place.participant = { name: 'Colleague Alpha', email: 'colleague-a@example.test' }
 
-        if (token === 'cabinet-group-paid') {
+        if (token === 'cabinet-group-checkout') {
+            place.status = 'pending_payment'
+            place.amountMinor = 10_000
+            place.currency = 'RUB'
+            place.holdExpiresAt = '2099-12-03T10:15:00Z'
+            place.actions.pay = {
+                allowed: true,
+                reason: null,
+                groupId,
+                paymentVersion: 3,
+                amountMinor: 20_000,
+                currency: 'RUB',
+                holdExpiresAt: place.holdExpiresAt,
+                paymentStatusUrl: `/api/v1/registration-groups/${groupId}/payment-status`,
+            }
+        } else if (token === 'cabinet-group-paid') {
             applyPlaceState(place, 'cabinet-place-confirmed')
             place.isGroupAuthor = true
             place.payment[0].accountedAt = '2099-12-01T10:00:00Z'
@@ -134,7 +149,7 @@ function registrationGroup(locale, token) {
         eventId: place.eventId,
         isGroupAuthor: true,
         event: place.event,
-        amountMinor: place.amountMinor,
+        amountMinor: token === 'cabinet-group-checkout' ? 20_000 : place.amountMinor,
         currency: place.currency,
         holdExpiresAt: place.holdExpiresAt,
         seats: token?.startsWith('cabinet-group-') ? [place, colleague] : [place],

@@ -5,7 +5,7 @@ import type { Locale } from '#/i18n/messages'
 import { zMyRegistrationGroupResponse, zMyRegistrationResponse } from '@repo/api/schemas'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page as browserPage } from 'vitest/browser'
+import { page as browserPage, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
@@ -125,15 +125,27 @@ afterEach(() => {
 
 describe.each(['ru', 'en'] as const)('Серверные действия: %s', (locale) => {
     const labels = getMessages(locale).cabinet
+    const payLabel = getMessages(locale).checkout.pay
 
-    it('не публикует активный переход до поставки общего checkout и не создаёт платёж', async () => {
-        const fetchMock = vi.fn()
-        vi.stubGlobal('fetch', fetchMock)
-        const screen = await render(<CabinetPlace item={seat()} locale={locale} />)
-        await expect.element(screen.getByText(labels.actions.checkoutUnavailable)).toBeVisible()
-        expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
-        expect(fetchMock).not.toHaveBeenCalled()
-    })
+    it.each(['place', 'group'] as const)(
+        'открывает checkout исходной группы из %s без команды',
+        async (kind) => {
+            const fetchMock = vi.fn()
+            vi.stubGlobal('fetch', fetchMock)
+            const screen = await render(interactive(kind, seat(), locale))
+            const link = screen.getByRole('link', { name: payLabel, exact: true }).first()
+            await expect
+                .element(link)
+                .toHaveAttribute('href', `/${locale}/registration-groups/${groupId}/checkout`)
+            const element = link.element()
+            element.focus()
+            await expect.element(link).toHaveFocus()
+            expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+            element.addEventListener('click', (event) => event.preventDefault(), { once: true })
+            await userEvent.keyboard('{Enter}')
+            expect(fetchMock).not.toHaveBeenCalled()
+        },
+    )
 
     it.each([
         'free',
@@ -159,7 +171,7 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
             await expect.element(screen.getByText(labels.actions.payerOnly)).toBeVisible()
             expect(screen.container.querySelector('a[href*="registration-groups"]')).toBeNull()
             expect(screen.container.textContent).not.toContain('payment-status')
-            expect(screen.container.textContent).not.toContain(labels.actions.checkoutUnavailable)
+            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
         },
     )
 
@@ -199,6 +211,34 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
     })
 
     describe.each(['place', 'group'] as const)('Перечитывание %s', (kind) => {
+        it('убирает оплату по свежему запрету GET на границе брони', async () => {
+            vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+            vi.setSystemTime(now)
+            const item = seat({
+                holdExpiresAt: boundary,
+                actions: { ...seat().actions, pay: pay({ holdExpiresAt: boundary }) },
+            })
+            const updated = {
+                ...item,
+                actions: {
+                    ...item.actions,
+                    pay: pay({ allowed: false, reason: 'hold_expired', holdExpiresAt: boundary }),
+                },
+            }
+            const fetchMock = vi.fn().mockResolvedValue(Response.json(dataFor(kind, updated)))
+            vi.stubGlobal('fetch', fetchMock)
+            const screen = await render(interactive(kind, item, locale))
+            expect(screen.container.querySelector('a[href*="checkout"]')).not.toBeNull()
+            await vi.advanceTimersByTimeAsync(1000)
+            vi.useRealTimers()
+            await expect
+                .element(screen.getByText(labels.actions.payReasons.hold_expired).first())
+                .toBeVisible()
+            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+            expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'GET', cache: 'no-store' })
+        })
+
         it.each(['cutoff', 'hold'] as const)(
             'ровно на %s читает один ресурс без POST и не меняет статус локально',
             async (deadline) => {
@@ -234,7 +274,7 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
                 await vi.advanceTimersByTimeAsync(10_000)
                 expect(fetchMock).toHaveBeenCalledTimes(1)
                 vi.useRealTimers()
-                expect(screen.container.textContent).toContain(labels.actions.checkoutUnavailable)
+                expect(screen.container.querySelector('a[href*="checkout"]')).not.toBeNull()
                 expect(screen.container.textContent).not.toContain(
                     labels.actions.payReasons.hold_expired,
                 )
@@ -300,7 +340,7 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
                 .element(screen.getByText(labels.actions.cancelReasons.expired).first())
                 .toBeVisible()
             expect(fetchMock).toHaveBeenCalledTimes(1)
-            expect(screen.container.textContent).not.toContain(labels.actions.checkoutUnavailable)
+            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
         })
 
         it('при сбое на прошедшей границе сохраняет данные и не запускает цикл', async () => {
