@@ -33,6 +33,18 @@ export const messages = {
             expiredHint:
                 'Сервер сообщил об истечении брони. После обработки оплаты результат может измениться. Обновите данные, чтобы узнать текущее состояние.',
             refundPending: 'Возврат денег выполняется. Завершение ещё не подтверждено сервером.',
+            refundPendingTotal: 'Выполняющиеся возвраты по этой попытке оплаты',
+            refundCompletedTotal: 'Завершённые возвраты по этой попытке оплаты',
+            refundCompleted: 'Возврат денег завершён по данным сервера.',
+            refundOperations: 'Операции возврата доли места',
+            refundId: 'Идентификатор возврата',
+            refundReasons: {
+                cancelled_share: 'Возврат доли отменённого места',
+                late_capture_unrestored: 'Возврат за невосстановленные места после поздней оплаты',
+                capture_after_start:
+                    'Возврат оплаты, списанной после наступления начала мероприятия',
+                excess_payment: 'Возврат избыточной оплаты',
+            },
             emailHint:
                 'Доставка письма может занять время. Состояние места показано по данным сервера и не зависит от получения письма.',
         },
@@ -540,6 +552,17 @@ export const messages = {
             expiredHint:
                 'The server reported that the reservation expired. The result may change after payment processing. Refresh to see the current status.',
             refundPending: 'A refund is in progress. The server has not confirmed completion yet.',
+            refundPendingTotal: 'Refunds in progress for this payment attempt',
+            refundCompletedTotal: 'Completed refunds for this payment attempt',
+            refundCompleted: 'The server confirmed that the refund is completed.',
+            refundOperations: 'Seat share refund operations',
+            refundId: 'Refund ID',
+            refundReasons: {
+                cancelled_share: 'Refund of a cancelled seat share',
+                late_capture_unrestored: 'Refund for seats not restored after a late payment',
+                capture_after_start: 'Refund of a charge made at or after the event start',
+                excess_payment: 'Refund of an excess payment',
+            },
             emailHint:
                 'Email delivery may take time. Seat status comes from the server and does not depend on receiving an email.',
         },

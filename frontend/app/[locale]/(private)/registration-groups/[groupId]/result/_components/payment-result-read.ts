@@ -1,16 +1,63 @@
-import type { GroupPaymentStatusResponse, MyRegistrationParticipant } from '@repo/api'
+import type { GroupPaymentStatusResponse, MyRegistrationGroupSeat } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
 import { zGroupPaymentStatusResponse, zMyRegistrationGroupResponse } from '@repo/api/schemas'
 
 export type PaymentResultSnapshot = Omit<GroupPaymentStatusResponse, 'seats'> & {
-    seats: (GroupPaymentStatusResponse['seats'][number] & {
-        participant: MyRegistrationParticipant
-    })[]
+    seats: (GroupPaymentStatusResponse['seats'][number] &
+        Pick<MyRegistrationGroupSeat, 'participant' | 'refund'>)[]
 }
 
 export async function readPaymentResult(
+    groupId: string,
+    locale: Locale,
+    read: (url: string) => Promise<Response | null>,
+): Promise<PaymentResultSnapshot | null> {
+    const first = await readSnapshot(groupId, locale, read)
+    if (refundOperationsFitPayment(first)) {
+        return first
+    }
+
+    // Между двумя GET шлюз мог подтвердить возврат. Повторяем обе проекции один раз.
+    const refreshed = await readSnapshot(groupId, locale, read)
+    if (!refundOperationsFitPayment(refreshed)) {
+        throw new Error('payment_result_refund_mismatch')
+    }
+    return refreshed
+}
+
+function refundOperationsFitPayment(snapshot: PaymentResultSnapshot | null) {
+    const payment = snapshot?.payment
+    if (!snapshot || !payment) {
+        return true
+    }
+
+    // Видимые операции могут составлять лишь часть общей суммы платежа.
+    const seen = new Set<string>()
+    let pending = 0n
+    let completed = 0n
+    for (const seat of snapshot.seats) {
+        for (const refund of seat.refund ?? []) {
+            if (refund.paymentId !== payment.paymentId || seen.has(refund.refundId)) {
+                continue
+            }
+            seen.add(refund.refundId)
+            if (refund.status === 'reserved' || refund.status === 'uncertain') {
+                pending += BigInt(refund.amountMinor)
+            } else if (refund.status === 'succeeded') {
+                completed += BigInt(refund.amountMinor)
+            }
+        }
+    }
+
+    return (
+        pending <= BigInt(payment.pendingRefundAmountMinor) &&
+        completed <= BigInt(payment.refundedAmountMinor)
+    )
+}
+
+async function readSnapshot(
     groupId: string,
     locale: Locale,
     read: (url: string) => Promise<Response | null>,
@@ -53,15 +100,15 @@ export async function readPaymentResult(
         throw new Error('payment_result_resource_mismatch')
     }
 
-    const participants = new Map(group.seats.map((seat) => [seat.registrationId, seat.participant]))
+    const groupSeats = new Map(group.seats.map((seat) => [seat.registrationId, seat]))
     const seats = snapshot.seats.map((seat) => {
-        const participant = participants.get(seat.registrationId)
+        const groupSeat = groupSeats.get(seat.registrationId)
 
-        if (participant === undefined) {
+        if (groupSeat === undefined) {
             throw new Error('payment_result_participant_missing')
         }
 
-        return { ...seat, participant }
+        return { ...seat, participant: groupSeat.participant, refund: groupSeat.refund }
     })
 
     return { ...snapshot, seats }

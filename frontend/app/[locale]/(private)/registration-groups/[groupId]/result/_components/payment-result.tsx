@@ -8,6 +8,10 @@ import Link from 'next/link'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { eventPrice } from '#/modules/events/price'
+import {
+    ResultRefundSummary,
+    ResultSeatRefunds,
+} from '@/[locale]/(private)/registration-groups/[groupId]/result/_components/payment-result-refunds'
 
 export function PaymentResult({
     locale,
@@ -49,6 +53,7 @@ export function PaymentResult({
                                 </p>
                                 <p>{statuses[seat.effectiveStatus]}</p>
                                 <p>{eventPrice(seat, locale)}</p>
+                                <ResultSeatRefunds refunds={seat.refund} locale={locale} />
                             </Card>
                         </li>
                     ))}
@@ -126,23 +131,10 @@ function ResultPayment({ locale, snapshot }: { locale: Locale; snapshot: Payment
                         {payment.reviewStatus === 'open' ? (
                             <p>{labels.cabinet.place.reconciliation}</p>
                         ) : null}
-                        <ResultRefundPending payment={payment} locale={locale} />
+                        <ResultRefundSummary payment={payment} locale={locale} />
                     </>
                 )}
             </Card>
         </section>
     )
-}
-
-function ResultRefundPending({
-    locale,
-    payment,
-}: {
-    locale: Locale
-    payment: NonNullable<PaymentResultSnapshot['payment']>
-}) {
-    const pending =
-        payment.reviewStatus === 'refund_pending' || BigInt(payment.pendingRefundAmountMinor) > 0n
-
-    return pending ? <p>{getMessages(locale).paymentResult.refundPending}</p> : null
 }

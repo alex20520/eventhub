@@ -56,7 +56,11 @@ function snapshot(paid = false): PaymentResultSnapshot {
 
     return {
         ...status,
-        seats: status.seats.map((seat, index) => ({ ...seat, participant: participants[index]! })),
+        seats: status.seats.map((seat, index) => ({
+            ...seat,
+            participant: participants[index]!,
+            refund: null,
+        })),
     }
 }
 
@@ -269,6 +273,98 @@ describe.each(['ru', 'en'] as const)('Подтверждённый резуль�
             ).toHaveLength(2)
         },
     )
+
+    it('разделяет серверные суммы выполняющихся и завершённых возвратов без деталей операций', async () => {
+        const data = snapshot(true)
+        data.payment!.reviewStatus = 'refund_pending'
+        data.payment!.pendingRefundAmountMinor = '9007199254740993'
+        data.payment!.refundedAmountMinor = 123
+        await render(<PaymentResult snapshot={data} locale={locale} />)
+        const pending = page.getByRole('region', { name: labels.paymentResult.refundPendingTotal })
+        const completed = page.getByRole('region', {
+            name: labels.paymentResult.refundCompletedTotal,
+        })
+        await expect.element(pending.getByText(labels.paymentResult.refundPending)).toBeVisible()
+        await expect
+            .element(
+                pending.getByText(
+                    `${eventPrice({ amountMinor: '9007199254740993', currency: 'RUB' }, locale)} · RUB`,
+                    { exact: true },
+                ),
+            )
+            .toBeVisible()
+        await expect
+            .element(completed.getByText(labels.paymentResult.refundCompleted, { exact: true }))
+            .toBeVisible()
+        await expect
+            .element(
+                completed.getByText(
+                    `${eventPrice({ amountMinor: 123, currency: 'RUB' }, locale)} · RUB`,
+                    { exact: true },
+                ),
+            )
+            .toBeVisible()
+        await expect
+            .element(page.getByRole('region', { name: labels.paymentResult.refundOperations }))
+            .not.toBeInTheDocument()
+    })
+
+    it('показывает все статусы и причины операций из API, сохраняя два равных возврата разными операциями', async () => {
+        const data = snapshot(true)
+        data.payment = null
+        data.seats[0]!.refund = (
+            [
+                ['reserved', 'cancelled_share'],
+                ['uncertain', 'late_capture_unrestored'],
+                ['succeeded', 'capture_after_start'],
+                ['failed', 'excess_payment'],
+            ] as const
+        ).map(([status, reason], index) => ({
+            refundId: `019b1000-0000-7000-8000-00000000001${index}`,
+            paymentId,
+            status,
+            reason,
+            amountMinor: '9007199254740993',
+            currency: 'USD',
+        }))
+        await render(<PaymentResult snapshot={data} locale={locale} />)
+        const operations = page.getByRole('region', { name: labels.paymentResult.refundOperations })
+        expect(operations.getByRole('listitem').elements()).toHaveLength(4)
+
+        for (const refund of data.seats[0]!.refund) {
+            const operation = operations.getByRole('listitem').filter({ hasText: refund.refundId })
+            await expect
+                .element(
+                    operation.getByText(
+                        labels.cabinet.cancellationResult.refundStatuses[refund.status],
+                        { exact: true },
+                    ),
+                )
+                .toBeVisible()
+            await expect.element(operation.getByText(paymentId, { exact: true })).toBeVisible()
+            await expect
+                .element(
+                    operation.getByText(labels.paymentResult.refundReasons[refund.reason], {
+                        exact: true,
+                    }),
+                )
+                .toBeVisible()
+            await expect
+                .element(
+                    operation.getByText(`${eventPrice(refund, locale)} · USD`, { exact: true }),
+                )
+                .toBeVisible()
+        }
+    })
+
+    it('не объявляет возврат завершённым только по reviewStatus без подтверждённой суммы', async () => {
+        const data = snapshot(true)
+        data.payment!.reviewStatus = 'resolved_refunded'
+        await render(<PaymentResult snapshot={data} locale={locale} />)
+        await expect
+            .element(page.getByRole('region', { name: labels.paymentResult.refundCompletedTotal }))
+            .not.toBeInTheDocument()
+    })
 
     it.each(['light', 'dark'])(
         'переносит длинные данные и сохраняет доступный с клавиатуры переход в кабинет: %s',
