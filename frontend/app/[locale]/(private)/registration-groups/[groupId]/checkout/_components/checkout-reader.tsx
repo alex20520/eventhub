@@ -6,7 +6,7 @@ import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/
 import { zGroupPaymentStatusResponse, zMyRegistrationGroupResponse } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { getMessages } from '#/i18n/messages'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
@@ -28,6 +28,7 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
     const labels = getMessages(locale).checkout
     const { ownerUserId, runProtected } = useParticipantSession()
     const [client] = useState(() => new QueryClient())
+    const checkedDeadlines = useRef(new Set<string>())
     const query = useQuery<CheckoutSnapshot | null>(
         {
             queryKey: ['checkout', ownerUserId, groupId, locale],
@@ -35,22 +36,32 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
             networkMode: 'always',
             gcTime: 0,
             refetchOnWindowFocus: false,
-            queryFn: async ({ signal }) => {
+            queryFn: async () => {
                 const path = `/api/participant/registration-groups/${encodeURIComponent(groupId)}`
-                const [groupResponse, statusResponse] = await Promise.all(
-                    [`${path}?${new URLSearchParams({ locale })}`, `${path}/payment-status`].map(
-                        async (url) =>
-                            runProtected(ownerUserId, async () =>
-                                fetch(url, {
-                                    method: 'GET',
-                                    credentials: 'same-origin',
-                                    cache: 'no-store',
-                                    headers: { 'X-Participant-Owner-Id': ownerUserId },
-                                    signal,
-                                }),
-                            ),
-                    ),
-                )
+                const responses = []
+
+                // Общая граница сессии допускает одну защищённую операцию за раз.
+                for (const url of [
+                    `${path}?${new URLSearchParams({ locale })}`,
+                    `${path}/payment-status`,
+                ]) {
+                    responses.push(
+                        await runProtected(ownerUserId, async () =>
+                            fetch(url, {
+                                method: 'GET',
+                                credentials: 'same-origin',
+                                cache: 'no-store',
+                                headers: { 'X-Participant-Owner-Id': ownerUserId },
+                            }),
+                        ),
+                    )
+
+                    if (responses.at(-1) === null) {
+                        throw new Error('checkout_read_interrupted')
+                    }
+                }
+
+                const [groupResponse, statusResponse] = responses
 
                 if (groupResponse?.status === 404 || statusResponse?.status === 404) {
                     return null
@@ -90,16 +101,33 @@ function CheckoutReading({ groupId, locale }: { groupId: string; locale: Locale 
         client,
     )
 
-    useEffect(() => () => client.clear(), [client])
-
     const snapshot = query.isSuccess && !query.isFetching ? query.data : undefined
+    const refreshDeadline = () => {
+        const deadline = snapshot?.holdExpiresAt
+
+        if (
+            deadline !== null &&
+            deadline !== undefined &&
+            !checkedDeadlines.current.has(deadline)
+        ) {
+            checkedDeadlines.current.add(deadline)
+            void query.refetch()
+        }
+    }
 
     return (
         <div className="grid min-w-0 gap-4" aria-busy={query.isFetching}>
             {query.isFetching ? <p role="status">{labels.loading}</p> : null}
             {query.isError ? <p role="alert">{labels.failed}</p> : null}
             {snapshot === null ? <p role="status">{labels.unavailable}</p> : null}
-            {snapshot ? <Checkout snapshot={snapshot} locale={locale} /> : null}
+            {snapshot ? (
+                <Checkout
+                    key={snapshot.holdExpiresAt ?? 'free'}
+                    snapshot={snapshot}
+                    locale={locale}
+                    onDeadline={refreshDeadline}
+                />
+            ) : null}
             {query.isError ? (
                 <Button
                     type="button"

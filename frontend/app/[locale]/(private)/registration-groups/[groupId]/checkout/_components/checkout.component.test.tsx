@@ -7,6 +7,7 @@ import type {
 import type { Locale } from '#/i18n/messages'
 
 import { onlineManager } from '@tanstack/react-query'
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -20,6 +21,7 @@ const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const groupPath = `/api/participant/registration-groups/${groupId}`
 
 afterEach(() => {
+    vi.useRealTimers()
     onlineManager.setOnline(true)
 })
 
@@ -123,8 +125,57 @@ function checkout(locale: Locale) {
     )
 }
 
+const deadline = '2030-01-01T12:15:00Z'
+const boundary = Date.parse(deadline)
+const redirectUrl = 'https://gateway.example.test/pay/current-attempt'
+
+function paidFixture() {
+    return fixture([seat(2, { holdExpiresAt: deadline })], {
+        holdExpiresAt: deadline,
+        offer: {
+            paymentId: '019b1000-0000-7000-8000-000000000008',
+            redirectUrl,
+        },
+    })
+}
+
+function fakeClock(now: number) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(now)
+}
+
 describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
     const labels = getMessages(locale).checkout
+
+    it('в StrictMode не запускает перекрывающиеся операции общей границы сессии', async () => {
+        const request = mockReads(fixture(), locale)
+        let busy = false
+        const protectedRead = vi.fn(async (_owner: string, operation: () => Promise<Response>) => {
+            if (busy) {
+                return null
+            }
+
+            busy = true
+
+            try {
+                await Promise.resolve()
+                return await operation()
+            } finally {
+                busy = false
+            }
+        })
+        const screen = await render(
+            <StrictMode>
+                <ParticipantSessionContext value={{ ownerUserId, runProtected: protectedRead }}>
+                    <CheckoutReader groupId={groupId} locale={locale} />
+                </ParticipantSessionContext>
+            </StrictMode>,
+        )
+        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        expect(request).toHaveBeenCalledTimes(2)
+        expect(protectedRead).toHaveBeenCalledTimes(2)
+        expect(screen.container.querySelector('[role="alert"]')).toBeNull()
+    })
 
     it('читает снимок текущей заявки, не запрашивает новую цену события и исключает отменённое место', async () => {
         const data = fixture([seat(2), seat(3), seat(5, { status: 'cancelled' })])
@@ -245,19 +296,17 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
     it('показывает ошибку при старте offline и повторяет чтение вручную после online', async () => {
         onlineManager.setOnline(false)
         const request = mockReads(fixture(), locale)
-        request
-            .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-            .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        request.mockRejectedValueOnce(new TypeError('Failed to fetch'))
         const screen = await render(checkout(locale))
 
         await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
         await expect.element(screen.getByRole('button', { name: labels.retry })).toBeVisible()
-        expect(request).toHaveBeenCalledTimes(2)
+        expect(request).toHaveBeenCalledTimes(1)
         onlineManager.setOnline(true)
         await screen.getByRole('button', { name: labels.retry }).click()
         await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
         expect(screen.container.querySelector('[role="alert"]')).toBeNull()
-        expect(request).toHaveBeenCalledTimes(4)
+        expect(request).toHaveBeenCalledTimes(3)
     })
 
     it('сохраняет состав и сумму на узком экране', async () => {
@@ -275,5 +324,180 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
 
         await expect.element(screen.getByText(labels.total)).toBeVisible()
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(globalThis.innerWidth)
+    })
+
+    it('ровно на сроке убирает прежнюю ссылку, читает сервер и принимает только его подтверждение', async () => {
+        fakeClock(boundary - 1000)
+        const data = paidFixture()
+        const request = mockReads(data, locale)
+        const screen = await render(checkout(locale))
+
+        await expect.element(screen.getByRole('timer')).toHaveTextContent('00:01')
+        expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
+        await expect
+            .element(screen.getByRole('link', { name: labels.continuePayment }))
+            .toHaveAttribute('href', redirectUrl)
+        const pending = Promise.withResolvers<Response>()
+        request.mockImplementation(async (input) =>
+            input === `${groupPath}/payment-status` ? pending.promise : Response.json(data.group),
+        )
+
+        await vi.advanceTimersByTimeAsync(boundary - Date.now() - 1)
+        expect(request).toHaveBeenCalledTimes(2)
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).not.toBeNull()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(request).toHaveBeenCalledTimes(4)
+        await expect
+            .element(screen.getByRole('link', { name: labels.continuePayment }))
+            .not.toBeInTheDocument()
+        expect(screen.container.textContent).not.toContain(
+            getMessages(locale).registration.confirmed,
+        )
+        expect(screen.container.textContent).not.toContain(
+            getMessages(locale).registration.reservationExpired,
+        )
+        expect(screen.container.textContent).not.toContain(
+            getMessages(locale).status.states.paymentRefunded,
+        )
+
+        for (const [, init] of request.mock.calls) {
+            expect(init).toMatchObject({ method: 'GET', cache: 'no-store' })
+        }
+
+        pending.resolve(
+            Response.json({
+                ...data.status,
+                offer: null,
+                seats: data.status.seats.map((item) => ({
+                    ...item,
+                    status: 'confirmed',
+                    effectiveStatus: 'confirmed',
+                })),
+            }),
+        )
+        await expect
+            .element(screen.getByText(getMessages(locale).registration.confirmed))
+            .toBeVisible()
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(request).toHaveBeenCalledTimes(4)
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+    })
+
+    it.each([0, 1000])(
+        'при открытии на границе +%i читает один раз без цикла и старой ссылки',
+        async (offset) => {
+            fakeClock(boundary + offset)
+            const data = paidFixture()
+            const request = mockReads(data, locale)
+            const screen = await render(checkout(locale))
+
+            await expect.element(screen.getByRole('timer')).toHaveTextContent('00:00')
+            await expect.element(screen.getByText(labels.deadlineReached)).toBeVisible()
+            expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+            await vi.advanceTimersByTimeAsync(60_000)
+            expect(request).toHaveBeenCalledTimes(4)
+            expect(screen.container.textContent).not.toContain(
+                getMessages(locale).registration.reservationExpired,
+            )
+        },
+    )
+
+    it('перезагрузка считает остаток до того же срока, не начинает новые пятнадцать минут', async () => {
+        fakeClock(boundary - 60_000)
+        const request = mockReads(paidFixture(), locale)
+        const first = await render(checkout(locale))
+        await expect.element(first.getByRole('timer')).toHaveTextContent('01:00')
+        await first.unmount()
+        vi.setSystemTime(boundary - 20_000)
+        const second = await render(checkout(locale))
+        await expect.element(second.getByRole('timer')).toHaveTextContent('00:20')
+        expect(second.container.querySelector('time')?.dateTime).toBe(deadline)
+        expect(request).toHaveBeenCalledTimes(4)
+    })
+
+    it('null не ставит таймер, не создаёт платёж и не перечитывает через пятнадцать минут', async () => {
+        fakeClock(boundary - 60_000)
+        const request = mockReads(
+            fixture(
+                [
+                    seat(2, {
+                        status: 'confirmed',
+                        amountMinor: 0,
+                        currency: null,
+                        holdExpiresAt: null,
+                    }),
+                ],
+                { amountMinor: 0, currency: null, holdExpiresAt: null },
+            ),
+            locale,
+        )
+        const screen = await render(checkout(locale))
+        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        await vi.advanceTimersByTimeAsync(16 * 60_000)
+        expect(request).toHaveBeenCalledTimes(2)
+        expect(screen.container.querySelector('[role="timer"],time')).toBeNull()
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('сбой чтения на нуле не означает финансовый отказ и допускает ручное обновление', async () => {
+        fakeClock(boundary - 1000)
+        const data = paidFixture()
+        const request = mockReads(data, locale)
+        const screen = await render(checkout(locale))
+        await expect.element(screen.getByRole('timer')).toHaveTextContent('00:01')
+        request.mockRejectedValue(new TypeError('Failed to fetch'))
+        await vi.advanceTimersByTimeAsync(1000)
+        await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        expect(screen.container.textContent).not.toContain(
+            getMessages(locale).registration.reservationExpired,
+        )
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(request).toHaveBeenCalledTimes(3)
+        request.mockImplementation(async (input) =>
+            Response.json(
+                input === `${groupPath}/payment-status`
+                    ? {
+                          ...data.status,
+                          amountMinor: 0,
+                          offer: null,
+                          seats: data.status.seats.map((item) => ({
+                              ...item,
+                              effectiveStatus: 'expired',
+                          })),
+                      }
+                    : data.group,
+            ),
+        )
+        await screen.getByRole('button', { name: labels.retry }).click()
+        await expect
+            .element(screen.getByText(getMessages(locale).registration.reservationExpired))
+            .toBeVisible()
+        expect(request).toHaveBeenCalledTimes(5)
+    })
+
+    it('уход со страницы отменяет таймер, а дальний срок не переполняет таймер браузера', async () => {
+        fakeClock(boundary)
+        const request = mockReads(fixture(), locale)
+        const screen = await render(checkout(locale))
+        await expect.element(screen.getByRole('timer')).toBeVisible()
+        await vi.advanceTimersByTimeAsync(2000)
+        expect(request).toHaveBeenCalledTimes(2)
+        await screen.unmount()
+        await vi.advanceTimersByTimeAsync(24 * 60 * 60_000)
+        expect(request).toHaveBeenCalledTimes(2)
+    })
+
+    it('после пропуска срока в скрытой вкладке сверяется с абсолютным временем', async () => {
+        fakeClock(boundary - 60_000)
+        const request = mockReads(paidFixture(), locale)
+        const screen = await render(checkout(locale))
+        await expect.element(screen.getByRole('timer')).toHaveTextContent('01:00')
+        vi.setSystemTime(boundary + 1000)
+        globalThis.dispatchEvent(new Event('focus'))
+        await expect.element(screen.getByRole('timer')).toHaveTextContent('00:00')
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        expect(request).toHaveBeenCalledTimes(4)
     })
 })

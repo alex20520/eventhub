@@ -1,3 +1,5 @@
+'use client'
+
 import type { GroupPaymentStatusResponse, MyRegistrationParticipant } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
@@ -8,6 +10,8 @@ import Link from 'next/link'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { eventPrice } from '#/modules/events/price'
+import { checkoutCountdown } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-deadline'
+import { useCheckoutDeadline } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-deadline'
 
 export type CheckoutSnapshot = GroupPaymentStatusResponse & {
     seats: (GroupPaymentStatusResponse['seats'][number] & {
@@ -30,8 +34,18 @@ function checkoutPrice(
     return eventPrice(value, locale)
 }
 
-export function Checkout({ locale, snapshot }: { locale: Locale; snapshot: CheckoutSnapshot }) {
+export function Checkout({
+    locale,
+    onDeadline,
+    snapshot,
+}: {
+    locale: Locale
+    snapshot: CheckoutSnapshot
+    onDeadline: () => void
+}) {
     const labels = getMessages(locale)
+    const remainingSeconds = useCheckoutDeadline(snapshot.holdExpiresAt, onDeadline)
+    const offer = remainingSeconds !== null && remainingSeconds > 0 ? snapshot.offer : null
     const seats = snapshot.seats.filter((seat) => seat.effectiveStatus !== 'cancelled')
     const statuses = {
         pending_payment: labels.registration.pendingPayment,
@@ -92,6 +106,31 @@ export function Checkout({ locale, snapshot }: { locale: Locale; snapshot: Check
                 </dl>
                 <p className="text-sm text-muted-foreground">{labels.checkout.snapshotHint}</p>
             </Card>
+            {remainingSeconds === null || snapshot.holdExpiresAt === null ? null : (
+                <section aria-label={labels.checkout.deadline} className="grid gap-2">
+                    <p>
+                        {labels.checkout.remaining}:{' '}
+                        <span role="timer" aria-label={labels.checkout.remaining} aria-live="off">
+                            {checkoutCountdown(remainingSeconds)}
+                        </span>
+                    </p>
+                    <time dateTime={snapshot.holdExpiresAt}>
+                        {new Intl.DateTimeFormat(locale, {
+                            dateStyle: 'medium',
+                            timeStyle: 'long',
+                        }).format(new Date(snapshot.holdExpiresAt))}
+                    </time>
+                    {remainingSeconds === 0 ? <p>{labels.checkout.deadlineReached}</p> : null}
+                </section>
+            )}
+            {offer === null ? null : (
+                <a
+                    className="w-fit text-primary underline"
+                    href={offer.redirectUrl}
+                >
+                    {labels.checkout.continuePayment}
+                </a>
+            )}
             <Link
                 className="w-fit text-primary underline"
                 href={localizedPath(

@@ -23,6 +23,11 @@ export const messages = {
             failed: 'Не удалось загрузить актуальные данные заявки. Повторите загрузку.',
             unavailable: 'Заявка недоступна.',
             retry: 'Повторить загрузку',
+            deadline: 'Срок брони',
+            remaining: 'Осталось времени',
+            deadlineReached:
+                'Время брони по часам устройства закончилось. Результат заявки и оплаты определяется сервером.',
+            continuePayment: 'Продолжить оплату',
         },
         cabinet: {
             title: 'Мои события',
@@ -488,6 +493,11 @@ export const messages = {
             failed: 'Could not load current registration data. Please retry.',
             unavailable: 'Registration unavailable.',
             retry: 'Retry loading',
+            deadline: 'Reservation deadline',
+            remaining: 'Time remaining',
+            deadlineReached:
+                'The reservation time has elapsed on this device. The server determines the registration and payment outcome.',
+            continuePayment: 'Continue payment',
         },
         cabinet: {
             title: 'My events',
