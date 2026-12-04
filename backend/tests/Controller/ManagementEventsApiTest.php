@@ -65,6 +65,18 @@ final class ManagementEventsApiTest extends WebTestCase
             self::assertSame($id.'a', $page['items'][0]['eventId']);
             self::assertFalse($page['items'][0]['published']);
             self::assertSame($id.'b', $read('organizer/events?page_size=1&page=2', 200)['items'][0]['eventId']);
+            $eventId = $id.'a';
+            $this->seedSeat($eventId, "first-$id@example.test", $user);
+            $this->seedSeat($eventId, "held-$id@example.test", $user, [
+                'status' => 'pending_payment', 'holdExpiresAt' => date(DATE_ATOM, time() + 900),
+            ]);
+            foreach ([[1, 'synced', true], [3, 'sync_conflict', true], [3, 'synced', false]] as [$capacity, $syncStatus, $conflict]) {
+                $this->db->update('event_content', ['capacity' => $capacity, 'sync_status' => $syncStatus], ['source_id' => $eventId]);
+                $item = $read('organizer/events?page_size=1', 200)['items'][0];
+                self::assertSame($conflict ? ['code' => 'capacity_conflict', 'capacity' => $capacity, 'occupiedSeats' => 2] : null, $item['warning']);
+                self::assertSame($conflict ? 0 : 1, $item['availability']['availableSeats']);
+                self::assertSame(2, $this->countSeats($eventId));
+            }
             $far = $read('organizer/events?page=2147483647', 200);
             self::assertSame([], $far['items']);
             self::assertSame(2, $far['pagination']['totalItems']);

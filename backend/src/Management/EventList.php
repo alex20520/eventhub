@@ -44,7 +44,7 @@ final readonly class EventList
                 'endsAt' => null === $row['ends_at'] ? null : (new \DateTimeImmutable($row['ends_at']))->format(DATE_ATOM),
                 'timezone' => $event->timezone, 'published' => $event->published, 'capacity' => $event->capacity,
                 'availability' => [...get_object_vars($availability), 'calculatedAt' => $event->now->format(DATE_ATOM)],
-                'warning' => $event->hasCapacityConflict() || $count > $event->capacity
+                'warning' => $event->hasCapacityConflict($count)
                     ? ['code' => 'capacity_conflict', 'capacity' => $event->capacity, 'occupiedSeats' => $count] : null,
                 'features' => ['occupancySummaryAvailable' => false],
             ];

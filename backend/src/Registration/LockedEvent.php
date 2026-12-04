@@ -41,14 +41,14 @@ final readonly class LockedEvent
         );
     }
 
-    public function hasCapacityConflict(): bool
+    public function hasCapacityConflict(int $occupied): bool
     {
-        return SyncStatus::CAPACITY_CONFLICT === $this->syncStatus;
+        return SyncStatus::CAPACITY_CONFLICT === $this->syncStatus || $occupied > $this->capacity;
     }
 
     public function availableSeats(int $occupied): int
     {
-        return $this->hasCapacityConflict() ? 0 : max(0, $this->capacity - $occupied);
+        return $this->hasCapacityConflict($occupied) ? 0 : max(0, $this->capacity - $occupied);
     }
 
     public function isFree(): bool

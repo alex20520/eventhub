@@ -16,7 +16,7 @@ final readonly class Availability
 
     public static function calculate(LockedEvent $event, int $occupied): self
     {
-        $conflict = $event->hasCapacityConflict() || $occupied > $event->capacity;
+        $conflict = $event->hasCapacityConflict($occupied);
         $available = $conflict ? 0 : max(0, $event->capacity - $occupied);
         $reason = match (true) {
             !$event->published || $event->startsAt <= $event->now => 'registration_closed',
