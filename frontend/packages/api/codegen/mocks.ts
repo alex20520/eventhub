@@ -89,6 +89,11 @@ export {
     fakeGroupPaymentStatusSeat,
     fakeIdentityError,
     fakeLegacyEventNotFound,
+    fakeListAdminEventsQuery,
+    fakeListAdminEventsStatus200,
+    fakeListAdminEventsStatus401,
+    fakeListAdminEventsStatus403,
+    fakeListAdminEventsStatus422,
     fakeListCabinetEventsPath,
     fakeListCabinetEventsQuery,
     fakeListCabinetEventsStatus200,
@@ -103,6 +108,12 @@ export {
     fakeListMyRegistrationsStatus200,
     fakeListMyRegistrationsStatus401,
     fakeListMyRegistrationsStatus422,
+    fakeListOrganizerEventsQuery,
+    fakeListOrganizerEventsStatus200,
+    fakeListOrganizerEventsStatus401,
+    fakeListOrganizerEventsStatus403,
+    fakeListOrganizerEventsStatus422,
+    fakeManagementEvents,
     fakeMyActiveEventRegistration,
     fakeMyActiveEventRegistrationResponse,
     fakeMyRegistrationEvent,
@@ -168,6 +179,22 @@ export function fakeRevokeSessionRequest(_options: FactoryOptions = {}) {
     return {}
 }
 export { fakeRevokeSessionStatus401 as fakeRevokeSessionResponse401 } from './faker'
+import { fakeListOrganizerEventsQuery } from './faker'
+export function fakeListOrganizerEventsRequest(options: FactoryOptions = {}) {
+    return { query: fakeListOrganizerEventsQuery(options) }
+}
+export { fakeListOrganizerEventsStatus200 as fakeListOrganizerEventsResponse200 } from './faker'
+export { fakeListOrganizerEventsStatus401 as fakeListOrganizerEventsResponse401 } from './faker'
+export { fakeListOrganizerEventsStatus403 as fakeListOrganizerEventsResponse403 } from './faker'
+export { fakeListOrganizerEventsStatus422 as fakeListOrganizerEventsResponse422 } from './faker'
+import { fakeListAdminEventsQuery } from './faker'
+export function fakeListAdminEventsRequest(options: FactoryOptions = {}) {
+    return { query: fakeListAdminEventsQuery(options) }
+}
+export { fakeListAdminEventsStatus200 as fakeListAdminEventsResponse200 } from './faker'
+export { fakeListAdminEventsStatus401 as fakeListAdminEventsResponse401 } from './faker'
+export { fakeListAdminEventsStatus403 as fakeListAdminEventsResponse403 } from './faker'
+export { fakeListAdminEventsStatus422 as fakeListAdminEventsResponse422 } from './faker'
 import { fakeCreateGroupPaymentPath, fakeCreateGroupPaymentBody } from './faker'
 export function fakeCreateGroupPaymentRequest(options: FactoryOptions = {}) {
     return { path: fakeCreateGroupPaymentPath(options), body: fakeCreateGroupPaymentBody(options) }

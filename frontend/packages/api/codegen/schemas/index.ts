@@ -167,6 +167,18 @@ export { groupPaymentStatusSeatSchema } from './groupPaymentStatusSeatSchema'
 export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
 export {
+    listAdminEventsErrorSchema,
+    listAdminEventsQueryLocaleSchema,
+    listAdminEventsQueryPageSchema,
+    listAdminEventsQueryPageSizeSchema,
+    listAdminEventsQuerySchema,
+    listAdminEventsResponseSchema,
+    listAdminEventsStatus200Schema,
+    listAdminEventsStatus401Schema,
+    listAdminEventsStatus403Schema,
+    listAdminEventsStatus422Schema,
+} from './listAdminEventsSchema'
+export {
     listCabinetEventsErrorSchema,
     listCabinetEventsPathLocaleSchema,
     listCabinetEventsPathSchema,
@@ -215,6 +227,19 @@ export {
     listMyRegistrationsStatus422HeadersSchema,
     listMyRegistrationsStatus422Schema,
 } from './listMyRegistrationsSchema'
+export {
+    listOrganizerEventsErrorSchema,
+    listOrganizerEventsQueryLocaleSchema,
+    listOrganizerEventsQueryPageSchema,
+    listOrganizerEventsQueryPageSizeSchema,
+    listOrganizerEventsQuerySchema,
+    listOrganizerEventsResponseSchema,
+    listOrganizerEventsStatus200Schema,
+    listOrganizerEventsStatus401Schema,
+    listOrganizerEventsStatus403Schema,
+    listOrganizerEventsStatus422Schema,
+} from './listOrganizerEventsSchema'
+export { managementEventsSchema } from './managementEventsSchema'
 export { myActiveEventRegistrationResponseSchema } from './myActiveEventRegistrationResponseSchema'
 export { myActiveEventRegistrationSchema } from './myActiveEventRegistrationSchema'
 export { myRegistrationEventSchema } from './myRegistrationEventSchema'

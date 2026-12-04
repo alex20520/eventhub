@@ -163,6 +163,16 @@ export type { GroupPaymentStatusSeat } from './GroupPaymentStatusSeat'
 export type { IdentityError } from './IdentityError'
 export type { LegacyEventNotFound } from './LegacyEventNotFound'
 export type {
+    ListAdminEventsOptions,
+    ListAdminEventsQuery,
+    ListAdminEventsResponse,
+    ListAdminEventsResponses,
+    ListAdminEventsStatus200,
+    ListAdminEventsStatus401,
+    ListAdminEventsStatus403,
+    ListAdminEventsStatus422,
+} from './ListAdminEvents'
+export type {
     ListCabinetEventsOptions,
     ListCabinetEventsPath,
     ListCabinetEventsQuery,
@@ -197,6 +207,17 @@ export type {
     ListMyRegistrationsStatus422,
     ListMyRegistrationsStatus422Headers,
 } from './ListMyRegistrations'
+export type {
+    ListOrganizerEventsOptions,
+    ListOrganizerEventsQuery,
+    ListOrganizerEventsResponse,
+    ListOrganizerEventsResponses,
+    ListOrganizerEventsStatus200,
+    ListOrganizerEventsStatus401,
+    ListOrganizerEventsStatus403,
+    ListOrganizerEventsStatus422,
+} from './ListOrganizerEvents'
+export type { ManagementEvents } from './ManagementEvents'
 export type { MyActiveEventRegistration } from './MyActiveEventRegistration'
 export type { MyActiveEventRegistrationResponse } from './MyActiveEventRegistrationResponse'
 export type { MyRegistrationEvent } from './MyRegistrationEvent'
@@ -264,9 +285,11 @@ export {
     GroupPaymentStatusSeatEffectiveStatusEnum,
     GroupPaymentStatusSeatStatusEnum,
 } from './GroupPaymentStatusSeat'
+export { ListAdminEventsLocale } from './ListAdminEvents'
 export { ListCabinetEventsLocale, ListCabinetEventsPeriod } from './ListCabinetEvents'
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
+export { ListOrganizerEventsLocale } from './ListOrganizerEvents'
 export { MyActiveEventRegistrationStatusEnum3 } from './MyActiveEventRegistration'
 export { MyRegistrationGroupRegistrationModeEnum } from './MyRegistrationGroup'
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'

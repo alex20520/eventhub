@@ -119,6 +119,14 @@ export { fakeGroupPaymentStatusSeat } from './createGroupPaymentStatusSeat'
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
 export {
+    fakeListAdminEventsQuery,
+    fakeListAdminEventsResponse,
+    fakeListAdminEventsStatus200,
+    fakeListAdminEventsStatus401,
+    fakeListAdminEventsStatus403,
+    fakeListAdminEventsStatus422,
+} from './createListAdminEvents'
+export {
     fakeListCabinetEventsPath,
     fakeListCabinetEventsQuery,
     fakeListCabinetEventsResponse,
@@ -141,6 +149,15 @@ export {
     fakeListMyRegistrationsStatus401,
     fakeListMyRegistrationsStatus422,
 } from './createListMyRegistrations'
+export {
+    fakeListOrganizerEventsQuery,
+    fakeListOrganizerEventsResponse,
+    fakeListOrganizerEventsStatus200,
+    fakeListOrganizerEventsStatus401,
+    fakeListOrganizerEventsStatus403,
+    fakeListOrganizerEventsStatus422,
+} from './createListOrganizerEvents'
+export { fakeManagementEvents } from './createManagementEvents'
 export { fakeMyActiveEventRegistration } from './createMyActiveEventRegistration'
 export { fakeMyActiveEventRegistrationResponse } from './createMyActiveEventRegistrationResponse'
 export { fakeMyRegistrationEvent } from './createMyRegistrationEvent'

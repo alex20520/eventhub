@@ -15,8 +15,10 @@ import {
     getMyEventRegistration,
     getMyRegistration,
     getMyRegistrationGroup,
+    listAdminEvents,
     listCabinetEvents,
     listMyRegistrations,
+    listOrganizerEvents,
 } from '@repo/api'
 import { cookies } from 'next/headers'
 
@@ -72,6 +74,14 @@ export async function getParticipantCabinet({
 
     return {
         ownerUserId: session.data.user.id,
+        listManagementEvents: async (
+            scope: 'admin' | 'organizer',
+            locale: Locale,
+            page: number,
+        ) => {
+            const read = scope === 'organizer' ? listOrganizerEvents : listAdminEvents
+            return read({ client, query: { locale, page, page_size: 20 } })
+        },
         listEvents: async (locale: Locale, query: { page: number; period: CabinetPeriod }) =>
             listCabinetEvents({
                 client,

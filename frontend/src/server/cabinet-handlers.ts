@@ -79,6 +79,10 @@ function safeCabinetError(value: unknown) {
 function cabinetResponse(result: CabinetResult) {
     const status = result.response?.status
 
+    if (status === 403) {
+        return errorResponse(403, 'forbidden')
+    }
+
     if (status === 401) {
         // Пока запрос выполнялся, браузер мог получить cookie уже другого аккаунта.
         return errorResponse(401, 'unauthorized')
@@ -317,11 +321,33 @@ export async function cancelCabinetPlace(
 
 export async function handleGetCheckoutSnapshot(request: NextRequest, groupId: string) {
     const locale = readLocale(request)
+
     if (!locale.success) {
         return errorResponse(422, 'invalid_cabinet_request')
     }
 
     return handleCabinetRequest(request, async (cabinet) =>
         readCheckoutSnapshot(cabinet, locale.data, groupId),
+    )
+}
+
+export async function handleManagementEvents(request: NextRequest) {
+    const search = request.nextUrl.searchParams
+    const locale = readLocale(request)
+    const scope = search.get('scope')
+    const page = search.get('page')
+
+    if (
+        !locale.success ||
+        (scope !== 'admin' && scope !== 'organizer') ||
+        page === null ||
+        !/^[1-9]\d*$/.test(page) ||
+        Number(page) > 2_147_483_647 ||
+        search.size !== 3
+    ) {
+        return errorResponse(422, 'invalid_management_query')
+    }
+    return handleCabinetRequest(request, async (cabinet) =>
+        cabinet.listManagementEvents(scope, locale.data, Number(page)),
     )
 }

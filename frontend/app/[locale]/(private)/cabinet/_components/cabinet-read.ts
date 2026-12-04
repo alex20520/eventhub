@@ -28,7 +28,7 @@ export async function readCabinetRoute<T>(
         error?: unknown
         response?: Response
     }>,
-    notFoundCode?: 'registration_group_not_found' | 'registration_not_found',
+    notFoundCode?: 'forbidden' | 'registration_group_not_found' | 'registration_not_found',
 ): Promise<
     | { data: T; ownerUserId: string; status: 'ready' }
     | { ownerUserId: string | undefined; status: 'failed' | 'unavailable' }
@@ -51,7 +51,10 @@ export async function readCabinetRoute<T>(
             return { status: 'ready', data: result.data, ownerUserId }
         }
 
-        if (result.response?.status === 404 && notFoundCode !== undefined) {
+        if (
+            (result.response?.status === 404 || result.response?.status === 403) &&
+            notFoundCode !== undefined
+        ) {
             const error = zErrorResponse.safeParse(result.error)
 
             if (error.success && error.data.error.code === notFoundCode) {

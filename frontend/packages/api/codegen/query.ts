@@ -173,6 +173,60 @@ export const revokeSessionMutation = (
         (await revokeSession({ ...options, ...variables, throwOnError: true })).data,
 })
 import type {
+    ListOrganizerEventsOptions,
+    ListOrganizerEventsResponses,
+} from './types/ListOrganizerEvents'
+
+import { listOrganizerEvents } from './clients/listOrganizerEvents'
+type ListOrganizerEventsError = Exclude<
+    RequestResult<ListOrganizerEventsResponses>['error'],
+    undefined
+>
+export const listOrganizerEventsQueryKey = (options: Options<ListOrganizerEventsOptions> = {}) =>
+    createQueryKey('listOrganizerEvents', options, ['Management'])
+export const listOrganizerEventsOptions = (options: Options<ListOrganizerEventsOptions> = {}) =>
+    queryOptions<
+        RequestResult<ListOrganizerEventsResponses, true>['data'],
+        ListOrganizerEventsError,
+        RequestResult<ListOrganizerEventsResponses, true>['data'],
+        ReturnType<typeof listOrganizerEventsQueryKey>
+    >({
+        queryKey: listOrganizerEventsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listOrganizerEvents({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type { ListAdminEventsOptions, ListAdminEventsResponses } from './types/ListAdminEvents'
+
+import { listAdminEvents } from './clients/listAdminEvents'
+type ListAdminEventsError = Exclude<RequestResult<ListAdminEventsResponses>['error'], undefined>
+export const listAdminEventsQueryKey = (options: Options<ListAdminEventsOptions> = {}) =>
+    createQueryKey('listAdminEvents', options, ['Management'])
+export const listAdminEventsOptions = (options: Options<ListAdminEventsOptions> = {}) =>
+    queryOptions<
+        RequestResult<ListAdminEventsResponses, true>['data'],
+        ListAdminEventsError,
+        RequestResult<ListAdminEventsResponses, true>['data'],
+        ReturnType<typeof listAdminEventsQueryKey>
+    >({
+        queryKey: listAdminEventsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listAdminEvents({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
     CreateGroupPaymentOptions,
     CreateGroupPaymentResponses,
 } from './types/CreateGroupPayment'

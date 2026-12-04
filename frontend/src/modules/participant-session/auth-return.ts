@@ -92,6 +92,10 @@ export function authReturnPath(returnTo: string | string[] | undefined, locale: 
         return localizedPath(navigation.catalog.href, targetLocale)
     }
 
+    if (segments.length === 1 && (segments[0] === 'organizer' || segments[0] === 'admin')) {
+        return workspaceReturn(segments[0], query, targetLocale, fallback)
+    }
+
     if (segments.length === 1 && segments[0] === 'cabinet') {
         const search = cabinetSearch(query)
         return search === null
@@ -113,4 +117,28 @@ function continuationReturn(segments: string[], query: string | undefined) {
     }
 
     return `${path}${paymentReturn ? '?paymentReturn=1' : ''}`
+}
+
+function workspaceReturn(
+    scope: string,
+    query: string | undefined,
+    targetLocale: Locale,
+    fallback: string,
+) {
+    const search = new URLSearchParams(query)
+    const page = search.get('page')
+
+    if (search.size === 0) {
+        return localizedPath(`/${scope}`, targetLocale)
+    }
+
+    if (
+        search.size !== 1 ||
+        page === null ||
+        !/^[1-9]\d*$/.test(page) ||
+        Number(page) > 2_147_483_647
+    ) {
+        return fallback
+    }
+    return localizedPath(`/${scope}?${search}`, targetLocale)
 }

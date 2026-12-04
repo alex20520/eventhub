@@ -11,6 +11,27 @@ export function isLocale(value: string | null | undefined): value is Locale {
 
 export const messages = {
     ru: {
+        management: {
+            admin: 'Все события',
+            organizer: 'Назначенные события',
+            empty: 'На этой странице нет событий.',
+            unassigned:
+                'Вам пока не назначены события. Обратитесь к администратору за назначением.',
+            first: 'На первую страницу',
+            loading: 'Загружаем события…',
+            failed: 'Не удалось загрузить события.',
+            refreshFailed: 'Не удалось обновить события. Показаны последние загруженные данные.',
+            refresh: 'Обновить события',
+            retry: 'Повторить загрузку',
+            available: 'Свободных мест',
+            unpublished: 'Снято с публикации',
+            conflict:
+                'Новые записи закрыты из-за конфликта вместимости. Проверьте вместимость в Битриксе. Занято мест / вместимость',
+            pagination: 'Страницы событий',
+            previous: 'Назад',
+            next: 'Далее',
+            forbidden: 'Нет доступа к этому разделу.',
+        },
         paymentResult: {
             checking: 'Ожидаем результат оплаты. Статус обновится автоматически.',
             waitingConfirmation: 'Ждём подтверждение',
@@ -626,6 +647,27 @@ export const messages = {
         },
     },
     en: {
+        management: {
+            admin: 'All events',
+            organizer: 'Assigned events',
+            empty: 'No events on this page.',
+            unassigned:
+                'No events have been assigned to you. Contact an administrator to request an assignment.',
+            first: 'Go to the first page',
+            loading: 'Loading events…',
+            failed: 'Could not load events.',
+            refreshFailed: 'Could not refresh events. Showing the last loaded data.',
+            refresh: 'Refresh events',
+            retry: 'Try again',
+            available: 'Available seats',
+            unpublished: 'Unpublished',
+            conflict:
+                'New registrations are closed due to a capacity conflict. Check capacity in Bitrix. Occupied seats / capacity',
+            pagination: 'Event pages',
+            previous: 'Previous',
+            next: 'Next',
+            forbidden: 'Access to this workspace is denied.',
+        },
         paymentResult: {
             checking: 'Waiting for the payment result. The status will update automatically.',
             waitingConfirmation: 'Waiting for confirmation',

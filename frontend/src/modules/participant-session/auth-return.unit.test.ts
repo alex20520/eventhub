@@ -6,6 +6,8 @@ vi.mock('server-only', () => ({}))
 
 describe('безопасный возврат в кабинет', () => {
     it.each([
+        ['/ru/organizer?page=2', '/ru/organizer?page=2'],
+        ['/admin', '/en/admin'],
         ['/cabinet', '/en/cabinet'],
         ['/ru/cabinet', '/ru/cabinet'],
         ['/en/cabinet?period=past&page=2', '/en/cabinet?period=past&page=2'],
@@ -25,6 +27,8 @@ describe('безопасный возврат в кабинет', () => {
     it.each(
         [
             undefined,
+            '/admin?page=1&page=2',
+            '/organizer?role=admin',
             '/ru/cabinet/registration-groups/group-42',
             '/en/applications/group-42/result',
             '/en/registration-groups/group-42/checkout',

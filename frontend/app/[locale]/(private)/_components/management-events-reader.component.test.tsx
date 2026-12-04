@@ -1,0 +1,52 @@
+import { expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
+
+import { getMessages } from '#/i18n/messages'
+import { participantKeys } from '#/modules/participant-session/query-keys'
+import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
+
+import { ManagementEventsReader } from './management-events-reader'
+
+const session = testSession('organizer')
+const read = vi.fn(async () => new Response(null, { status: 403 }))
+const context = { ...session, runProtected: read }
+
+it('убирает загруженное событие после отзыва роли', async () => {
+    const labels = getMessages('ru').management
+    const title = 'Событие организатора'
+    await render(
+        <ParticipantSessionContext.Provider value={context}>
+            <TestQuerySnapshot
+                queryKey={participantKeys.managementEvents(
+                    session.ownerUserId,
+                    'organizer',
+                    'ru',
+                    1,
+                )}
+                data={{
+                    items: [
+                        {
+                            eventId: '1',
+                            title,
+                            startsAt: '2026-12-01T10:00:00Z',
+                            timezone: 'UTC',
+                            published: true,
+                        },
+                    ],
+                    pagination: { page: 1, pageSize: 20, totalItems: 1 },
+                }}
+            >
+                <ManagementEventsReader scope="organizer" locale="ru" page={1} />
+            </TestQuerySnapshot>
+        </ParticipantSessionContext.Provider>,
+    )
+    const row = page.getByRole('heading', { name: title })
+    await expect.element(row).toBeVisible()
+    await page.getByRole('button', { name: labels.refresh }).click()
+    await expect.element(page.getByRole('alert')).toHaveTextContent(labels.forbidden)
+    await expect.element(row).not.toBeInTheDocument()
+    expect(read).toHaveBeenCalledWith(session.ownerUserId, expect.any(Function), {
+        waitForIdle: true,
+    })
+})

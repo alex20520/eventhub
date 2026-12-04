@@ -13,9 +13,11 @@ import {
     fakeGetMyRegistrationGroupResponse200,
     fakeGetMyRegistrationResponse200,
     fakeGetSessionResponse200,
+    fakeListAdminEventsResponse200,
     fakeListCabinetEventsResponse200,
     fakeListEventsResponse200,
     fakeListMyRegistrationsResponse200,
+    fakeListOrganizerEventsResponse200,
 } from './mocks'
 
 export const mockRoutes = [
@@ -25,6 +27,13 @@ export const mockRoutes = [
         operationId: 'requestEmailCode',
         tag: 'Identity',
         status: 202,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/organizer\/events$/,
+        operationId: 'listOrganizerEvents',
+        tag: 'Management',
+        create: fakeListOrganizerEventsResponse200,
     },
     {
         method: 'POST',
@@ -54,6 +63,13 @@ export const mockRoutes = [
         operationId: 'revokeSession',
         tag: 'Identity',
         status: 204,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/admin\/events$/,
+        operationId: 'listAdminEvents',
+        tag: 'Management',
+        create: fakeListAdminEventsResponse200,
     },
     {
         method: 'GET',
