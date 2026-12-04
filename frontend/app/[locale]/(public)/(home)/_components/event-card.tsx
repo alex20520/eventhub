@@ -52,7 +52,7 @@ export function EventCard({ event, locale }: { event: EventCatalogItem; locale: 
                     </span>
                 </div>
                 <h2 className={`
-                    mb-2.5 font-display text-[21px] leading-[1.28] tracking-tight wrap-anywhere
+                    mb-2.5 font-display text-xl leading-[1.28] tracking-tight wrap-anywhere
                     md:text-xl
                 `}>{event.title}</h2>
                 {event.city || event.topic ? (

@@ -3,9 +3,9 @@
 import type { VariantProps } from 'class-variance-authority'
 
 import { Button as ButtonPrimitive } from '@base-ui/react/button'
-import { LoaderCircleIcon } from 'lucide-react'
 
 import { cn } from '../cn'
+import { Spinner } from '../spinner'
 import { buttonVariants } from './variants'
 
 export function Button({
@@ -25,11 +25,8 @@ export function Button({
             disabled={disabled || loading}
             aria-busy={loading || props['aria-busy']}
         >
-            {loading && <LoaderCircleIcon aria-hidden="true" className={`
-                        absolute right-0.5 bottom-0.5 size-2.5
-                        motion-safe:animate-spin
-                    `} />}
             {children}
+            {loading && <Spinner className="pointer-events-none absolute right-0.5 top-1/2 size-3 -translate-y-1/2" />}
         </ButtonPrimitive>
     )
 }

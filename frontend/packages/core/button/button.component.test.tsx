@@ -36,3 +36,25 @@ it('показывает кольцо фокуса при клавиатурно
     expect(style.outlineWidth).toBe('3px')
     expect(style.outlineOffset).toBe('3px')
 })
+
+it('применяет destructive hover только к доступной ghost-кнопке', async () => {
+    const screen = await render(
+        <>
+            <Button variant="destructive-ghost">Отменить</Button>
+            <Button variant="destructive-ghost" disabled>
+                Недоступно
+            </Button>
+        </>,
+    )
+    const enabled = screen.getByRole('button', { name: 'Отменить' })
+    const disabled = screen.getByRole('button', { name: 'Недоступно' })
+    const initialBackground = getComputedStyle(enabled.element()).backgroundColor
+    const disabledBackground = getComputedStyle(disabled.element()).backgroundColor
+
+    await enabled.hover()
+    await expect
+        .poll(() => getComputedStyle(enabled.element()).backgroundColor)
+        .not.toBe(initialBackground)
+    await disabled.hover()
+    expect(getComputedStyle(disabled.element()).backgroundColor).toBe(disabledBackground)
+})

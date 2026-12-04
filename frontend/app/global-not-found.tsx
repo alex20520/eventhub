@@ -1,5 +1,10 @@
 import { cookies, headers } from 'next/headers'
 
+import { NotFoundScreen } from '#/components/eventhub/not-found-screen'
+import { SiteHeader } from '#/components/eventhub/site-header'
+import { SiteFooter } from '#/components/eventhub/site-footer'
+import { QueryProvider } from '#/components/providers/query-provider'
+import { themeInitScript } from '#/components/eventhub/theme'
 import { isLocale, localeCookieName } from '#/i18n/messages'
 import { preferredLocale } from '#/i18n/preferred-locale'
 
@@ -22,15 +27,14 @@ export default async function GlobalNotFound() {
               requestHeaders.get('accept-language'),
           )
     return (
-        <html lang={locale}>
-            <body className="bg-background text-foreground antialiased">
-                <main className="eventhub-container grid min-h-dvh content-center gap-4 py-16">
-                    <h1 className="font-display text-4xl">404</h1>
-                    <p>{locale === 'ru' ? 'Страница не найдена.' : 'Page not found.'}</p>
-                    <a className="text-primary underline" href={`/${locale}`}>
-                        {locale === 'ru' ? 'На главную' : 'Home'}
-                    </a>
-                </main>
+        <html lang={locale} suppressHydrationWarning>
+            <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
+            <body className="flex min-h-dvh flex-col bg-background text-foreground antialiased">
+                <QueryProvider>
+                    <SiteHeader locale={locale} />
+                    <main className="flex-1"><NotFoundScreen locale={locale} /></main>
+                    <SiteFooter locale={locale} />
+                </QueryProvider>
             </body>
         </html>
     )

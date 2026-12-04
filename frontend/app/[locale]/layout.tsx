@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
-import { Toaster } from '@repo/core/toast'
 import Script from 'next/script'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 
@@ -60,7 +59,6 @@ export default async function RootLayout({ children }: RootLayoutProps) {
                                 {children}
                             </main>
                             <SiteFooter locale={locale} />
-                            <Toaster />
                         </div>
                     </QueryProvider>
                 </NuqsAdapter>

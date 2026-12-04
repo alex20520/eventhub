@@ -32,7 +32,7 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                         before:h-px before:w-5.5 before:bg-primary before:content-['']
                     `}>{labels.eyebrow}</p>
                     <h1 className={`
-                        mb-5.5 max-w-195 font-display text-[clamp(2.5rem,11vw,4.4rem)]
+                        mb-5.5 max-w-195 font-display text-hero-mobile
                         leading-[1.08] tracking-[-.045em]
                         md:text-display
                     `}>
@@ -78,7 +78,7 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                             {formatDate(new Date(event.startsAt), locale, event.timezone)}
                         </p>
                         <h2 className={`
-                            relative z-1 max-w-57.5 font-display text-[30px] leading-[1.15]
+                            relative z-1 max-w-57.5 font-display text-2xl leading-[1.15]
                             tracking-[-.035em] wrap-anywhere
                         `}>{event.title}</h2>
                     </Link>

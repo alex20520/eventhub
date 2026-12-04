@@ -12,6 +12,12 @@ export function isLocale(value: string | null | undefined): value is Locale {
 export const messages = {
     ru: {
         paymentResult: {
+            checking: 'Ожидаем результат оплаты. Статус обновится автоматически.',
+            waitingConfirmation: 'Ждём подтверждение',
+            checkAgain: 'Проверить ещё раз',
+            details: 'Открыть детали заявки',
+            confirmedSeats: 'Места подтверждены',
+            participants: 'Статусы участников',
             title: 'Результат заявки',
             open: 'Открыть результат заявки',
             loading: 'Загружаем текущее состояние заявки…',
@@ -49,7 +55,15 @@ export const messages = {
                 'Доставка письма может занять время. Состояние места показано по данным сервера и не зависит от получения письма.',
         },
         checkout: {
-            title: 'Оплата заявки',
+            title: 'Проверьте и оплатите',
+            intro: 'Один платёж для всей группы. Каждый участник получит собственное подтверждение.',
+            reserved: 'Места зарезервированы',
+            holdUntil: 'Мест: {count} · до',
+            holdNote:
+                'Завершите оплату до истечения времени. Повторная попытка не продлевает резерв.',
+            secure: 'Оплата проходит на защищённой странице шлюза',
+            mailNote:
+                'После подтверждения письма отправятся каждому участнику отдельно, а представителю — сводное письмо. Задержка почты не влияет на запись.',
             participants: 'Оставшиеся участники',
             seatPrice: 'Сохранённая цена места',
             total: 'Общая сумма заявки',
@@ -80,15 +94,40 @@ export const messages = {
             paymentConflict:
                 'Ключ оплаты связан с другой операцией. Новая попытка автоматически не создаётся.',
         },
+        pageNotFound: {
+            title: 'Такой страницы нет',
+            description: 'Проверьте ссылку или перейдите в афишу.',
+        },
         cabinet: {
             title: 'Мои события',
             eyebrow: 'Личный кабинет',
             viewDetails: 'Подробнее о записи',
             openEvent: 'Открыть мероприятие',
             intro: 'Здесь доступны ваши места и заявки, оформленные вами.',
-            registration: 'Место участника',
-            group: 'Групповая заявка',
+            periods: { current: 'Предстоящие', past: 'Прошедшие', cancelled: 'Отменённые' },
+            emptyCancelledTitle: 'У вас пока нет отменённых записей',
+            emptyCancelledDescription:
+                'Здесь появятся отменённые места, доступные вам как участнику или автору заявки.',
+            list: {
+                moreParticipants: {
+                    one: '{name} и ещё {count} участник',
+                    other: '{name} и ещё {count} участника',
+                },
+                groupRepresentative: 'Группа · представитель',
+                colleague: 'Коллега',
+                cancelParticipant: 'Отменить регистрацию: {name}',
+                pay: 'Оплатить',
+                rescheduledTitle: 'Время мероприятия изменилось',
+                newStart: 'Новое начало',
+                rescheduledConditions: 'Сроки отмены и возврата считаются от новой даты.',
+                price: 'Стоимость: {price}',
+                cancelUntil: 'Отмена возможна до {time} включительно.',
+                holdUntil: 'Оплатите до {time}. Место зарезервировано.',
+            },
+            registration: 'Моё место',
+            group: 'Детали заявки',
             wholeGroup: 'Вся заявка',
+            paymentsAndRefunds: 'Оплата и возвраты',
             actions: {
                 title: 'Доступные действия',
                 payerOnly: 'Общую оплату заявки может продолжить только её автор.',
@@ -103,7 +142,7 @@ export const messages = {
                 },
                 cancelReasons: {
                     cancelled: 'Место уже отменено.',
-                    expired: 'Срок брони места истёк. Отмена недоступна.',
+                    expired: 'Срок брони места истёк.',
                     cancellation_closed: 'Срок отмены места завершён.',
                     unavailable: 'Отмена сейчас недоступна. Обновите данные.',
                 },
@@ -116,8 +155,8 @@ export const messages = {
                     'Сроки новой отмены определяет актуальная дата мероприятия. Окончательные условия проверяет сервер.',
             },
             cancellationPreview: {
-                open: 'Отменить место',
-                title: 'Отмена места участника',
+                open: 'Отменить запись',
+                title: 'Отменить запись?',
                 description: 'Проверьте выбранное место и последствия отмены до подтверждения.',
                 loading: 'Проверяем место и условия отмены…',
                 ready: 'Условия отмены загружены. Проверьте последствия перед подтверждением.',
@@ -125,23 +164,32 @@ export const messages = {
                 missing: 'Сервер не предоставил прогноз возврата. Подтверждение недоступно.',
                 cutoff: 'Отмена доступна до',
                 release:
-                    'После принятия отмены освободится только это место. Остальные места заявки сохранятся.',
+                    'Место станет доступным другим сразу. Это действие нельзя отменить; повторное нажатие не создаст второй возврат.',
                 forecast: 'Серверный прогноз возврата',
+                noticeTitles: {
+                    not_required: 'Без возврата оплаты',
+                    full_refund: 'Полный возврат',
+                    no_refund: 'Без возврата оплаты',
+                    awaiting_reconciliation: 'Оплата ещё сверяется',
+                },
+                amountTitles: {
+                    full_refund: 'Вернём {amount}',
+                    no_refund: 'Без возврата {amount}',
+                },
                 outcomes: {
                     not_required: 'Возврат не требуется: для этого места нет учтённой оплаты.',
                     full_refund:
-                        'Прогнозируется полный возврат оплаченной доли этого места. Зачисление может занять время.',
-                    no_refund: 'Место будет отменено без возврата оплаты.',
+                        'После отмены запустим полный возврат на исходный способ оплаты. Зачисление может занять время.',
+                    no_refund:
+                        'Сейчас сервер прогнозирует отмену без возврата: до начала меньше 24 часов, оплата уже списана.',
                     awaiting_reconciliation:
                         'Оплата ещё сверяется. Отмена освободит место, но списание и окончательная сумма возврата пока неизвестны.',
                 },
-                payer: 'Возможный возврат получит плательщик заявки. Возврат относится только к доле выбранного места.',
-                provisional:
-                    'Это прогноз на момент чтения. При отправке отмены сервер повторно проверит условия; они могут измениться.',
+                payer: 'Возможный возврат за долю этого места получит плательщик заявки.',
                 acknowledge:
                     'Я понимаю, чьё место освободится, и ознакомился с прогнозом возврата.',
-                confirm: 'Подтвердить отмену места',
-                keep: 'Сохранить место и закрыть',
+                confirm: 'Отменить запись',
+                keep: 'Закрыть',
             },
             cancellationResult: {
                 announcement: 'Состояние отмены места',
@@ -186,6 +234,11 @@ export const messages = {
             },
             cancellationSnapshot: {
                 title: 'Сохранённая отмена',
+                detailsTitle: 'Сведения об отмене',
+                dateLabel: 'Дата отмены',
+                startLabel: 'Начало мероприятия на момент отмены',
+                refundedAmount: 'Возвращено {amount}',
+                pendingAmount: 'Возврат {amount} в процессе',
                 cancelledAt: 'Отмена принята',
                 eventStart: 'Начало мероприятия при отмене',
                 window: 'Интервал до начала при отмене',
@@ -205,9 +258,16 @@ export const messages = {
                     'Снятие с публикации не меняет статус места, оплаты или возврата. Доступ к полным сведениям проверяется при открытии мероприятия.',
             },
             groupDetails: {
+                representativeParticipants: {
+                    one: 'Представитель · {count} участник',
+                    few: 'Представитель · {count} участника',
+                    other: 'Представитель · {count} участников',
+                },
                 total: 'Сумма оставшихся мест',
                 participants: 'Участники заявки',
-                refresh: 'Обновить данные заявки',
+                seatPrice: 'Стоимость места',
+                seatStatus: 'Статус места',
+                refresh: 'Обновить данные',
                 refreshing: 'Обновляем данные заявки…',
                 updated: 'Данные заявки обновлены.',
             },
@@ -236,11 +296,25 @@ export const messages = {
             previousPage: 'Предыдущая страница',
             nextPage: 'Следующая страница',
             pagePosition: 'Страница {page} из {pages}',
+            placeRecord: {
+                details: 'Детали',
+                history: 'История моего места',
+                payer: 'Кто оплачивает',
+                payerSelf: 'Вы — автор заявки',
+                payerAuthor: 'Автор заявки',
+                financialStatus: 'Финансовый статус',
+                historyFacts: {
+                    created: 'Место оформлено',
+                    cancelled: 'Место отменено',
+                    captured: 'Оплата получена',
+                    accounted: 'Оплата учтена',
+                },
+            },
             place: {
                 participant: 'Участник',
                 price: 'Стоимость места при оформлении',
                 refund: 'Возврат',
-                refresh: 'Обновить данные места',
+                refresh: 'Обновить данные',
                 refreshing: 'Обновляем данные места…',
                 updated: 'Данные места обновлены.',
                 paymentNotRequired: 'Оплата не требуется',
@@ -308,16 +382,34 @@ export const messages = {
         registration: {
             title: 'Запись на мероприятие',
             backToEvent: 'К мероприятию',
-            mode: 'Кого записываем',
+            summaryTitle: 'Ваша запись',
+            summaryCount: 'Участники',
+            perPerson: 'За одного участника',
+            total: 'Итого',
+            fixedPrice:
+                'Цена фиксируется при создании заявки. Последующие изменения цены мероприятия её не изменят.',
+            protection: 'Защита от автоматических записей работает в фоне.',
+            consent: 'Согласен с правилами участия и обработкой персональных данных',
+            payAction: 'Перейти к оплате',
+            freeAction: 'Подтвердить запись',
+            atomicNote:
+                'Вы запрашиваете все места одновременно. Если мест не хватит, никто из группы не будет записан.',
+            mode: 'Формат записи',
             self: 'Для себя',
-            group: 'Для коллег или группы',
-            groupHint:
-                'Укажите от 1 до 5 участников. Вам не обязательно занимать место. Коллегам не нужны предварительные аккаунты.',
+            group: 'Для группы',
+            groupHint: 'От 1 до 5 участников. Коллегам не нужно заранее создавать аккаунт.',
             selfHint: 'Для индивидуальной записи укажите имя и email одного участника.',
+            selfRegistered: 'Вы уже записаны на это мероприятие. Можно записать коллег.',
+            selfReserved: 'У вас уже есть бронь на это мероприятие. Можно записать коллег.',
+            selfChecking: 'Проверяем вашу запись…',
+            selfCheckFailed: 'Не удалось проверить вашу запись.',
+            retrySelfCheck: 'Повторить проверку',
             selfUnavailable: 'Чтобы выбрать «Для себя», оставьте одного участника.',
             participant: 'Участник {number}',
+            attendees: 'Кто идёт?',
+            removeShort: 'Убрать',
             count: 'Участников: {count} из 5',
-            name: 'Имя',
+            name: 'Имя и фамилия',
             email: 'Email',
             nameRequired: 'Введите имя участника.',
             nameInvalid: 'Укажите имя длиной не более 200 символов без нулевых байтов.',
@@ -531,6 +623,12 @@ export const messages = {
     },
     en: {
         paymentResult: {
+            checking: 'Waiting for the payment result. The status will update automatically.',
+            waitingConfirmation: 'Waiting for confirmation',
+            checkAgain: 'Check again',
+            details: 'Open registration details',
+            confirmedSeats: 'Seats confirmed',
+            participants: 'Participant statuses',
             title: 'Registration result',
             open: 'Open registration result',
             loading: 'Loading the current registration status…',
@@ -567,7 +665,15 @@ export const messages = {
                 'Email delivery may take time. Seat status comes from the server and does not depend on receiving an email.',
         },
         checkout: {
-            title: 'Registration checkout',
+            title: 'Review and pay',
+            intro: 'One payment for the whole group. Each participant receives their own confirmation.',
+            reserved: 'Seats reserved',
+            holdUntil: 'Seats: {count} · until',
+            holdNote:
+                'Complete payment before the reservation expires. Retrying does not extend it.',
+            secure: 'Payment takes place on the secure gateway page',
+            mailNote:
+                'After confirmation, each participant receives an email and the representative receives a summary. Mail delays do not affect registration.',
             participants: 'Remaining participants',
             seatPrice: 'Saved seat price',
             total: 'Registration total',
@@ -600,15 +706,40 @@ export const messages = {
             paymentConflict:
                 'This payment key belongs to another operation. No new attempt is created automatically.',
         },
+        pageNotFound: {
+            title: 'Page not found',
+            description: 'Check the link or browse the event catalogue.',
+        },
         cabinet: {
             title: 'My events',
             eyebrow: 'Personal account',
             viewDetails: 'Registration details',
             openEvent: 'Open event',
             intro: 'Your seats and the registrations you created are available here.',
-            registration: 'Participant seat',
-            group: 'Group registration',
+            periods: { current: 'Upcoming', past: 'Past', cancelled: 'Cancelled' },
+            emptyCancelledTitle: 'You have no cancelled registrations yet',
+            emptyCancelledDescription:
+                'Cancelled seats you can access as a participant or group author will appear here.',
+            list: {
+                moreParticipants: {
+                    one: '{name} and {count} more participant',
+                    other: '{name} and {count} more participants',
+                },
+                groupRepresentative: 'Group · representative',
+                colleague: 'Colleague',
+                cancelParticipant: 'Cancel registration: {name}',
+                pay: 'Pay',
+                rescheduledTitle: 'The event time has changed',
+                newStart: 'New start time',
+                rescheduledConditions: 'Cancellation and refund deadlines use the new date.',
+                price: 'Price: {price}',
+                cancelUntil: 'Cancellation is available until {time}, inclusive.',
+                holdUntil: 'Pay by {time}. Your seat is reserved.',
+            },
+            registration: 'My seat',
+            group: 'Registration details',
             wholeGroup: 'Whole registration',
+            paymentsAndRefunds: 'Payments and refunds',
             actions: {
                 title: 'Available actions',
                 payerOnly: 'Only the registration author can continue the group payment.',
@@ -624,7 +755,7 @@ export const messages = {
                 },
                 cancelReasons: {
                     cancelled: 'This seat has already been cancelled.',
-                    expired: 'The seat reservation has expired. Cancellation is unavailable.',
+                    expired: 'The seat reservation has expired.',
                     cancellation_closed: 'The cancellation deadline has passed.',
                     unavailable: 'Cancellation is unavailable right now. Refresh the data.',
                 },
@@ -637,8 +768,8 @@ export const messages = {
                     'The current event date determines the deadlines for a new cancellation. The server checks the final conditions.',
             },
             cancellationPreview: {
-                open: 'Cancel seat',
-                title: 'Cancel participant seat',
+                open: 'Cancel registration',
+                title: 'Cancel registration?',
                 description:
                     'Review the selected seat and the cancellation consequences before confirming.',
                 loading: 'Checking the seat and cancellation terms…',
@@ -648,24 +779,33 @@ export const messages = {
                     'The server did not provide a refund forecast. Confirmation is unavailable.',
                 cutoff: 'Cancellation available until',
                 release:
-                    'Once cancellation is accepted, only this seat will be released. The other seats in the registration will remain.',
+                    'The seat becomes available immediately. This cannot be undone; repeated clicks do not create another refund.',
                 forecast: 'Server refund forecast',
+                noticeTitles: {
+                    not_required: 'No payment to refund',
+                    full_refund: 'Full refund',
+                    no_refund: 'No refund',
+                    awaiting_reconciliation: 'Payment is being reconciled',
+                },
+                amountTitles: {
+                    full_refund: '{amount} will be refunded',
+                    no_refund: 'No refund of {amount}',
+                },
                 outcomes: {
                     not_required:
                         'No refund is required: no payment has been accounted for this seat.',
                     full_refund:
-                        'A full refund of the paid share for this seat is forecast. The transfer may take time.',
-                    no_refund: 'The seat will be cancelled without a refund.',
+                        'Cancellation starts a full refund to the original payment method. The transfer may take time.',
+                    no_refund:
+                        'The server currently forecasts cancellation without a refund: less than 24 hours remain and payment was captured.',
                     awaiting_reconciliation:
                         'Payment is still being reconciled. Cancellation will release the seat, but any charge and the final refund amount are still unknown.',
                 },
-                payer: 'Any refund goes to the registration payer and covers only the selected seat’s share.',
-                provisional:
-                    'This forecast reflects the time of this reading. The server will check the terms again when cancellation is submitted; they may change.',
+                payer: 'Any refund goes to the registration payer for this seat’s share.',
                 acknowledge:
                     'I understand whose seat will be released and have reviewed the refund forecast.',
-                confirm: 'Confirm seat cancellation',
-                keep: 'Keep seat and close',
+                confirm: 'Cancel registration',
+                keep: 'Close',
             },
             cancellationResult: {
                 announcement: 'Seat cancellation status',
@@ -710,6 +850,11 @@ export const messages = {
             },
             cancellationSnapshot: {
                 title: 'Saved cancellation',
+                detailsTitle: 'Cancellation details',
+                dateLabel: 'Cancellation date',
+                startLabel: 'Event start at the time of cancellation',
+                refundedAmount: 'Refunded {amount}',
+                pendingAmount: 'Refund of {amount} in progress',
                 cancelledAt: 'Cancellation accepted',
                 eventStart: 'Event start at cancellation',
                 window: 'Time before the start at cancellation',
@@ -729,9 +874,16 @@ export const messages = {
                     'Unpublishing does not change the seat, payment or refund status. Access to full details is checked when you open the event.',
             },
             groupDetails: {
+                representativeParticipants: {
+                    one: 'Representative · {count} participant',
+                    few: 'Representative · {count} participants',
+                    other: 'Representative · {count} participants',
+                },
                 total: 'Remaining seats total',
                 participants: 'Registration participants',
-                refresh: 'Refresh registration data',
+                seatPrice: 'Seat price',
+                seatStatus: 'Seat status',
+                refresh: 'Refresh data',
                 refreshing: 'Refreshing registration data…',
                 updated: 'Registration data updated.',
             },
@@ -760,11 +912,25 @@ export const messages = {
             previousPage: 'Previous page',
             nextPage: 'Next page',
             pagePosition: 'Page {page} of {pages}',
+            placeRecord: {
+                details: 'Details',
+                history: 'My seat history',
+                payer: 'Paid by',
+                payerSelf: 'You — registration author',
+                payerAuthor: 'Registration author',
+                financialStatus: 'Financial status',
+                historyFacts: {
+                    created: 'Seat registered',
+                    cancelled: 'Seat cancelled',
+                    captured: 'Payment received',
+                    accounted: 'Payment accounted for',
+                },
+            },
             place: {
                 participant: 'Participant',
                 price: 'Seat price at registration',
                 refund: 'Refund',
-                refresh: 'Refresh seat details',
+                refresh: 'Refresh data',
                 refreshing: 'Refreshing seat details…',
                 updated: 'Seat details updated.',
                 paymentNotRequired: 'Payment is not required',
@@ -833,16 +999,37 @@ export const messages = {
         registration: {
             title: 'Event registration',
             backToEvent: 'Back to event',
-            mode: 'Who is attending',
+            summaryTitle: 'Your registration',
+            summaryCount: 'Participants',
+            perPerson: 'Per participant',
+            total: 'Total',
+            fixedPrice:
+                'The price is fixed when the registration is created. Later event price changes do not affect it.',
+            protection: 'Protection against automated registrations runs in the background.',
+            consent: 'I agree to the participation rules and the processing of my personal data',
+            payAction: 'Continue to payment',
+            freeAction: 'Confirm registration',
+            atomicNote:
+                'All seats are requested together. If there are not enough seats, nobody in the group is registered.',
+            mode: 'Registration type',
             self: 'For myself',
-            group: 'For colleagues or a group',
+            group: 'For a group',
             groupHint:
-                'Enter 1 to 5 participants. You do not have to take a seat yourself. Colleagues do not need accounts in advance.',
+                '1 to 5 participants. Colleagues do not need to create an account in advance.',
             selfHint: 'For an individual registration, enter one participant’s name and email.',
+            selfRegistered:
+                'You are already registered for this event. You can register colleagues.',
+            selfReserved:
+                'You already have a seat reserved for this event. You can register colleagues.',
+            selfChecking: 'Checking your registration…',
+            selfCheckFailed: 'Could not check your registration.',
+            retrySelfCheck: 'Check again',
             selfUnavailable: 'Keep one participant to select “For myself”.',
             participant: 'Participant {number}',
+            attendees: 'Who’s attending?',
+            removeShort: 'Remove',
             count: 'Participants: {count} of 5',
-            name: 'Name',
+            name: 'Full name',
             email: 'Email',
             nameRequired: 'Enter the participant’s name.',
             nameInvalid: 'Enter a name with no more than 200 characters and no null bytes.',
@@ -997,7 +1184,7 @@ export const messages = {
         notFound: {
             catalog: 'Events',
             cabinet: 'My events',
-            text: 'The link may be outdated. Return to the catalogue; your registrations are safe.',
+            text: 'Check the link or browse the event catalogue.',
             title: 'Event not found',
         },
         error: {

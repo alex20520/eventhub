@@ -4,6 +4,35 @@ import { render } from 'vitest-browser-react'
 
 import { createToastManager, Toaster } from '.'
 
+it('скрывает viewport и сохраняет обработку promise, обновление и закрытие уведомления', async () => {
+    const manager = createToastManager()
+    const screen = await render(
+        <Toaster toastManager={manager} timeout={0} viewportClassName="hidden" />,
+    )
+    const operation = Promise.withResolvers<string>()
+    const success = vi.fn((value: string) => `Saved ${value}`)
+    const tracked = manager.promise(operation.promise, {
+        loading: 'Saving',
+        success,
+        error: 'Failed',
+    })
+    await expect.element(screen.getByText('Saving')).toBeInTheDocument()
+    await expect.element(screen.getByText('Saving')).not.toBeVisible()
+    expect(getComputedStyle(document.querySelector('[data-slot="toast-viewport"]')!).display).toBe(
+        'none',
+    )
+    operation.resolve('registration')
+    await tracked
+    expect(success).toHaveBeenCalledExactlyOnceWith('registration')
+    await expect.element(screen.getByText('Saved registration')).toBeInTheDocument()
+    await expect.element(screen.getByText('Saved registration')).not.toBeVisible()
+    const id = manager.add({ title: 'Original' })
+    manager.update(id, { title: 'Updated' })
+    await expect.element(screen.getByText('Updated')).toBeInTheDocument()
+    manager.close(id)
+    await expect.element(screen.getByText('Updated')).not.toBeInTheDocument()
+})
+
 it('показывает несколько toast, выполняет действие, обновляет содержимое и закрывает выбранный toast', async () => {
     await allure.labels(
         { name: 'layer', value: 'Component-front' },

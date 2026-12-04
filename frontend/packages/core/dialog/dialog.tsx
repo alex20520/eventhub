@@ -35,14 +35,16 @@ export function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.
 export function DialogContent({
     children,
     className,
+    overlayClassName,
     showCloseButton = true,
     ...props
 }: DialogPrimitive.Popup.Props & {
+    overlayClassName?: string
     showCloseButton?: boolean
 }) {
     return (
         <DialogPortal>
-            <DialogOverlay />
+            <DialogOverlay className={overlayClassName} />
             <DialogPrimitive.Popup data-slot="dialog-content" className={cn(`
                 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]
                 max-w-md -translate-1/2 gap-6 overflow-y-auto rounded-lg border border-border

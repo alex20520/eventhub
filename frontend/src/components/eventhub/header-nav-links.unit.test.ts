@@ -11,7 +11,7 @@ const links = [
 it.each([
     ['/', '/'],
     ['/events/123', undefined],
-    ['/cabinet/registrations/123', '/cabinet'],
+    ['/cabinet/event-registrations/123', '/cabinet'],
     ['/cabinet/settings/profile', '/cabinet/settings'],
     ['/cabinet-other', undefined],
     ['/auth', undefined],

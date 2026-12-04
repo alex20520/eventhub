@@ -35,7 +35,7 @@ export function LocaleToggle({ labels, locale }: { labels: Messages['shell']; lo
                         disabled={isPending}
                         className={`
                             grid min-h-7.5 min-w-7.75 cursor-pointer place-items-center
-                            rounded-(--eventhub-radius-pill) border-0 px-1.5 py-1 text-[11px]
+                            rounded-(--eventhub-radius-pill) border-0 px-1.5 py-1 text-xs
                             font-extrabold
                             aria-pressed:bg-secondary aria-pressed:text-secondary-foreground
                             aria-[pressed=false]:hover:bg-(--neutral-soft)

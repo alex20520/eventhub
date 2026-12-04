@@ -1,9 +1,10 @@
 'use client'
 
 import * as Sentry from '@sentry/nextjs'
+import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
 
-import { ErrorFallback } from '#/components/utilities/error-boundary'
+import { ServiceErrorScreen } from '#/components/eventhub/service-error-screen'
 import logger from '#/observability/logger'
 
 import '#/styles/globals.css'
@@ -13,16 +14,18 @@ interface GlobalErrorProps {
     reset: () => void
 }
 
-export default function GlobalError({ error, reset }: GlobalErrorProps) {
+export default function GlobalError({ error }: GlobalErrorProps) {
+    const locale = usePathname()?.split('/')[1] === 'en' ? 'en' : 'ru'
+
     useEffect(() => {
         logger.error(error)
         Sentry.captureException(error)
     }, [error])
 
     return (
-        <html lang="ru">
+        <html lang={locale}>
             <body>
-                <ErrorFallback error={error} resetError={reset} />
+                <ServiceErrorScreen locale={locale} />
             </body>
         </html>
     )
