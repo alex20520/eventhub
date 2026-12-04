@@ -53,7 +53,7 @@ final class MyEventRegistrationApiTest extends WebTestCase
     #[DataProvider('locales')]
     public function testSingleOwnSeatAndRefreshKeepCanonicalGroupId(string $locale): void
     {
-        $group = $this->seedGroup($this->eventId, $this->author);
+        $group = $this->seedGroup($this->eventId, $this->author, 'self');
         $seat = $this->seedSeat($this->eventId, $this->email, $this->author, ['groupId' => $group]);
         $this->request($group, $locale);
         $this->assertJsonResponse($this->client->getResponse(), 200, 'MyRegistrationResponse');

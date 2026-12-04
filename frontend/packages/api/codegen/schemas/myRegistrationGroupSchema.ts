@@ -13,6 +13,7 @@ export const myRegistrationGroupSchema = z.object({
         .describe(
             'Текущий пользователь — автор этой группы: сервер сравнивает его с created_by группы. Значение не зависит от email мест, participantId, роли или состояния оплаты.',
         ),
+    registrationMode: z.enum(['self', 'group']),
     event: myRegistrationEventSchema,
     seats: z.array(myRegistrationGroupSeatSchema).min(1).max(5),
     amountMinor: z

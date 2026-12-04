@@ -56,6 +56,22 @@ beforeEach(() => {
 describe.each(['ru', 'en'] as const)('Статусы карточки и отмена: %s', (locale) => {
     const labels = getMessages(locale)
 
+    it('показывает группу представителя с одним коллегой', async () => {
+        const colleague = seat('guest', 'Коллега', { registrationMode: 'group' })
+        const screen = await render(
+            <CabinetListCard
+                item={colleague}
+                members={[colleague]}
+                ownerEmail="owner@example.test"
+                locale={locale}
+            />,
+        )
+        await expect
+            .element(screen.getByText(labels.cabinet.list.groupRepresentative))
+            .toBeVisible()
+        await expect.element(screen.getByRole('listitem').getByText('Коллега')).toBeVisible()
+    })
+
     it.each([
         ['not_required', labels.cabinet.place.refundNotRequired],
         ['awaiting_reconciliation', labels.cabinet.place.reconciliation],

@@ -2,6 +2,14 @@
 
 import type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
 
+export const RegistrationCreateRequestRegistrationModeEnum = {
+    self: 'self',
+    group: 'group',
+} as const
+
+export type RegistrationCreateRequestRegistrationModeEnum =
+    (typeof RegistrationCreateRequestRegistrationModeEnum)[keyof typeof RegistrationCreateRequestRegistrationModeEnum]
+
 export type RegistrationCreateRequest = {
     /**
      * @example
@@ -13,4 +21,5 @@ export type RegistrationCreateRequest = {
      */
     eventId: string
     participants: RegistrationParticipantRequest[]
+    registrationMode?: RegistrationCreateRequestRegistrationModeEnum
 }

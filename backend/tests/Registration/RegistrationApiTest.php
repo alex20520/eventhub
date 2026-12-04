@@ -73,9 +73,25 @@ final class RegistrationApiTest extends WebTestCase
         self::assertSame('Bearer', $this->client->getResponse()->headers->get('WWW-Authenticate'));
     }
 
+    public function testExplicitModeParticipatesInReplayKey(): void
+    {
+        $body = $this->body();
+        $body['participants'][0]['email'] = $this->db->fetchOne('SELECT normalized_email FROM identity_user WHERE id = ?', [$this->authorId]);
+        $body['registrationMode'] = 'group';
+        $headers = ['HTTP_IDEMPOTENCY_KEY' => 'mode'];
+        $this->client->jsonRequest('POST', '/api/v1/registrations', $body, $headers);
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame('group', $this->db->fetchOne('SELECT registration_mode FROM registration_group WHERE id = ?', [$this->data()['groupId']]));
+        $body['registrationMode'] = 'self';
+        $this->client->jsonRequest('POST', '/api/v1/registrations', $body, $headers);
+        $this->assertError(409, 'idempotency_key_conflict');
+    }
+
     /** @return iterable<string, array{string}> */
     public static function invalidBodies(): iterable
     {
+        yield 'self for colleague' => ['{"eventId":"EVENT","registrationMode":"self","participants":[{"name":"Name","email":"a@example.org"}]}'];
+        yield 'null mode' => ['{"eventId":"EVENT","registrationMode":null,"participants":[{"name":"Name","email":"a@example.org"}]}'];
         yield 'broken JSON' => ['{'];
         yield 'list root' => ['[]'];
         yield 'wrong event type' => ['{"eventId":42,"participants":[{"name":"Name","email":"a@example.org"}]}'];

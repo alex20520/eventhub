@@ -12,4 +12,5 @@ export const createRegistrationInputDTOSchema = z.strictObject({
         .regex(/^[^\x00]*$/)
         .meta({ examples: ['42'] }),
     participants: z.array(registrationParticipantRequestSchema).min(1).max(5),
+    registrationMode: z.enum(['self', 'group']).optional(),
 })

@@ -24,6 +24,7 @@ export function groupData(paid = false): MyRegistrationGroupResponse {
             groupId,
             eventId: 'result-event',
             isGroupAuthor: true,
+            registrationMode: 'group',
             event: {
                 title: 'Result event',
                 url: '/events/result-event',

@@ -274,7 +274,7 @@ final class EventUnpublishedAccessApiTest extends WebTestCase
 
     private function seat(Connection $db, string $eventId, string $author, ?string $participant, string $email, string $status, string $deadline = 'NULL'): void
     {
-        $group = $db->fetchOne('INSERT INTO registration_group (id, event_id, created_by) VALUES (gen_random_uuid(), ?, ?) RETURNING id', [$eventId, $author]);
+        $group = $db->fetchOne('INSERT INTO registration_group (id, event_id, created_by, registration_mode) VALUES (gen_random_uuid(), ?, ?, \'group\') RETURNING id', [$eventId, $author]);
         $db->executeStatement("INSERT INTO registration (id, event_id, group_id, created_by, participant_id, normalized_email,
             participant_email_snapshot, participant_name_snapshot, status, price_amount_minor, hold_expires_at)
             VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Participant', ?, 0, $deadline)",

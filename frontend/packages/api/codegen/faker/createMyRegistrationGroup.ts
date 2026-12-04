@@ -16,6 +16,10 @@ export function fakeMyRegistrationGroup(
         groupId: (options.faker ?? defaultFaker).string.uuid(),
         eventId: (options.faker ?? defaultFaker).string.alpha(),
         isGroupAuthor: (options.faker ?? defaultFaker).datatype.boolean(),
+        registrationMode: (options.faker ?? defaultFaker).helpers.arrayElement([
+            'self',
+            'group',
+        ] as Array<NonNullable<MyRegistrationGroup>['registrationMode']>),
         event: fakeMyRegistrationEvent(options),
         seats: (options.faker ?? defaultFaker).helpers.multiple(
             () => fakeMyRegistrationGroupSeat(options),

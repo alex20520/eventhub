@@ -3,6 +3,14 @@
 import type { MyRegistrationEvent } from './MyRegistrationEvent'
 import type { MyRegistrationGroupSeat } from './MyRegistrationGroupSeat'
 
+export const MyRegistrationGroupRegistrationModeEnum = {
+    self: 'self',
+    group: 'group',
+} as const
+
+export type MyRegistrationGroupRegistrationModeEnum =
+    (typeof MyRegistrationGroupRegistrationModeEnum)[keyof typeof MyRegistrationGroupRegistrationModeEnum]
+
 export type MyRegistrationGroup = {
     /**
      * Format: `uuid`
@@ -18,6 +26,7 @@ export type MyRegistrationGroup = {
      * @type boolean
      */
     isGroupAuthor: boolean
+    registrationMode: MyRegistrationGroupRegistrationModeEnum
     event: MyRegistrationEvent
     seats: MyRegistrationGroupSeat[]
     /**

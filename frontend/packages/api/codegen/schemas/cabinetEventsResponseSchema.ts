@@ -13,7 +13,7 @@ export const cabinetEventsResponseSchema = z.object({
     groups: z
         .record(z.string(), z.array(myRegistrationItemSchema))
         .describe(
-            'Полный состав авторских групп на странице, включая места из других периодов. Группы из одного места не включаются.',
+            'Полный состав авторских групп на странице, включая места из других периодов. Включает групповые заявки на одно место.',
         ),
     counts: cabinetEventCountsSchema,
     profile: cabinetProfileSchema,

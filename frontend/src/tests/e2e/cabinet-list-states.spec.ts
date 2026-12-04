@@ -24,6 +24,20 @@ async function expectNoOverflow(page: Page) {
     )
 }
 
+test('показывает в списке группу представителя с одним коллегой', async ({ context, page }) => {
+    await setSession(context, 'cabinet-event-representative')
+    await page.goto('/ru/cabinet')
+    const main = page.getByRole('main')
+    await expect(main.getByText(getMessages('ru').cabinet.list.groupRepresentative)).toBeVisible()
+    const colleague = main.getByRole('listitem').getByRole('listitem')
+    await expect(colleague).toHaveCount(1)
+    await expect(colleague.getByText('colleague-a@example.test')).toBeVisible()
+    await expect(colleague.getByText('Colleague Alpha')).toBeVisible()
+    await expect(
+        colleague.getByText(getMessages('ru').status.states.placeConfirmed, { exact: false }),
+    ).toBeVisible()
+})
+
 test('после успешного повторного чтения кнопка повтора исчезает', async ({ context, page }) => {
     await setSession(context, 'cabinet-list-malformed')
     const labels = getMessages('ru').cabinet

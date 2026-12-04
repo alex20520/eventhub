@@ -37,6 +37,8 @@ class RegistrationGroup
         private ?\DateTimeImmutable $holdExpiresAt,
         #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE, options: ['default' => 'CURRENT_TIMESTAMP'])]
         private \DateTimeImmutable $createdAt,
+        #[ORM\Column(name: 'registration_mode', length: 5)]
+        private string $registrationMode,
     ) {
     }
 

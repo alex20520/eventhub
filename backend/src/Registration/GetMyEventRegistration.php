@@ -32,7 +32,7 @@ final readonly class GetMyEventRegistration
         }
         if ($this->access->canViewGroup($user, $group)) {
             $projection = $this->groups->find($user, $groupId, $locale);
-            if (null !== $projection && 1 === count($projection->group->seats)) {
+            if (null !== $projection && 'self' === $projection->group->registrationMode) {
                 $seatId = $this->registrations->ownSeatInGroup($user, $groupId);
                 if ($seatId === $projection->group->seats[0]->registrationId) {
                     return $this->seats->find($user, $seatId, $locale);

@@ -249,6 +249,7 @@ export {
     CancellationPaymentStatusEnum,
 } from './CancellationPayment'
 export { CancellationRefundReasonEnum, CancellationRefundStatusEnum } from './CancellationRefund'
+export { CreateRegistrationInputDTORegistrationModeEnum } from './CreateRegistrationInputDTO'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'
 export { GetMyEventRegistrationLocale } from './GetMyEventRegistration'
@@ -267,10 +268,15 @@ export { ListCabinetEventsLocale, ListCabinetEventsPeriod } from './ListCabinetE
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
 export { MyActiveEventRegistrationStatusEnum3 } from './MyActiveEventRegistration'
+export { MyRegistrationGroupRegistrationModeEnum } from './MyRegistrationGroup'
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'
-export { MyRegistrationItemStatusEnum } from './MyRegistrationItem'
+export {
+    MyRegistrationItemRegistrationModeEnum,
+    MyRegistrationItemStatusEnum,
+} from './MyRegistrationItem'
 export { MyRegistrationsInputDTOPeriodEnum } from './MyRegistrationsInputDTO'
 export { RegistrationCancelActionReasonEnum } from './RegistrationCancelAction'
 export { RegistrationCancellationRefundWindowEnum } from './RegistrationCancellation'
+export { RegistrationCreateRequestRegistrationModeEnum } from './RegistrationCreateRequest'
 export { RegistrationPayActionReasonEnum } from './RegistrationPayAction'
 export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

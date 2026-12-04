@@ -70,6 +70,7 @@ function fixture(seats = [seat(2), seat(3)], overrides: Partial<GroupPaymentStat
             groupId,
             eventId: 'checkout-event',
             isGroupAuthor: true,
+            registrationMode: 'group',
             event: {
                 title: 'Событие с изменившейся ценой',
                 url: '/api/v1/ru/events/checkout-event',

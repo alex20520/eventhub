@@ -123,6 +123,7 @@ it.each<Locale>(['ru', 'en'])(
         expect(options?.body).toBe(
             JSON.stringify({
                 eventId: 'event-42',
+                registrationMode: 'self',
                 participants: [{ name: 'Своё имя', email: 'self@example.test' }],
             }),
         )
@@ -532,6 +533,7 @@ it('returns recovered definitive refusals to an editable new operation', async (
     expect(request.mock.calls[1]?.[1]?.body).toBe(
         JSON.stringify({
             eventId: 'event-42',
+            registrationMode: 'group',
             participants: [{ name: 'Original', email: 'replacement@example.com' }],
         }),
     )

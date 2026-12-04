@@ -24,6 +24,9 @@ final readonly class CreateRegistrationInputDTO
         #[Assert\Valid]
         #[OA\Property(type: 'array', minItems: 1, maxItems: 5, items: new OA\Items(ref: new Model(type: RegistrationParticipantInputDTO::class, name: 'RegistrationParticipantRequest')))]
         public array $participants,
+        #[Assert\Choice(choices: ['self', 'group'])]
+        #[OA\Property(type: 'string', enum: ['self', 'group'], nullable: false)]
+        public ?string $registrationMode = null,
     ) {
     }
 

@@ -27,6 +27,12 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class MyRegistrationRepository
 {
+    private const REGISTRATION_MODE = "COALESCE(seat_group.registration_mode, (
+            SELECT CASE WHEN count(*) = 1 AND bool_and(original.normalized_email = author.normalized_email) THEN 'self' ELSE 'group' END
+            FROM registration original JOIN identity_user author ON author.id = seat_group.created_by
+            WHERE original.group_id = seat_group.id
+        ))";
+
     public function __construct(private EntityManagerInterface $entityManager)
     {
     }
@@ -127,6 +133,7 @@ final readonly class MyRegistrationRepository
                     last_reschedule.old_timezone AS reschedule_old_timezone,
                     last_reschedule.new_timezone AS reschedule_new_timezone,
                     '$language' AS locale, $title AS title,
+                    ".self::REGISTRATION_MODE." AS registration_mode,
                     (seat_group.created_by = ?) AS is_group_author,
                     COALESCE(projection.ends_at, projection.starts_at) AS boundary,
                     instant.read_at, instant.preview_at,
@@ -197,6 +204,7 @@ final readonly class MyRegistrationRepository
                     last_reschedule.old_timezone AS reschedule_old_timezone,
                     last_reschedule.new_timezone AS reschedule_new_timezone,
                     '$language' AS locale, $title AS title,
+                    ".self::REGISTRATION_MODE." AS registration_mode,
                     (seat_group.created_by = ?) AS is_group_author,
                     CASE WHEN seat.status = 'cancelled' THEN 'cancelled'
                         WHEN COALESCE(projection.ends_at, projection.starts_at) <= instant.read_at THEN 'past'
@@ -336,6 +344,7 @@ final readonly class MyRegistrationRepository
                 last_reschedule.old_timezone AS reschedule_old_timezone,
                 last_reschedule.new_timezone AS reschedule_new_timezone,
                 '$language' AS locale, $title AS title, instant.preview_at, finances.financial_snapshot, continuation.payment_continuation,
+                ".self::REGISTRATION_MODE." AS registration_mode,
                 (seat_group.created_by = ?) AS is_group_author,
                 CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                     THEN 'expired' ELSE seat.status END AS effective_status
@@ -416,6 +425,7 @@ final readonly class MyRegistrationRepository
                 seats.effective_status, seats.preview_at,
                 seat_group.hold_expires_at AS group_hold_expires_at,
                 remaining.amount_minor AS group_amount_minor, group_currency.currency AS group_currency,
+                ".self::REGISTRATION_MODE." AS registration_mode,
                 (seat_group.created_by = ?) AS is_group_author,
                 projection.starts_at, projection.ends_at, projection.timezone, projection.published,
                 last_reschedule.old_starts_at AS reschedule_old_starts_at,

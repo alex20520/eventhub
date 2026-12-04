@@ -48,6 +48,7 @@ export function CabinetListCard({
         (seat) => seat.participant.email.toLowerCase() === ownerEmail?.toLowerCase(),
     )
     const colleagues = members?.filter((seat) => seat !== representative)
+    const representativeName = representative?.participant.name || representative?.participant.email
     const personalSeat = members ? representative : item
     const start = new Date(item.event.startsAt)
     const date = getCalendarDateParts(start, locale, item.event.timezone)
@@ -111,20 +112,19 @@ export function CabinetListCard({
                     {colleagues ? (
                         <>
                             <p className="text-sm text-muted-foreground">
-                                {representative
-                                    ? labels.cabinet.list.moreParticipants[
-                                          new Intl.PluralRules(locale).select(colleagues.length) ===
-                                          'one'
-                                              ? 'one'
-                                              : 'other'
-                                      ]
-                                          .replace(
-                                              '{name}',
-                                              representative.participant.name ||
-                                                  representative.participant.email,
-                                          )
-                                          .replace('{count}', String(colleagues.length))
-                                    : `${labels.cabinet.groupDetails.participants} · ${colleagues.length}`}
+                                {representative && colleagues.length === 0
+                                    ? representativeName
+                                    : representative
+                                      ? labels.cabinet.list.moreParticipants[
+                                            new Intl.PluralRules(locale).select(
+                                                colleagues.length,
+                                            ) === 'one'
+                                                ? 'one'
+                                                : 'other'
+                                        ]
+                                            .replace('{name}', representativeName ?? '')
+                                            .replace('{count}', String(colleagues.length))
+                                      : `${labels.cabinet.groupDetails.participants} · ${colleagues.length}`}
                             </p>
                             <ul className="grid gap-2">
                                 {colleagues.map((seat) => (

@@ -95,12 +95,13 @@ export function RegistrationForm({
     const visibleBody = useMemo<RegistrationCreateRequest>(
         () => ({
             eventId,
+            registrationMode: mode,
             participants: participants.map((participant) => ({
                 name: participant?.name ?? '',
                 email: participant?.email ?? '',
             })),
         }),
-        [eventId, participants],
+        [eventId, mode, participants],
     )
     const {
         acceptedStorageWarning,
@@ -162,9 +163,10 @@ export function RegistrationForm({
                 body.participants.map((_, index) => `participants.${index}.email` as const),
             )
             setMode(
-                body.participants.length > 1 || body.participants[0]?.email !== sessionEmail
-                    ? 'group'
-                    : initialMode,
+                body.registrationMode ??
+                    (body.participants.length > 1 || body.participants[0]?.email !== sessionEmail
+                        ? 'group'
+                        : initialMode),
             )
         },
     })
@@ -307,6 +309,7 @@ export function RegistrationForm({
 
             const body: RegistrationCreateRequest = {
                 eventId: value.eventId,
+                registrationMode: mode,
                 participants: value.participants.map((participant) => ({
                     name: participant.name,
                     email: participant.email,

@@ -15,8 +15,8 @@ INSERT INTO identity_user (id, normalized_email, roles) VALUES
 ('43e00000-0000-4000-8000-000000000007', 'unpublished-outsider@example.test', '["ROLE_ADMIN", "ROLE_ORGANIZER"]')
 ON CONFLICT (normalized_email) DO NOTHING;
 
-INSERT INTO registration_group (id, event_id, created_by)
-SELECT '43e00000-0000-4000-8000-000000000100', 'acceptance-unpublished-43', id
+INSERT INTO registration_group (id, event_id, created_by, registration_mode)
+SELECT '43e00000-0000-4000-8000-000000000100', 'acceptance-unpublished-43', id, 'group'
 FROM identity_user WHERE normalized_email = 'unpublished-representative@example.test'
 ON CONFLICT (id) DO NOTHING;
 

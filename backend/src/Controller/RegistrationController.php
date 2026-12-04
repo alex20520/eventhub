@@ -76,10 +76,14 @@ final class RegistrationController extends AbstractController
         if (null !== $key && mb_strlen($key) > 200) {
             throw RegistrationRejected::malformedBody('Idempotency-Key must not exceed 200 characters.');
         }
+        if (null === $input->registrationMode && $request->getPayload()->has('registrationMode')) {
+            throw RegistrationRejected::malformedBody('registrationMode must be self or group.');
+        }
         $result = $create->create(
             $user->id, $user->email, $input->eventId,
             array_map(static fn (RegistrationParticipantInputDTO $seat): SeatParticipant => new SeatParticipant(trim($seat->name), $seat->email), $input->participants),
             null === $key || '' === trim($key) ? null : $key,
+            $input->registrationMode,
         );
         $response = $this->json(RegistrationOutputDTO::fromResult($result), $result->replayed ? 200 : 201);
         $response->headers->set('Cache-Control', 'no-store');

@@ -17,6 +17,10 @@ export function fakeCreateRegistrationInputDto(
             () => fakeRegistrationParticipantRequest(options),
             { count: { min: 1, max: 5 } },
         ),
+        registrationMode: (options.faker ?? defaultFaker).helpers.arrayElement([
+            'self',
+            'group',
+        ] as Array<NonNullable<CreateRegistrationInputDTO>['registrationMode']>),
     }
     return {
         ...defaultFakeData,

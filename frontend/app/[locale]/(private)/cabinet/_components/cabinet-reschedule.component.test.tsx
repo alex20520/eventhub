@@ -143,6 +143,7 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
                 groupId,
                 eventId: item.eventId,
                 isGroupAuthor: true,
+                registrationMode: 'group' as const,
                 event: item.event,
                 seats: [item],
                 amountMinor: 0,

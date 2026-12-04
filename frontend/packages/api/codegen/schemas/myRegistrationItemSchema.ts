@@ -19,6 +19,7 @@ export const myRegistrationItemSchema = z.object({
         .describe(
             'Текущий пользователь — автор группы этого места: сервер сравнивает его с created_by группы. Значение не выводится из email места, participantId, роли или состояния оплаты.',
         ),
+    registrationMode: z.enum(['self', 'group']).nullish(),
     participant: myRegistrationParticipantSchema,
     event: myRegistrationEventSchema,
     status: z.enum(['pending_payment', 'confirmed', 'expired', 'cancelled']),

@@ -1476,6 +1476,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
                         groupId,
                         eventId: item.eventId,
                         isGroupAuthor: true,
+                        registrationMode: 'group',
                         event: item.event,
                         amountMinor: 199_998,
                         currency: 'RUB',

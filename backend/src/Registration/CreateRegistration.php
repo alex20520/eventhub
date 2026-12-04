@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Registration;
 
 use App\Event\Entity\Event;
+use App\Identity\EmailAddress;
 use App\Notification\EmailQueue;
 use App\Registration\Entity\Registration;
 use App\Registration\Entity\RegistrationGroup;
@@ -32,7 +33,7 @@ final class CreateRegistration
     }
 
     /** @param list<SeatParticipant> $participants */
-    public function create(string $authorId, string $authorEmail, string $eventId, array $participants, ?string $idempotencyKey): GroupResult
+    public function create(string $authorId, string $authorEmail, string $eventId, array $participants, ?string $idempotencyKey, ?string $registrationMode = null): GroupResult
     {
         if (count($participants) < 1 || count($participants) > RepresentativeLimit::MAX_SEATS) {
             throw RegistrationRejected::malformedBody('A registration must contain one to five participants.');
@@ -43,7 +44,12 @@ final class CreateRegistration
         if ([] !== $duplicates) {
             throw RegistrationRejected::duplicateParticipant($duplicates);
         }
-        $hash = hash('sha256', json_encode([$eventId, array_map(static fn (SeatParticipant $seat): array => [$seat->name, $seat->email], $participants)], JSON_THROW_ON_ERROR));
+        $personal = [EmailAddress::normalize($authorEmail)] === $emails;
+        $payload = [$eventId, array_map(static fn (SeatParticipant $seat): array => [$seat->name, $seat->email], $participants)];
+        if (null !== $registrationMode) {
+            $payload[] = $registrationMode;
+        }
+        $hash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
         $connection = $this->entityManager->getConnection();
         $connection->beginTransaction();
 
@@ -52,7 +58,10 @@ final class CreateRegistration
             if (null !== $idempotencyKey && null !== ($key = $this->ledger->findReplayKey($authorId, self::OPERATION, $idempotencyKey))) {
                 $result = $this->replay($key, $hash);
             } else {
-                $result = $this->apply($authorId, $authorEmail, $event ?? throw RegistrationRejected::eventNotFound(), $participants, $idempotencyKey, $hash);
+                if (null !== $registrationMode && (!in_array($registrationMode, ['self', 'group'], true) || ('self' === $registrationMode && !$personal))) {
+                    throw RegistrationRejected::malformedBody('Invalid registration mode for these participants.');
+                }
+                $result = $this->apply($authorId, $authorEmail, $event ?? throw RegistrationRejected::eventNotFound(), $participants, $idempotencyKey, $hash, $registrationMode ?? ($personal ? 'self' : 'group'));
             }
             $this->entityManager->flush();
             $connection->commit();
@@ -76,7 +85,7 @@ final class CreateRegistration
     }
 
     /** @param list<SeatParticipant> $participants */
-    private function apply(string $authorId, string $authorEmail, LockedEvent $event, array $participants, ?string $key, string $hash): GroupResult
+    private function apply(string $authorId, string $authorEmail, LockedEvent $event, array $participants, ?string $key, string $hash, string $registrationMode): GroupResult
     {
         $available = Availability::calculate($event, $this->ledger->occupiedAt($event->sourceId, $event->now));
         if (!$available->canRegister) {
@@ -111,7 +120,7 @@ final class CreateRegistration
 
         $currency = $free ? null : $event->priceCurrency;
         $deadline = $free ? null : $event->now->add(new \DateInterval('PT15M'));
-        $group = new RegistrationGroup($this->ledger->newId(), $this->entityManager->getReference(Event::class, $event->sourceId), $authorId, $deadline, $event->now);
+        $group = new RegistrationGroup($this->ledger->newId(), $this->entityManager->getReference(Event::class, $event->sourceId), $authorId, $deadline, $event->now, $registrationMode);
         $this->ledger->save($group);
         $seats = [];
         foreach ($participants as $participant) {

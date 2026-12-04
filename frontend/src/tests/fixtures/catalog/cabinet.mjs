@@ -64,6 +64,12 @@ function applyCancellationRecovery(place, token) {
     }
 }
 
+function registrationMode(token) {
+    return token?.startsWith('cabinet-group-') || token === 'cabinet-event-representative'
+        ? 'group'
+        : 'self'
+}
+
 function registration(locale, token) {
     const title = locale === 'en' ? 'Cabinet event' : 'Событие кабинета'
     const place = {
@@ -160,6 +166,7 @@ function registration(locale, token) {
     }
 
     applyCancellationRecovery(place, token)
+    place.registrationMode = place.isGroupAuthor ? registrationMode(token) : null
 
     return place
 }
@@ -223,6 +230,7 @@ function registrationGroup(locale, token) {
     return {
         groupId,
         eventId: place.eventId,
+        registrationMode: registrationMode(token),
         isGroupAuthor: true,
         event: place.event,
         amountMinor: token === 'cabinet-group-checkout' ? 20_000 : place.amountMinor,
@@ -411,6 +419,7 @@ function prototypeItems(locale, token) {
     }
 
     if (token === 'cabinet-prototype-member') {
+        pending.registrationMode = null
         pending.isGroupAuthor = false
         pending.actions.pay = null
     }
@@ -448,11 +457,13 @@ function cabinetEventItems(locale, token) {
         const items = prototypeItems(locale, token)
 
         if (token !== 'cabinet-prototype-member') {
+            items[2].registrationMode = 'group'
             const colleague = structuredClone(items[2])
             colleague.registrationId = '019b1000-0000-7000-8000-000000000012'
             colleague.participant = { name: 'Коллега', email: 'colleague@example.test' }
             items.push(colleague)
             const cancelledColleague = items[4]
+            cancelledColleague.registrationMode = colleague.registrationMode
             cancelledColleague.groupId = colleague.groupId
             cancelledColleague.eventId = colleague.eventId
             cancelledColleague.event = structuredClone(colleague.event)
@@ -549,7 +560,7 @@ async function handleCabinetEvents(response, url, token, locale) {
     for (const item of items) {
         const members = allItems.filter((member) => member.groupId === item.groupId)
 
-        if (item.isGroupAuthor && members.length > 1) {
+        if (item.isGroupAuthor && item.registrationMode === 'group') {
             groups[item.groupId] = members
         }
     }

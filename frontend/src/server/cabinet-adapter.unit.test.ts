@@ -97,6 +97,7 @@ const group: MyRegistrationGroupResponse = {
         groupId,
         eventId: place.eventId,
         isGroupAuthor: true,
+        registrationMode: 'group',
         event: place.event,
         amountMinor: 0,
         currency: null,

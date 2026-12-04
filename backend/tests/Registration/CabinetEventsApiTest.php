@@ -60,7 +60,8 @@ final class CabinetEventsApiTest extends WebTestCase
         self::assertSame([$newest], array_column($first['items'], 'registrationId'));
         self::assertSame(['current' => 2, 'past' => 0, 'cancelled' => 1], $first['counts']);
         self::assertSame(['page' => 1, 'pageSize' => 1, 'totalItems' => 2], $first['pagination']);
-        self::assertSame([], $first['groups']);
+        self::assertSame('group', $first['items'][0]['registrationMode']);
+        self::assertSame([$newest], array_column($first['groups'][$first['items'][0]['groupId']], 'registrationId'));
 
         $second = $this->read(['page' => 2, 'page_size' => 1]);
         self::assertSame([$active], array_column($second['items'], 'registrationId'));
@@ -103,7 +104,7 @@ final class CabinetEventsApiTest extends WebTestCase
         self::assertSame(array_merge([$members[24]], array_slice(array_reverse($expected), 0, 19)), array_column($page['items'], 'registrationId'));
         $second = $this->read(['page' => 2]);
         self::assertSame(array_slice(array_reverse($expected), 19), array_column($second['items'], 'registrationId'));
-        self::assertSame([], $second['groups']);
+        self::assertCount(count($second['items']), $second['groups']);
     }
 
     #[TestDox('Коллега видит только своё место и свои счётчики, служебная роль не раскрывает группы')]

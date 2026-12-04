@@ -21,6 +21,8 @@ final readonly class MyRegistrationGroupOutputDTO
         public string $eventId,
         #[OA\Property(description: 'Текущий пользователь — автор этой группы: сервер сравнивает его с created_by группы. Значение не зависит от email мест, participantId, роли или состояния оплаты.')]
         public bool $isGroupAuthor,
+        #[OA\Property(type: 'string', enum: ['self', 'group'])]
+        public string $registrationMode,
         #[OA\Property(ref: new Model(type: MyRegistrationEventOutputDTO::class, name: 'MyRegistrationEvent'))]
         public MyRegistrationEventOutputDTO $event,
         #[OA\Property(type: 'array', minItems: 1, maxItems: 5, items: new OA\Items(ref: new Model(type: MyRegistrationGroupSeatOutputDTO::class, name: 'MyRegistrationGroupSeat')))]
@@ -52,6 +54,7 @@ final readonly class MyRegistrationGroupOutputDTO
 
         return new self(
             groupId: (string) $first['group_id'],
+            registrationMode: $first['registration_mode'],
             eventId: (string) $first['event_id'],
             // PostgreSQL отдаёт булев тип как bool или 't'/'f'; авторство уже
             // посчитано проекцией по created_by группы.

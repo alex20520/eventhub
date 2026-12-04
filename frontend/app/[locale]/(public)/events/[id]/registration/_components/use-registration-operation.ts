@@ -204,7 +204,11 @@ export function useRegistrationOperation({
             submission.error.disposition === 'rate-limited')
     const replayMatchesVisibleBody =
         originalOperation === null ||
-        JSON.stringify(visibleBody) === JSON.stringify(originalOperation.body)
+        (visibleBody.eventId === originalOperation.body.eventId &&
+            (originalOperation.body.registrationMode === undefined ||
+                visibleBody.registrationMode === originalOperation.body.registrationMode) &&
+            JSON.stringify(visibleBody.participants) ===
+                JSON.stringify(originalOperation.body.participants))
     const isLocked =
         submission.status === 'submitting' ||
         submission.status === 'storage-unavailable' ||

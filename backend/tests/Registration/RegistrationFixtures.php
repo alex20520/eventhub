@@ -64,11 +64,11 @@ trait RegistrationFixtures
     }
 
     /** @return string идентификатор группы заявок */
-    protected function seedGroup(string $sourceId, string $createdBy): string
+    protected function seedGroup(string $sourceId, string $createdBy, string $registrationMode = 'group'): string
     {
         return (string) $this->db->fetchOne(
-            'INSERT INTO registration_group (id, event_id, created_by) VALUES (gen_random_uuid(), ?, ?) RETURNING id',
-            [$sourceId, $createdBy],
+            'INSERT INTO registration_group (id, event_id, created_by, registration_mode) VALUES (gen_random_uuid(), ?, ?, ?) RETURNING id',
+            [$sourceId, $createdBy, $registrationMode],
         );
     }
 

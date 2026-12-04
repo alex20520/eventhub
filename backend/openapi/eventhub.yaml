@@ -936,7 +936,7 @@ paths:
       tags:
         - Registrations
       summary: 'Получить доступную проекцию записи по группе'
-      description: 'Автор получает полную группу в оболочке group; если единственное место принадлежит ему по подтверждённому email, возвращается компактная оболочка registration с личными данными и авторской оплатой. Приглашённый по подтверждённому email получает только своё место в оболочке registration: личные сведения, доли платежей и возвратов и действия своего места без состава, общих сумм и действий автора. При повторном участии выбирается действующее место, затем самое новое по created_at и ID; отменённые и истёкшие места сохраняют личный доступ. Роли не расширяют доступ. Чужой, неизвестный и неверный ID дают одинаковый 404 registration_group_not_found. Приватный API полной группы сохраняет прежний контракт.'
+      description: 'Автор получает полную группу в оболочке group; для личной заявки self на его подтверждённый email, возвращается компактная оболочка registration с личными данными и авторской оплатой. Приглашённый по подтверждённому email получает только своё место в оболочке registration: личные сведения, доли платежей и возвратов и действия своего места без состава, общих сумм и действий автора. При повторном участии выбирается действующее место, затем самое новое по created_at и ID; отменённые и истёкшие места сохраняют личный доступ. Роли не расширяют доступ. Чужой, неизвестный и неверный ID дают одинаковый 404 registration_group_not_found. Приватный API полной группы сохраняет прежний контракт.'
       operationId: getMyEventRegistration
       parameters:
         -
@@ -1086,6 +1086,11 @@ components:
             $ref: '#/components/schemas/RegistrationParticipantRequest'
           maxItems: 5
           minItems: 1
+        registrationMode:
+          type: string
+          enum:
+            - self
+            - group
       type: object
       additionalProperties: false
     IdentityError:
@@ -1220,6 +1225,11 @@ components:
             $ref: '#/components/schemas/RegistrationParticipantRequest'
           maxItems: 5
           minItems: 1
+        registrationMode:
+          type: string
+          enum:
+            - self
+            - group
       type: object
       additionalProperties: false
     CabinetEventsInputDTO:
@@ -2509,6 +2519,14 @@ components:
         isGroupAuthor:
           description: 'Текущий пользователь — автор группы этого места: сервер сравнивает его с created_by группы. Значение не выводится из email места, participantId, роли или состояния оплаты.'
           type: boolean
+        registrationMode:
+          type:
+            - string
+            - 'null'
+          enum:
+            - self
+            - group
+            - null
         participant:
           $ref: '#/components/schemas/MyRegistrationParticipant'
         event:
@@ -2641,7 +2659,7 @@ components:
         pagination:
           $ref: '#/components/schemas/MyRegistrationsPagination'
         groups:
-          description: 'Полный состав авторских групп на странице, включая места из других периодов. Группы из одного места не включаются.'
+          description: 'Полный состав авторских групп на странице, включая места из других периодов. Включает групповые заявки на одно место.'
           type: object
           additionalProperties:
             type: array
@@ -2757,6 +2775,7 @@ components:
         - groupId
         - eventId
         - isGroupAuthor
+        - registrationMode
         - event
         - seats
         - amountMinor
@@ -2771,6 +2790,11 @@ components:
         isGroupAuthor:
           description: 'Текущий пользователь — автор этой группы: сервер сравнивает его с created_by группы. Значение не зависит от email мест, participantId, роли или состояния оплаты.'
           type: boolean
+        registrationMode:
+          type: string
+          enum:
+            - self
+            - group
         event:
           $ref: '#/components/schemas/MyRegistrationEvent'
         seats:

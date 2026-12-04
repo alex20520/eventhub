@@ -8,6 +8,14 @@ import type { MyRegistrationParticipant } from './MyRegistrationParticipant'
 import type { RegistrationActions } from './RegistrationActions'
 import type { RegistrationCancellation } from './RegistrationCancellation'
 
+export const MyRegistrationItemRegistrationModeEnum = {
+    self: 'self',
+    group: 'group',
+} as const
+
+export type MyRegistrationItemRegistrationModeEnum =
+    (typeof MyRegistrationItemRegistrationModeEnum)[keyof typeof MyRegistrationItemRegistrationModeEnum]
+
 export const MyRegistrationItemStatusEnum = {
     pending_payment: 'pending_payment',
     confirmed: 'confirmed',
@@ -39,6 +47,7 @@ export type MyRegistrationItem = {
      * @type boolean
      */
     isGroupAuthor: boolean
+    registrationMode?: MyRegistrationItemRegistrationModeEnum | null
     participant: MyRegistrationParticipant
     event: MyRegistrationEvent
     status: MyRegistrationItemStatusEnum
