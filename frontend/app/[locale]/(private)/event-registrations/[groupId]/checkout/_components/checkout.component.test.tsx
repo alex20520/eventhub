@@ -6,23 +6,25 @@ import type {
 } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
-import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
+import type { CheckoutSnapshot } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 
-import { onlineManager } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { assembleCheckoutSnapshot } from '#/modules/registration/checkout-snapshot'
 import {
     clearPaymentOperation,
     savePaymentOperation,
 } from '#/modules/registration/payment-operation'
-import { Checkout } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
-import { CheckoutReader } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-reader'
-import { useCheckoutPayment } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/use-checkout-payment'
+import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
+import { Checkout } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
+import { CheckoutReader } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-reader'
+import { useCheckoutPayment } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/use-checkout-payment'
 
 const groupId = '019b1000-0000-7000-8000-000000000004'
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
@@ -105,18 +107,14 @@ function fixture(seats = [seat(2), seat(3)], overrides: Partial<GroupPaymentStat
     return { group, status }
 }
 
+function snapshotResponse(data: ReturnType<typeof fixture>) {
+    return Response.json(assembleCheckoutSnapshot(groupId, data.group.group, data.status))
+}
+
 function mockReads(data: ReturnType<typeof fixture>, locale: Locale) {
     const request = vi.fn<typeof fetch>(async (input) => {
-        if (input === `${groupPath}?locale=${locale}`) {
-            return Response.json(data.group)
-        }
-
-        if (input === `${groupPath}/payment-status`) {
-            return Response.json(data.status)
-        }
-
-        if (typeof input === 'string' && input.includes('/events/')) {
-            return Response.json({ price: { amountMinor: 15_000, currency: 'RUB' } })
+        if (input === `${groupPath}/checkout?locale=${locale}`) {
+            return snapshotResponse(data)
         }
         throw new Error('Unexpected checkout request')
     })
@@ -124,12 +122,17 @@ function mockReads(data: ReturnType<typeof fixture>, locale: Locale) {
     return request
 }
 
-function checkout(locale: Locale) {
+function checkout(locale: Locale, initialData?: CheckoutSnapshot) {
     return (
-        <ParticipantSessionContext
-            value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-        >
-            <CheckoutReader groupId={groupId} locale={locale} />
+        <ParticipantSessionContext value={testSession(ownerUserId)}>
+            <QueryClientProvider client={new QueryClient()}>
+                <TestQuerySnapshot
+                    queryKey={participantKeys.checkout(ownerUserId, locale, groupId)}
+                    data={initialData}
+                >
+                    <CheckoutReader groupId={groupId} locale={locale} />
+                </TestQuerySnapshot>
+            </QueryClientProvider>
         </ParticipantSessionContext>
     )
 }
@@ -222,24 +225,56 @@ function fakeClock(now: number) {
 describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
     const labels = getMessages(locale).checkout
 
+    function total(screen: Awaited<ReturnType<typeof render>>) {
+        return screen
+            .getByText(getMessages(locale).registration.total, { exact: true })
+            .element()
+            .parentElement?.querySelector('strong')
+            ?.textContent?.replaceAll(/\s/g, ' ')
+    }
+
+    function seatPrices(screen: Awaited<ReturnType<typeof render>>) {
+        return [
+            ...screen
+                .getByRole('list', { name: labels.participants })
+                .element()
+                .querySelectorAll('li strong'),
+        ].map((item) => item.textContent?.replaceAll(/\s/g, ' '))
+    }
+
     function expectCancelled(screen: Awaited<ReturnType<typeof render>>) {
-        expect(screen.container.querySelector('code')?.textContent).toBe(groupId)
+        expect(
+            screen
+                .getByRole('link', { name: getMessages(locale).registration.openApplication })
+                .element()
+                .getAttribute('href'),
+        ).toBe(`/${locale}/cabinet/event-registrations/${groupId}`)
         expect(screen.container.textContent).not.toContain('Участник 2')
         expect(screen.container.textContent).not.toContain('Участник 3')
         expect(screen.container.textContent).not.toContain(
-            getMessages(locale).registration.confirmed,
+            getMessages(locale).status.states.placeConfirmed,
         )
-        expect(screen.container.querySelector('[role="timer"],time')).toBeNull()
+        expect(screen.container.querySelector('[role="timer"]')).toBeNull()
+        expect(screen.getByRole('region', { name: labels.deadline }).query()).toBeNull()
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
         expect(
             [...screen.container.querySelectorAll('button')].map((item) => item.textContent),
         ).toStrictEqual([labels.retry])
         expect(screen.container.textContent).not.toContain(labels.paymentUnknown)
         expect(screen.container.textContent).not.toContain(labels.paymentWaiting)
-        expect(screen.container.querySelector('dd')?.textContent?.replaceAll(/\s/g, ' ')).toBe(
-            locale === 'ru' ? '0 ₽' : 'RUB 0',
-        )
+        expect(total(screen)).toBe(locale === 'ru' ? '0 ₽' : 'RUB 0')
     }
+
+    it('показывает серверный снимок без повторного GET до обновления', async () => {
+        const data = fixture()
+        const request = mockReads(data, locale)
+        const initial = assembleCheckoutSnapshot(groupId, data.group.group, data.status)
+        const screen = await render(checkout(locale, initial))
+        await expect.element(screen.getByText('Участник 2')).toBeVisible()
+        expect(request).not.toHaveBeenCalled()
+        await screen.getByRole('button', { name: labels.retry }).click()
+        expect(request).toHaveBeenCalledTimes(1)
+    })
 
     it('после полной отмены обновляет ту же заявку, убирает оплату и не восстанавливает места', async () => {
         fakeClock(boundary - 60_000)
@@ -251,13 +286,13 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const request = mockReads(data, locale)
         const screen = await render(checkout(locale))
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .toBeVisible()
 
         const cancelled = cancelledFixture()
         // Даже более раннее чтение кабинета не отменяет актуальное состояние платёжного API.
-        request.mockImplementation(async (input) =>
-            Response.json(input === `${groupPath}/payment-status` ? cancelled.status : data.group),
+        request.mockImplementation(async () =>
+            snapshotResponse({ group: data.group, status: cancelled.status }),
         )
         await screen.getByRole('button', { name: labels.retry }).click()
         await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
@@ -268,19 +303,19 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
                     name: getMessages(locale).registration.openApplication,
                 }),
             )
-            .toHaveAttribute('href', `/${locale}/cabinet/registration-groups/${groupId}`)
+            .toHaveAttribute('href', `/${locale}/cabinet/event-registrations/${groupId}`)
 
         await screen.getByRole('button', { name: labels.retry }).click()
         await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
         const readsBeforeDeadline = request.mock.calls.length
-        expect(readsBeforeDeadline).toBeGreaterThanOrEqual(6)
+        expect(readsBeforeDeadline).toBeGreaterThanOrEqual(3)
         await vi.advanceTimersByTimeAsync(120_000)
         expectCancelled(screen)
         expect(request).toHaveBeenCalledTimes(readsBeforeDeadline)
         expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
     })
 
-    it.each(['pageshow', 'focus'] as const)(
+    it.each(['pageshow', 'visibilitychange'] as const)(
         'возврат из открытого шлюза через %s читает отменённую заявку, даже при успехе платежа',
         async (eventType) => {
             fakeClock(boundary - 60_000)
@@ -292,34 +327,34 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             const request = mockReads(data, locale)
             const screen = await render(checkout(locale))
             await expect
-                .element(screen.getByRole('button', { name: labels.continuePayment }))
+                .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
                 .toBeVisible()
 
             const cancelled = cancelledFixture('succeeded')
             const pending = Promise.withResolvers<Response>()
-            request.mockImplementation(async (input) =>
-                input === `${groupPath}/payment-status`
-                    ? pending.promise
-                    : Response.json(cancelled.group),
-            )
+            request.mockImplementation(async () => pending.promise)
             globalThis.dispatchEvent(
                 eventType === 'pageshow'
                     ? new PageTransitionEvent('pageshow', { persisted: true })
-                    : new Event('focus'),
+                    : new Event('visibilitychange'),
             )
-            await expect.element(screen.getByText(labels.loading)).toBeVisible()
+            await expect
+                .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
+                .toBeDisabled()
+            expect(screen.getByText(labels.loading).query()).toBeNull()
             expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
             // Соседние события возврата не запускают перекрывающиеся чтения.
-            globalThis.dispatchEvent(new Event('focus'))
-            pending.resolve(Response.json(cancelled.status))
+            globalThis.dispatchEvent(new Event('visibilitychange'))
+            pending.resolve(snapshotResponse(cancelled))
             await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
-            expectCancelled(screen)
-            expect(request).toHaveBeenCalledTimes(4)
+            expect(screen.container.querySelector('[role="timer"]')).toBeNull()
+            expect(
+                screen.getByRole('button', { name: new RegExp(labels.continuePayment) }).query(),
+            ).toBeNull()
+            expect(request).toHaveBeenCalledTimes(2)
             expect(request.mock.calls.map(([url]) => url)).toStrictEqual([
-                `${groupPath}?locale=${locale}`,
-                `${groupPath}/payment-status`,
-                `${groupPath}?locale=${locale}`,
-                `${groupPath}/payment-status`,
+                `${groupPath}/checkout?locale=${locale}`,
+                `${groupPath}/checkout?locale=${locale}`,
             ])
             expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
         },
@@ -346,10 +381,10 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
         expectCancelled(screen)
         await vi.advanceTimersByTimeAsync(120_000)
-        expect(request).toHaveBeenCalledTimes(4)
+        expect(request).toHaveBeenCalledTimes(2)
 
         for (const [url, init] of request.mock.calls) {
-            expect([`${groupPath}?locale=${locale}`, `${groupPath}/payment-status`]).toContain(url)
+            expect(url).toBe(`${groupPath}/checkout?locale=${locale}`)
             expect(init).toMatchObject({ method: 'GET', cache: 'no-store' })
         }
     })
@@ -368,9 +403,9 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             mockReads(data, locale)
             const screen = await render(checkout(locale))
             await expect.element(screen.getByText(labels.paymentWaiting)).toBeVisible()
-            await expect
-                .element(screen.getByRole('button', { name: labels.pay, exact: true }))
-                .not.toBeInTheDocument()
+            expect(
+                [...screen.container.querySelectorAll('button')].map((item) => item.textContent),
+            ).toStrictEqual([labels.retry])
         },
     )
 
@@ -384,7 +419,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const request = mockReads(data, locale)
         const screen = await render(checkout(locale))
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .toBeVisible()
 
         const cancelled = fixture([seat(2), seat(3, { status: 'cancelled' })], {
@@ -394,24 +429,24 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         })
         allowPayment(cancelled, true)
         const pending = Promise.withResolvers<Response>()
-        request.mockImplementation(async (input) =>
-            input === `${groupPath}/payment-status`
-                ? pending.promise
-                : Response.json(cancelled.group),
-        )
+        request.mockImplementation(async () => pending.promise)
         await screen.getByRole('button', { name: labels.retry }).click()
-        await expect.element(screen.getByText(labels.loading)).toBeVisible()
+        await expect
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
+            .toBeDisabled()
+        expect(screen.getByText(labels.loading).query()).toBeNull()
+        expect(total(screen)).toBe(locale === 'ru' ? '200 ₽' : 'RUB 200')
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
-        pending.resolve(Response.json(cancelled.status))
+        pending.resolve(snapshotResponse(cancelled))
         await expect.element(screen.getByText(labels.paymentWaiting)).toBeVisible()
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
         expect(screen.container.textContent).not.toContain('Участник 3')
         expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
         await expect.element(screen.getByRole('timer')).toHaveTextContent('01:00')
-        const amounts = [...screen.container.querySelectorAll('dd')].map((item) =>
-            item.textContent?.replaceAll(/\s/g, ' '),
-        )
-        expect(amounts[2]).toBe(locale === 'ru' ? '100 ₽' : 'RUB 100')
+        expect(seatPrices(screen)).toStrictEqual([locale === 'ru' ? '100 ₽' : 'RUB 100'])
+        expect(total(screen)).toBe(locale === 'ru' ? '100 ₽' : 'RUB 100')
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
         expect(screen.container.textContent).not.toContain(labels.pay)
 
@@ -421,18 +456,14 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             redirectUrl: newRedirect,
         }
         allowPayment(cancelled)
-        request.mockImplementation(async (input) =>
-            Response.json(
-                input === `${groupPath}/payment-status` ? cancelled.status : cancelled.group,
-            ),
-        )
+        request.mockImplementation(async () => snapshotResponse(cancelled))
         await screen.getByRole('button', { name: labels.retry }).click()
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .toBeVisible()
         expect(screen.container.textContent).not.toContain(labels.paymentWaiting)
         expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
-        expect(request).toHaveBeenCalledTimes(6)
+        expect(request).toHaveBeenCalledTimes(3)
         expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
     })
 
@@ -453,9 +484,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         }
         const readCurrent = vi.fn(async () => current)
         const renderPayment = () => (
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-            >
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
                 <PaymentRace current={current} locale={locale} readCurrent={readCurrent} />
             </ParticipantSessionContext>
         )
@@ -463,7 +492,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const request = vi.fn<typeof fetch>(async () => pending.promise)
         vi.stubGlobal('fetch', request)
         const screen = await render(renderPayment())
-        await screen.getByRole('button', { name: labels.continuePayment }).click()
+        await screen.getByRole('button', { name: new RegExp(labels.continuePayment) }).click()
         await expect.poll(() => request.mock.calls.length).toBe(1)
 
         current = {
@@ -478,7 +507,9 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             ),
         }
         await screen.rerender(renderPayment())
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
         expect(screen.container.textContent).not.toContain('Участник 3')
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
 
@@ -510,7 +541,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         }
         await screen.rerender(renderPayment())
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .toBeVisible()
         expect(request).toHaveBeenCalledTimes(1)
         request.mockResolvedValue(
@@ -526,7 +557,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
                 { status: 202 },
             ),
         )
-        await screen.getByRole('button', { name: labels.continuePayment }).click()
+        await screen.getByRole('button', { name: new RegExp(labels.continuePayment) }).click()
         await expect.element(screen.getByTestId('payment-state')).toHaveTextContent('unknown')
         const [first, second] = request.mock.calls
         expect(first![1]?.body).toBe(JSON.stringify({ paymentVersion: 2 }))
@@ -535,6 +566,38 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             new Headers(second![1]?.headers).get('Idempotency-Key'),
         )
         expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
+    })
+
+    it('сохраняет кнопку оплаты и показывает спиннер, пока ждём ответ', async () => {
+        fakeClock(boundary - 60_000)
+        const data = paidFixture()
+        allowPayment(data)
+        const request = mockReads(data, locale)
+        const screen = await render(checkout(locale))
+        const pay = screen.getByRole('button', { name: new RegExp(labels.continuePayment) })
+        await expect.element(pay).toBeEnabled()
+        const initial = pay.element() as HTMLButtonElement
+        const pending = Promise.withResolvers<Response>()
+        request.mockImplementation(async (_input, init) => {
+            if (init?.method === 'POST') {
+                return pending.promise
+            }
+            return snapshotResponse(data)
+        })
+        initial.click()
+        await expect.element(pay).toBeDisabled()
+        expect(pay.element()).toBe(initial)
+        expect(initial.getAttribute('aria-busy')).toBe('true')
+        expect(initial.querySelector('[data-slot="spinner"]')).not.toBeNull()
+        await expect
+            .poll(() => request.mock.calls.some(([, init]) => init?.method === 'POST'))
+            .toBe(true)
+        const callsDuringPayment = request.mock.calls.length
+        globalThis.dispatchEvent(new Event('visibilitychange'))
+        globalThis.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+        await vi.advanceTimersByTimeAsync(1)
+        expect(request).toHaveBeenCalledTimes(callsDuringPayment)
+        pending.resolve(Response.json({}, { status: 503 }))
     })
 
     it('в StrictMode не запускает перекрывающиеся операции общей границы сессии', async () => {
@@ -556,43 +619,62 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         })
         const screen = await render(
             <StrictMode>
-                <ParticipantSessionContext value={{ ownerUserId, runProtected: protectedRead }}>
-                    <CheckoutReader groupId={groupId} locale={locale} />
+                <ParticipantSessionContext
+                    value={{ ...testSession(ownerUserId), runProtected: protectedRead }}
+                >
+                    <QueryClientProvider client={new QueryClient()}>
+                        <CheckoutReader groupId={groupId} locale={locale} />
+                    </QueryClientProvider>
                 </ParticipantSessionContext>
             </StrictMode>,
         )
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
-        expect(request).toHaveBeenCalledTimes(2)
-        expect(protectedRead).toHaveBeenCalledTimes(2)
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
+        expect(request).toHaveBeenCalledTimes(1)
+        expect(protectedRead).toHaveBeenCalledTimes(1)
         expect(screen.container.querySelector('[role="alert"]')).toBeNull()
     })
 
     it('читает снимок текущей заявки, не запрашивает новую цену события и исключает отменённое место', async () => {
-        const data = fixture([seat(2), seat(3), seat(5, { status: 'cancelled' })])
+        const data = fixture([
+            seat(2),
+            seat(3, { amountMinor: 12_500 }),
+            seat(5, { status: 'cancelled' }),
+        ])
         data.group.group.seats.reverse()
         const request = mockReads(data, locale)
         const screen = await render(checkout(locale))
 
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
-        await expect.element(screen.getByRole('heading', { name: 'Участник 3' })).toBeVisible()
-        await expect.element(screen.getByText('colleague-2@example.test')).toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 3' }))
+            .toBeVisible()
+        const participants = screen.getByRole('list', { name: labels.participants }).element()
+        expect(participants.children).toHaveLength(2)
+        expect(participants.children[0]?.textContent?.replaceAll(/\s/g, ' ')).toBe(
+            locale === 'ru' ? 'Участник 2100 ₽' : 'Участник 2RUB 100',
+        )
+        expect(participants.children[1]?.textContent?.replaceAll(/\s/g, ' ')).toBe(
+            locale === 'ru' ? 'Участник 3125 ₽' : 'Участник 3RUB 125',
+        )
+        await expect
+            .element(
+                screen.getByText(getMessages(locale).registration.pendingPayment, { exact: true }),
+            )
+            .toBeVisible()
         expect(screen.container.textContent).not.toContain('Участник 5')
-        const prices = [...screen.container.querySelectorAll('dd')].map((item) =>
-            item.textContent?.replaceAll(/\s/g, ' '),
-        )
-        expect(prices).toStrictEqual(
-            locale === 'ru'
-                ? ['100 ₽', 'Ожидает оплаты', '100 ₽', 'Ожидает оплаты', '200 ₽', 'RUB']
-                : ['RUB 100', 'Awaiting payment', 'RUB 100', 'Awaiting payment', 'RUB 200', 'RUB'],
-        )
-        expect(request).toHaveBeenCalledTimes(2)
+        expect(total(screen)).toBe(locale === 'ru' ? '200 ₽' : 'RUB 200')
+        expect(request).toHaveBeenCalledTimes(1)
 
         for (const [, init] of request.mock.calls) {
             expect(init).toMatchObject({
                 method: 'GET',
                 cache: 'no-store',
                 credentials: 'same-origin',
-                headers: { 'X-Participant-Owner-Id': ownerUserId },
+                headers: { 'x-participant-owner-id': ownerUserId },
             })
         }
     })
@@ -608,17 +690,27 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         mockReads(data, locale)
         const screen = await render(checkout(locale))
 
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
-        const prices = [...screen.container.querySelectorAll('dd')].map((item) =>
-            item.textContent?.replaceAll(/\s/g, ' '),
-        )
-        expect(prices[0]).toBe(
-            locale === 'ru' ? '90 071 992 547 409,93 $' : '$90,071,992,547,409.93',
-        )
-        expect(prices[4]).toBe(
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
+        const price = locale === 'ru' ? '90 071 992 547 409,93 $' : '$90,071,992,547,409.93'
+        expect(seatPrices(screen)).toStrictEqual([price, price])
+        expect(total(screen)).toBe(
             locale === 'ru' ? '180 143 985 094 819,87 $' : '$180,143,985,094,819.87',
         )
-        expect(prices[5]).toBe('USD')
+    })
+
+    it('показывает email участника вместо пустого имени', async () => {
+        const request = mockReads(
+            fixture([seat(2, { participant: { name: '', email: 'colleague-2@example.test' } })]),
+            locale,
+        )
+        const screen = await render(checkout(locale))
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'colleague-2@example.test' }))
+            .toBeVisible()
+        expect(seatPrices(screen)).toStrictEqual([locale === 'ru' ? '100 ₽' : 'RUB 100'])
+        expect(request).toHaveBeenCalledTimes(1)
     })
 
     it('не пересчитывает нулевую сумму истёкшей брони из информационных цен мест', async () => {
@@ -627,13 +719,15 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const screen = await render(checkout(locale))
 
         await expect
-            .element(screen.getByText(getMessages(locale).registration.reservationExpired))
+            .element(
+                screen
+                    .getByRole('listitem')
+                    .filter({ hasText: getMessages(locale).status.states.bookingExpired }),
+            )
             .toBeVisible()
-        const prices = [...screen.container.querySelectorAll('dd')].map((item) =>
-            item.textContent?.replaceAll(/\s/g, ' '),
-        )
-        expect(prices[2]).toBe(locale === 'ru' ? '0 ₽' : 'RUB 0')
-        expect(prices).not.toContain(getMessages(locale).booking.free)
+        expect(seatPrices(screen)).toStrictEqual([locale === 'ru' ? '100 ₽' : 'RUB 100'])
+        expect(total(screen)).toBe(locale === 'ru' ? '0 ₽' : 'RUB 0')
+        expect(screen.container.textContent).not.toContain(getMessages(locale).booking.free)
     })
 
     it('читает бесплатную заявку с null валютой без таймера и действий оплаты', async () => {
@@ -644,23 +738,24 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const request = mockReads(data, locale)
         const screen = await render(checkout(locale))
 
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
         expect(screen.container.textContent).toContain(getMessages(locale).booking.free)
         expect(screen.container.textContent).not.toContain(labels.currency)
-        expect(screen.container.querySelector('time')).toBeNull()
-        expect(request).toHaveBeenCalledTimes(2)
+        expect(screen.container.querySelector('[role="timer"]')).toBeNull()
+        expect(screen.getByRole('region', { name: labels.deadline }).query()).toBeNull()
+        expect(
+            [...screen.container.querySelectorAll('button')].map((item) => item.textContent),
+        ).toStrictEqual([labels.retry])
+        expect(request).toHaveBeenCalledTimes(1)
     })
 
     it('не раскрывает частичный ответ при недоступности одного из защищённых ресурсов', async () => {
         const data = fixture()
         const request = mockReads(data, locale)
-        request.mockImplementation(async (input) =>
-            input === `${groupPath}/payment-status`
-                ? Response.json(
-                      { error: { code: 'registration_group_not_found' } },
-                      { status: 404 },
-                  )
-                : Response.json(data.group),
+        request.mockImplementation(async () =>
+            Response.json({ error: { code: 'registration_group_not_found' } }, { status: 404 }),
         )
         const screen = await render(checkout(locale))
 
@@ -679,8 +774,10 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         expect(screen.container.textContent).not.toContain('Участник 2')
         data.status.groupId = groupId
         await screen.getByRole('button', { name: labels.retry }).click()
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
-        expect(request).toHaveBeenCalledTimes(4)
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
+        expect(request).toHaveBeenCalledTimes(2)
     })
 
     it('показывает ошибку при старте offline и повторяет чтение вручную после online', async () => {
@@ -694,9 +791,11 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         expect(request).toHaveBeenCalledTimes(1)
         onlineManager.setOnline(true)
         await screen.getByRole('button', { name: labels.retry }).click()
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
         expect(screen.container.querySelector('[role="alert"]')).toBeNull()
-        expect(request).toHaveBeenCalledTimes(3)
+        expect(request).toHaveBeenCalledTimes(2)
     })
 
     it('сохраняет состав и сумму на узком экране', async () => {
@@ -712,7 +811,9 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         mockReads(data, locale)
         const screen = await render(<main className="eventhub-container">{checkout(locale)}</main>)
 
-        await expect.element(screen.getByText(labels.total)).toBeVisible()
+        await expect
+            .element(screen.getByText(getMessages(locale).registration.total, { exact: true }))
+            .toBeVisible()
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(globalThis.innerWidth)
     })
 
@@ -726,29 +827,27 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         await expect.element(screen.getByRole('timer')).toHaveTextContent('00:01')
         expect(screen.container.querySelector('time')?.dateTime).toBe(deadline)
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .toBeVisible()
         const pending = Promise.withResolvers<Response>()
-        request.mockImplementation(async (input) =>
-            input === `${groupPath}/payment-status` ? pending.promise : Response.json(data.group),
-        )
+        request.mockImplementation(async () => pending.promise)
 
         await vi.advanceTimersByTimeAsync(boundary - Date.now() - 1)
-        expect(request).toHaveBeenCalledTimes(2)
+        expect(request).toHaveBeenCalledTimes(1)
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .toBeVisible()
         await vi.advanceTimersByTimeAsync(1)
-        expect(request).toHaveBeenCalledTimes(4)
+        expect(request).toHaveBeenCalledTimes(2)
         await expect
-            .element(screen.getByRole('button', { name: labels.continuePayment }))
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
             .not.toBeInTheDocument()
         expect(screen.container.textContent).not.toContain(
-            getMessages(locale).registration.confirmed,
+            getMessages(locale).status.states.placeConfirmed,
         )
         expect(screen.container.textContent).not.toContain(
-            getMessages(locale).registration.reservationExpired,
+            getMessages(locale).status.states.bookingExpired,
         )
         expect(screen.container.textContent).not.toContain(
             getMessages(locale).status.states.paymentRefunded,
@@ -759,21 +858,28 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         }
 
         pending.resolve(
-            Response.json({
-                ...data.status,
-                offer: null,
-                seats: data.status.seats.map((item) => ({
-                    ...item,
-                    status: 'confirmed',
-                    effectiveStatus: 'confirmed',
-                })),
+            snapshotResponse({
+                ...data,
+                status: {
+                    ...data.status,
+                    offer: null,
+                    seats: data.status.seats.map((item) => ({
+                        ...item,
+                        status: 'confirmed',
+                        effectiveStatus: 'confirmed',
+                    })),
+                },
             }),
         )
         await expect
-            .element(screen.getByText(getMessages(locale).registration.confirmed))
+            .element(
+                screen
+                    .getByRole('listitem')
+                    .filter({ hasText: getMessages(locale).status.states.placeConfirmed }),
+            )
             .toBeVisible()
         await vi.advanceTimersByTimeAsync(60_000)
-        expect(request).toHaveBeenCalledTimes(4)
+        expect(request).toHaveBeenCalledTimes(2)
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
     })
 
@@ -789,9 +895,9 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             await expect.element(screen.getByText(labels.deadlineReached)).toBeVisible()
             expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
             await vi.advanceTimersByTimeAsync(60_000)
-            expect(request).toHaveBeenCalledTimes(4)
+            expect(request).toHaveBeenCalledTimes(2)
             expect(screen.container.textContent).not.toContain(
-                getMessages(locale).registration.reservationExpired,
+                getMessages(locale).status.states.bookingExpired,
             )
         },
     )
@@ -806,7 +912,7 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const second = await render(checkout(locale))
         await expect.element(second.getByRole('timer')).toHaveTextContent('00:20')
         expect(second.container.querySelector('time')?.dateTime).toBe(deadline)
-        expect(request).toHaveBeenCalledTimes(4)
+        expect(request).toHaveBeenCalledTimes(2)
     })
 
     it('null не ставит таймер, не создаёт платёж и не перечитывает через пятнадцать минут', async () => {
@@ -826,10 +932,13 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
             locale,
         )
         const screen = await render(checkout(locale))
-        await expect.element(screen.getByRole('heading', { name: 'Участник 2' })).toBeVisible()
+        await expect
+            .element(screen.getByRole('listitem').filter({ hasText: 'Участник 2' }))
+            .toBeVisible()
         await vi.advanceTimersByTimeAsync(16 * 60_000)
-        expect(request).toHaveBeenCalledTimes(2)
-        expect(screen.container.querySelector('[role="timer"],time')).toBeNull()
+        expect(request).toHaveBeenCalledTimes(1)
+        expect(screen.container.querySelector('[role="timer"]')).toBeNull()
+        expect(screen.getByRole('region', { name: labels.deadline }).query()).toBeNull()
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
         expect(vi.getTimerCount()).toBe(0)
     })
@@ -845,30 +954,33 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
         expect(screen.container.textContent).not.toContain(
-            getMessages(locale).registration.reservationExpired,
+            getMessages(locale).status.states.bookingExpired,
         )
         await vi.advanceTimersByTimeAsync(60_000)
-        expect(request).toHaveBeenCalledTimes(3)
-        request.mockImplementation(async (input) =>
-            Response.json(
-                input === `${groupPath}/payment-status`
-                    ? {
-                          ...data.status,
-                          amountMinor: 0,
-                          offer: null,
-                          seats: data.status.seats.map((item) => ({
-                              ...item,
-                              effectiveStatus: 'expired',
-                          })),
-                      }
-                    : data.group,
-            ),
+        expect(request).toHaveBeenCalledTimes(2)
+        request.mockImplementation(async () =>
+            snapshotResponse({
+                ...data,
+                status: {
+                    ...data.status,
+                    amountMinor: 0,
+                    offer: null,
+                    seats: data.status.seats.map((item) => ({
+                        ...item,
+                        effectiveStatus: 'expired',
+                    })),
+                },
+            }),
         )
         await screen.getByRole('button', { name: labels.retry }).click()
         await expect
-            .element(screen.getByText(getMessages(locale).registration.reservationExpired))
+            .element(
+                screen
+                    .getByRole('listitem')
+                    .filter({ hasText: getMessages(locale).status.states.bookingExpired }),
+            )
             .toBeVisible()
-        expect(request).toHaveBeenCalledTimes(5)
+        expect(request).toHaveBeenCalledTimes(3)
     })
 
     it('уход со страницы отменяет таймер, а дальний срок не переполняет таймер браузера', async () => {
@@ -877,10 +989,10 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         const screen = await render(checkout(locale))
         await expect.element(screen.getByRole('timer')).toBeVisible()
         await vi.advanceTimersByTimeAsync(2000)
-        expect(request).toHaveBeenCalledTimes(2)
+        expect(request).toHaveBeenCalledTimes(1)
         await screen.unmount()
         await vi.advanceTimersByTimeAsync(24 * 60 * 60_000)
-        expect(request).toHaveBeenCalledTimes(2)
+        expect(request).toHaveBeenCalledTimes(1)
     })
 
     it('после пропуска срока в скрытой вкладке сверяется с абсолютным временем', async () => {
@@ -892,6 +1004,6 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         globalThis.dispatchEvent(new Event('focus'))
         await expect.element(screen.getByRole('timer')).toHaveTextContent('00:00')
         expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
-        expect(request).toHaveBeenCalledTimes(4)
+        expect(request).toHaveBeenCalledTimes(2)
     })
 })

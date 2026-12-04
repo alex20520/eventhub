@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
     checkoutCountdown,
     checkoutRemainingSeconds,
-} from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-deadline'
+} from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-deadline'
 
 const deadline = '2030-01-01T12:15:00Z'
 const boundary = Date.parse(deadline)

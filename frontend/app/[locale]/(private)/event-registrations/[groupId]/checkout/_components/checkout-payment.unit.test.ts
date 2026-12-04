@@ -1,14 +1,14 @@
 import type { GroupPaymentResponse } from '@repo/api'
 
 import type { PaymentOperation } from '#/modules/registration/payment-operation'
-import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
+import type { CheckoutSnapshot } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
     canStartCheckoutPayment,
     checkoutPaymentRedirect,
-} from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-payment'
+} from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-payment'
 
 const groupId = '019b1000-0000-7000-8000-000000000004'
 const holdExpiresAt = '2030-01-01T12:15:00Z'

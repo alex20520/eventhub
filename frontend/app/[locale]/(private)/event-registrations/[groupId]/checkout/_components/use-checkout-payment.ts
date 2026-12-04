@@ -1,12 +1,15 @@
 'use client'
 
+import type { GroupPaymentResponse } from '@repo/api'
+
+import type { ParticipantActionResult } from '#/modules/participant-session/action-result'
 import type { PaymentOperation } from '#/modules/registration/payment-operation'
-import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
+import type { CheckoutSnapshot } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 
-import { zGroupPaymentResponse } from '@repo/api/schemas'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { z } from 'zod'
 
+import { invalidateRegistrationQueries } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { newIdempotencyKey } from '#/modules/registration/idempotency-key'
 import {
@@ -17,7 +20,8 @@ import {
 import {
     canStartCheckoutPayment,
     checkoutPaymentRedirect,
-} from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-payment'
+} from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-payment'
+import { createPaymentAction } from '@/participant-actions'
 
 type PaymentState =
     | 'busy'
@@ -29,7 +33,6 @@ type PaymentState =
     | 'unknown'
     | 'waiting'
 
-const errorSchema = z.object({ error: z.object({ code: z.string() }) })
 const refusalCodes = new Set([
     'registration_group_not_found',
     'invalid_payment_request',
@@ -42,7 +45,8 @@ export function useCheckoutPayment(
     groupId: string,
     readCurrent: () => Promise<CheckoutSnapshot | null>,
 ) {
-    const { ownerUserId, runProtected } = useParticipantSession()
+    const client = useQueryClient()
+    const { ownerUserId, runAction } = useParticipantSession()
     const [operation, setOperation] = useState(() => readPaymentOperation(ownerUserId, groupId))
     const pending = useRef(operation)
     const [state, setState] = useState<PaymentState>(operation === null ? 'idle' : 'unknown')
@@ -101,35 +105,27 @@ export function useCheckoutPayment(
     }
 
     async function send(prepared: PaymentOperation, startingDeadline: string | null) {
-        return runProtected(ownerUserId, async () => {
+        return runAction<GroupPaymentResponse>(ownerUserId, async () => {
             if (!active.current) {
-                return new Response(null, { status: 499 })
+                throw new Error('checkout_inactive')
             }
 
             if (startingDeadline !== null && Date.parse(startingDeadline) <= Date.now()) {
-                return Response.json({ error: { code: 'payment_not_available' } }, { status: 409 })
+                return {
+                    kind: 'rejected',
+                    status: 409,
+                    error: { code: 'payment_not_available' },
+                    retryAfter: null,
+                }
             }
-
-            return fetch(
-                `/api/participant/registration-groups/${encodeURIComponent(groupId)}/payments`,
-                {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    cache: 'no-store',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Idempotency-Key': prepared.key,
-                        'X-Participant-Owner-Id': ownerUserId,
-                    },
-                    body: JSON.stringify({ paymentVersion: prepared.paymentVersion }),
-                },
-            )
+            return createPaymentAction(groupId, prepared.paymentVersion, prepared.key, ownerUserId)
         })
     }
 
-    async function refuse(response: Response) {
-        const parsed = errorSchema.safeParse(await response.json().catch(() => null))
-        const code = parsed.success ? parsed.data.error.code : null
+    async function refuse(
+        response: Exclude<ParticipantActionResult<GroupPaymentResponse>, { kind: 'accepted' }>,
+    ) {
+        const { code } = response.error
 
         if (code === 'idempotency_key_conflict') {
             setState('conflict')
@@ -146,13 +142,12 @@ export function useCheckoutPayment(
         setState('unknown')
     }
 
-    async function accept(response: Response, prepared: PaymentOperation) {
-        const attempt = zGroupPaymentResponse.parse(await response.json())
-
+    async function accept(attempt: GroupPaymentResponse, prepared: PaymentOperation) {
         if (attempt.groupId !== groupId) {
             throw new Error('payment_resource_mismatch')
         }
 
+        await invalidateRegistrationQueries(client, ownerUserId, groupId)
         // Даже успешный повтор POST описывает исходную попытку, а не актуальное предложение.
         const current = await readCurrent()
 
@@ -211,8 +206,8 @@ export function useCheckoutPayment(
                 return
             }
 
-            await ([200, 201, 202].includes(response.status)
-                ? accept(response, prepared.operation)
+            await (response.kind === 'accepted'
+                ? accept(response.data, prepared.operation)
                 : refuse(response))
         } catch {
             if (active.current) {

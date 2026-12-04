@@ -1,7 +1,7 @@
 import type { GroupPaymentResponse } from '@repo/api'
 
 import type { PaymentOperation } from '#/modules/registration/payment-operation'
-import type { CheckoutSnapshot } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout'
+import type { CheckoutSnapshot } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 
 export function isCheckoutCancelled(snapshot: Pick<CheckoutSnapshot, 'seats'>) {
     return (

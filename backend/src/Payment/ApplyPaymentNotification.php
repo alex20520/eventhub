@@ -716,6 +716,7 @@ final class ApplyPaymentNotification
         $cancelledShares = $this->reserveCancelledShareRefunds($payment, $seats, $capturedAt);
 
         $payload = [
+            'payment_confirmed' => true,
             'group_id' => $groupId,
             'event_id' => $event->sourceId,
             'event_title' => $event->title,

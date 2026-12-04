@@ -327,6 +327,13 @@ final readonly class DeliverEmail
             if (!$summary) {
                 $text .= "Registration: {$payload['registration_id']}\n";
             }
+            if (true === ($payload['payment_confirmed'] ?? false)) {
+                $subject = $summary ? 'Оплата заявки подтверждена' : 'Ваше место подтверждено';
+                $confirmation = $summary
+                    ? "Оплата получена. Подтверждённые участники: {$names}."
+                    : "{$names}, ваше место подтверждено. Оплата получена.";
+                $text = "{$confirmation}\n\nМероприятие: {$payload['event_title']}\nНачало: {$when}\n";
+            }
         }
 
         return (new Email())

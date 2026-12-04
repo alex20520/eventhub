@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from 'react'
 
-import { checkoutRemainingSeconds } from '@/[locale]/(private)/registration-groups/[groupId]/checkout/_components/checkout-deadline'
+import { checkoutRemainingSeconds } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-deadline'
 
 export function useCheckoutDeadline(holdExpiresAt: string | null, onDeadline: () => void) {
     const [remainingSeconds, setRemainingSeconds] = useState(() =>

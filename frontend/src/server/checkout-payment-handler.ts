@@ -1,5 +1,7 @@
 import type { NextRequest } from 'next/server'
 
+import type { SessionCookies } from '#/server/participant-session'
+
 import {
     zCreateGroupPaymentBody,
     zCreateGroupPaymentHeaderIdempotencyKey,
@@ -62,27 +64,41 @@ export async function handleCreateGroupPayment(request: NextRequest, groupId: st
         return errorResponse(403, 'invalid_origin')
     }
 
-    const owner = z.uuid().safeParse(request.headers.get(participantOwnerPreconditionHeader))
+    const input = await request.json().catch(() => null)
+    return groupPaymentCommand(
+        groupId,
+        input,
+        request.headers.get('idempotency-key'),
+        request.headers.get(participantOwnerPreconditionHeader),
+        request.cookies,
+    )
+}
+
+export async function groupPaymentCommand(
+    groupId: string,
+    input: unknown,
+    rawKey: unknown,
+    rawOwner: unknown,
+    store?: SessionCookies,
+) {
+    const owner = z.uuid().safeParse(rawOwner)
 
     if (!owner.success) {
         return errorResponse(428, 'participant_owner_precondition_required')
     }
 
-    const key = zCreateGroupPaymentHeaderIdempotencyKey.safeParse(
-        request.headers.get('idempotency-key'),
-    )
+    const key = zCreateGroupPaymentHeaderIdempotencyKey.safeParse(rawKey)
 
-    if (!key.success || key.data === undefined || key.data.trim() === '') {
+    if (
+        typeof groupId !== 'string' ||
+        !key.success ||
+        key.data === undefined ||
+        key.data.trim() === ''
+    ) {
         return errorResponse(422, 'invalid_payment_request')
     }
 
-    let body
-
-    try {
-        body = zCreateGroupPaymentBody.strict().safeParse(await request.json())
-    } catch {
-        return errorResponse(422, 'invalid_payment_request')
-    }
+    const body = zCreateGroupPaymentBody.strict().safeParse(input)
 
     if (!body.success) {
         return errorResponse(422, 'invalid_payment_request')
@@ -90,7 +106,7 @@ export async function handleCreateGroupPayment(request: NextRequest, groupId: st
 
     try {
         const cabinet = await getParticipantCabinet({
-            store: request.cookies,
+            store,
             ownerUserId: owner.data,
         })
         return paymentResponse(await cabinet.createGroupPayment(groupId, body.data, key.data))

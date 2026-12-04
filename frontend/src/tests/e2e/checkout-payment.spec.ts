@@ -9,9 +9,11 @@ import { zMyRegistrationGroupResponse } from '@repo/api/schemas'
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
 import { paymentOperationContextKey } from '#/modules/participant-session/operation-context'
+import { assembleCheckoutSnapshot } from '#/modules/registration/checkout-snapshot'
 
 // GET/POST оплаты заданы UI-фикстурами, настоящую границу сессии выполняет Next.js.
-test.use({ baseURL: 'http://localhost:3101' })
+const baseURL = process.env.CHECKOUT_BASE_URL ?? 'http://localhost:3101'
+test.use({ baseURL })
 test.setTimeout(90_000)
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
@@ -50,7 +52,7 @@ async function prepare(
         {
             name: 'eventhub-participant-session',
             value: token,
-            url: 'http://localhost:3101',
+            url: baseURL,
             httpOnly: true,
             sameSite: 'Lax',
         },
@@ -100,7 +102,6 @@ async function prepare(
     }
     const commands: Request[] = []
     let reads = 0
-    let groupReads = 0
     let reply: (
         request: Request,
     ) => Promise<{ json: unknown; status: number } | null> = async () => ({
@@ -113,11 +114,10 @@ async function prepare(
         const requestPath = new URL(request.url()).pathname
 
         if (requestPath === path && request.method() === 'GET') {
-            groupReads += 1
             await route.fulfill({ json: group })
-        } else if (requestPath === `${path}/payment-status`) {
+        } else if (requestPath === `${path}/checkout`) {
             reads += 1
-            await route.fulfill({ json: current })
+            await route.fulfill({ json: assembleCheckoutSnapshot(groupId, group.group, current) })
         } else if (requestPath === `${path}/payments` && request.method() === 'POST') {
             commands.push(request)
             const result = await reply(request)
@@ -151,14 +151,16 @@ async function prepare(
         commands,
         setAttempt,
         reads: () => reads,
-        groupReads: () => groupReads,
         reply: (value: typeof reply) => {
             reply = value
         },
         open: async () => {
-            await page.goto(`/${locale}/registration-groups/${groupId}/checkout`)
+            await page.goto(`/${locale}/event-registrations/${groupId}/checkout`)
+            await page.getByRole('button', { name: getMessages(locale).checkout.retry }).click()
             await expect(
-                page.getByRole('button', { name: getMessages(locale).checkout.pay, exact: true }),
+                page.getByRole('button', {
+                    name: new RegExp(`^${getMessages(locale).cabinet.list.pay} ·`),
+                }),
             ).toBeVisible({ timeout: 30_000 })
             await page.clock.setFixedTime(new Date('2099-12-03T10:00:00Z'))
         },
@@ -179,15 +181,17 @@ for (const locale of ['ru', 'en'] as const) {
                 commands.push(new URL(request.url()).pathname)
             }
         })
-        await page.goto(`/${locale}/cabinet/registration-groups/${groupId}`)
-        const link = page.getByRole('link', { name: labels.checkout.pay, exact: true }).first()
+        await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
+        const link = page.getByRole('link', {
+            name: `${labels.checkout.pay} · ${eventPrice(data.group.group, locale)}`,
+            exact: true,
+        })
         await expect(link).toBeVisible({ timeout: 30_000 })
         await expect(link).toHaveAttribute(
             'href',
-            `/${locale}/registration-groups/${groupId}/checkout`,
+            `/${locale}/event-registrations/${groupId}/checkout`,
         )
         expect(data.reads()).toBe(0)
-        expect(data.groupReads()).toBe(0)
 
         data.current.paymentVersion = 4
         data.current.amountMinor = 10_000
@@ -200,20 +204,24 @@ for (const locale of ['ru', 'en'] as const) {
         remainingPay.paymentVersion = 4
         remainingPay.amountMinor = 10_000
         await link.click()
-        await expect(page).toHaveURL(`/${locale}/registration-groups/${groupId}/checkout`)
+        await page.getByRole('button', { name: labels.checkout.retry }).click()
+        await expect(page).toHaveURL(`/${locale}/event-registrations/${groupId}/checkout`)
         await expect(
-            page.getByRole('button', { name: labels.checkout.pay, exact: true }),
+            page.getByRole('button', { name: new RegExp(`^${labels.cabinet.list.pay} ·`) }),
         ).toBeVisible()
         expect(data.reads()).toBe(1)
-        expect(data.groupReads()).toBe(1)
-        await expect(page.locator('time')).toHaveAttribute('datetime', deadline)
-        const participants = page.getByRole('region', { name: labels.checkout.participants })
+        await expect(
+            page
+                .getByRole('region', { name: getMessages(locale).checkout.deadline })
+                .locator('time'),
+        ).toHaveAttribute('datetime', deadline)
+        const participants = page.getByRole('list', { name: labels.checkout.participants })
         await expect(participants.getByRole('listitem')).toHaveCount(1)
         await expect(participants).toContainText(data.group.group.seats[1]!.participant.name)
         const total = page
-            .getByText(labels.checkout.total, { exact: true })
+            .getByText(labels.registration.total, { exact: true })
             .locator('..')
-            .getByRole('definition')
+            .locator('strong')
         await expect(total).toBeVisible()
         await expect(total).toHaveText(eventPrice(data.current, locale))
         expect(commands).toEqual([])
@@ -240,7 +248,9 @@ for (const locale of ['ru', 'en'] as const) {
             return { status: 201, json: result }
         })
         const labels = getMessages(locale).checkout
-        await page.getByRole('button', { name: labels.pay, exact: true }).click()
+        await page
+            .getByRole('button', { name: new RegExp(`^${getMessages(locale).cabinet.list.pay} ·`) })
+            .click()
         await expect(page).toHaveURL(gatewayUrl)
         expect(data.commands).toHaveLength(1)
         expect(data.commands[0]?.postDataJSON()).toEqual({ paymentVersion: 4 })
@@ -248,8 +258,11 @@ for (const locale of ['ru', 'en'] as const) {
         expect(data.commands[0]?.headers()['x-participant-owner-id']).toBe(ownerUserId)
         expect(data.commands[0]?.headers().authorization).toBeUndefined()
         expect(data.reads()).toBe(3)
-        await page.goto(`http://localhost:3101/${locale}/registration-groups/${groupId}/checkout`)
-        await expect(page.getByRole('button', { name: labels.continuePayment })).toBeVisible()
+        await page.goto(`${baseURL}/${locale}/event-registrations/${groupId}/checkout`)
+        await page.getByRole('button', { name: labels.retry }).click()
+        await expect(
+            page.getByRole('button', { name: new RegExp(labels.continuePayment) }),
+        ).toBeVisible()
         expect(
             await page.evaluate((key) => sessionStorage.getItem(key), paymentOperationContextKey),
         ).toBeNull()
@@ -268,7 +281,7 @@ test('recovers a lost POST across reload with the same key and version without a
         return null
     })
     await data.open()
-    await page.getByRole('button', { name: labels.pay, exact: true }).click()
+    await page.getByRole('button', { name: /^Pay ·/ }).click()
     await expect(page.getByText(labels.paymentUnknown, { exact: true })).toBeVisible()
     const original = data.commands[0]!
     expect(
@@ -281,6 +294,7 @@ test('recovers a lost POST across reload with the same key and version without a
         operations: [{ groupId, paymentVersion: 3, key: original.headers()['idempotency-key'] }],
     })
     await page.reload()
+    await page.getByRole('button', { name: labels.retry }).click()
     await expect(page.getByRole('button', { name: labels.recoverPayment })).toBeVisible()
     expect(data.commands).toHaveLength(1)
     data.reply(async () => ({ status: 200, json: attempt() }))
@@ -304,18 +318,23 @@ test('starts a new operation only explicitly after a final rejection, retaining 
         return { status: 201, json: attempt('failed') }
     })
     await data.open()
-    await page.getByRole('button', { name: labels.pay, exact: true }).click()
+    await page.getByRole('button', { name: /^Pay ·/ }).click()
     await expect(page.getByText(labels.paymentRejected, { exact: true })).toBeVisible()
     expect(data.commands).toHaveLength(1)
     await page.clock.setFixedTime(new Date('2099-12-03T10:01:00Z'))
     expect(data.commands).toHaveLength(1)
-    expect(await page.locator('time').getAttribute('datetime')).toBe(deadline)
+    expect(
+        await page
+            .getByRole('region', { name: labels.deadline })
+            .locator('time')
+            .getAttribute('datetime'),
+    ).toBe(deadline)
     data.reply(async () => {
         const result = { ...attempt(), attemptNumber: 2 }
         data.setAttempt(result)
         return { status: 201, json: result }
     })
-    await page.getByRole('button', { name: labels.retryPayment }).click()
+    await page.getByRole('button', { name: new RegExp(labels.retryPayment) }).click()
     await expect(page).toHaveURL(gatewayUrl)
     expect(data.commands).toHaveLength(2)
     expect(data.commands[1]?.headers()['idempotency-key']).not.toBe(
@@ -335,7 +354,7 @@ test('retains the original operation for 202 uncertain and never creates another
         return { status: 202, json: attempt('uncertain') }
     })
     await data.open()
-    await page.getByRole('button', { name: labels.pay, exact: true }).click()
+    await page.getByRole('button', { name: /^Pay ·/ }).click()
     await expect(page.getByRole('button', { name: labels.recoverPayment })).toBeVisible()
     await page.clock.setFixedTime(new Date('2099-12-03T10:00:03Z'))
     expect(data.commands).toHaveLength(1)
@@ -367,14 +386,19 @@ test('does not navigate on a delayed payment response after the original deadlin
         return { status: 201, json: attempt() }
     })
     await data.open()
-    await page.getByRole('button', { name: labels.pay, exact: true }).click()
+    await page.getByRole('button', { name: /^Pay ·/ }).click()
     await expect.poll(() => data.commands.length).toBe(1)
     await page.clock.setFixedTime(new Date(deadline))
     release()
     await expect(page.getByText(labels.deadlineReached, { exact: true })).toBeVisible()
-    expect(page.url()).toContain(`/registration-groups/${groupId}/checkout`)
-    await expect(page.getByRole('button', { name: labels.continuePayment })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: labels.pay, exact: true })).toHaveCount(0)
+    await expect(
+        page.getByText(getMessages('en').registration.reservationExpired, { exact: false }),
+    ).toHaveCount(0)
+    expect(page.url()).toContain(`/event-registrations/${groupId}/checkout`)
+    await expect(
+        page.getByRole('button', { name: new RegExp(labels.continuePayment) }),
+    ).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Pay ·/ })).toHaveCount(0)
     expect(data.commands).toHaveLength(1)
 })
 
@@ -384,7 +408,7 @@ test('does not submit at the deadline after the pre-payment read', async ({ cont
     await data.open()
     // Устаревший экран ещё показывает кнопку, но свежее чтение уже вернуло истёкший срок.
     data.current.holdExpiresAt = '2099-12-03T10:00:00Z'
-    await page.getByRole('button', { name: labels.pay, exact: true }).click()
+    await page.getByRole('button', { name: /^Pay ·/ }).click()
     await expect(page.getByText(labels.paymentUnavailable, { exact: true })).toBeVisible()
     expect(data.commands).toHaveLength(0)
 })
