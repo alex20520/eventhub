@@ -98,3 +98,8 @@ Symfony проверяет права при каждом защищённом �
 `backend/tests/Fixtures/identity-demo.sql`. Применить демонстрационные данные
 можно командой `docker compose -f docker-compose.yml -f docker-compose.app.yml exec -T postgres psql -U eventhub < backend/tests/Fixtures/identity-demo.sql`.
 Вход для этих адресов также требует кода из Mailpit.
+
+Для рабочих списков оператор задаёт пользователю с ролью ROLE_ORGANIZER
+поле identity_user.organizer_source_id по фактическому ID пользователя в Битриксе.
+Демо-фикстура использует ID 2 и 3. При других назначениях на стенде подставьте
+соответствующие ID. Значение уникально, NULL означает отсутствие связи.

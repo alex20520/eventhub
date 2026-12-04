@@ -7,6 +7,37 @@ nelmio_api_doc:
         openapi: 3.2.0
         components:
             schemas:
+                ManagementEvents:
+                    type: object
+                    required: [items, pagination]
+                    properties:
+                        pagination: { $ref: '#/components/schemas/EventCatalogPagination' }
+                        items:
+                            type: array
+                            items:
+                                type: object
+                                required: [eventId, title, startsAt, endsAt, timezone, published, capacity, availability, warning, features]
+                                properties:
+                                    eventId: { type: string }
+                                    title: { type: string }
+                                    startsAt: { type: string, format: date-time }
+                                    endsAt: { type: [string, 'null'], format: date-time }
+                                    timezone: { type: string }
+                                    published: { type: boolean }
+                                    capacity: { type: integer, minimum: 0 }
+                                    availability: { $ref: '#/components/schemas/EventAvailability' }
+                                    warning:
+                                        type: [object, 'null']
+                                        required: [code, capacity, occupiedSeats]
+                                        properties:
+                                            code: { type: string, enum: [capacity_conflict] }
+                                            capacity: { type: integer }
+                                            occupiedSeats: { type: integer }
+                                    features:
+                                        type: object
+                                        required: [occupancySummaryAvailable]
+                                        properties:
+                                            occupancySummaryAvailable: { type: boolean }
                 IdentityError:
                     type: object
                     required: [error]
