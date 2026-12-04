@@ -25,9 +25,8 @@ function continuationPath(segments: string[]): string | null {
     const [resource, identifier, screen] = segments
     const allowedScenario =
         (resource === 'events' && screen === 'registration') ||
-        (resource === 'registration-groups' && (screen === 'checkout' || screen === 'result')) ||
-        (resource === 'cabinet' &&
-            (identifier === 'registrations' || identifier === 'registration-groups'))
+        (resource === 'event-registrations' && (screen === 'checkout' || screen === 'result')) ||
+        (resource === 'cabinet' && identifier === 'event-registrations')
 
     if (
         segments.length !== 3 ||
@@ -100,10 +99,18 @@ export function authReturnPath(returnTo: string | string[] | undefined, locale: 
             : localizedPath(`${navigation.cabinet.href}${search}`, targetLocale)
     }
 
-    if (query !== undefined) {
-        return fallback
+    const path = continuationReturn(segments, query)
+    return path === null ? fallback : localizedPath(path, targetLocale)
+}
+
+function continuationReturn(segments: string[], query: string | undefined) {
+    const path = continuationPath(segments)
+    const paymentReturn =
+        query === 'paymentReturn=1' && path?.startsWith('/cabinet/event-registrations/')
+
+    if (path === null || (query !== undefined && !paymentReturn)) {
+        return null
     }
 
-    const path = continuationPath(segments)
-    return path === null ? fallback : localizedPath(path, targetLocale)
+    return `${path}${paymentReturn ? '?paymentReturn=1' : ''}`
 }

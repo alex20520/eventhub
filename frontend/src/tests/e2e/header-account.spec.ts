@@ -10,7 +10,7 @@ import {
 test.use({ baseURL: 'http://localhost:3101' })
 
 const sessionCookie = 'eventhub-participant-session'
-const registrationId = '019b1000-0000-7000-8000-000000000003'
+const groupId = '019b1000-0000-7000-8000-000000000004'
 
 test.describe('аккаунт в шапке', () => {
     for (const locale of ['ru', 'en'] as const) {
@@ -75,7 +75,6 @@ test.describe('аккаунт в шапке', () => {
             await expect(page).toHaveURL(`/${locale}/cabinet`)
             await expect(header.locator('nav a[aria-current="location"]')).toHaveText([
                 labels.shell.myEvents,
-                labels.shell.myEvents,
             ])
             await expect(account).toBeVisible()
         })
@@ -98,7 +97,7 @@ test.describe('аккаунт в шапке', () => {
                         sameSite: 'Lax',
                     },
                 ])
-                const target = `/${locale}/cabinet/registrations/${registrationId}`
+                const target = `/${locale}/cabinet/event-registrations/${groupId}`
                 await page.goto(target)
                 const main = page.getByRole('main')
                 await expect(main.getByText(privateTitle, { exact: true })).toBeVisible()
@@ -179,9 +178,11 @@ test.describe('аккаунт в шапке', () => {
             await page.setViewportSize({ width: 320, height: 740 })
             await page.goto(`/${locale}`)
             const header = page.getByRole('banner')
-            const login = header.getByRole('link', { name: labels.shell.signIn, exact: true })
-            await expect(login).toHaveText(labels.shell.signIn)
+            const guestMenu = header.getByRole('button', { name: labels.shell.menu, exact: true })
+            await guestMenu.click()
+            const login = page.getByRole('menuitem', { name: labels.shell.signIn, exact: true })
             await expect(login).toHaveAttribute('href', `/${locale}/auth`)
+            await page.keyboard.press('Escape')
 
             for (const width of [320, 375, 420, 421]) {
                 await page.setViewportSize({ width, height: 740 })
@@ -189,7 +190,6 @@ test.describe('аккаунт в шапке', () => {
                     header.getByRole('link', { name: 'EventHub', exact: true }),
                     header.getByRole('group', { name: labels.shell.language }),
                     header.getByRole('button', { name: labels.shell.themeToDark }),
-                    login,
                     header.getByLabel(labels.shell.menu, { exact: true }),
                 ]
                 let previousRight = 0
@@ -228,10 +228,9 @@ test.describe('аккаунт в шапке', () => {
             expect(box?.x).toBeGreaterThanOrEqual(0)
             expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320)
             await page.getByRole('menuitem', { name: labels.auth.signOut }).click()
-            await expect(login).toBeVisible()
-            await expect(login).toBeFocused()
+            await expect(guestMenu).toBeVisible()
+            await expect(guestMenu).toBeFocused()
             await expect(menu).toHaveCount(0)
-            await expect(page.getByText(labels.auth.signedOut, { exact: true })).toBeVisible()
         })
     }
 })

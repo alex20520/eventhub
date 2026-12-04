@@ -9,7 +9,7 @@ import { ParticipantSessionBoundary } from '#/modules/participant-session/partic
 
 const labels = getMessages('en')
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
-const identity = () => Response.json({ user: { id: ownerUserId } })
+const identity = () => Response.json({ user: { id: ownerUserId, email: 'person@example.test' } })
 
 function content() {
     return (
@@ -109,4 +109,15 @@ it('не восстанавливает меню и приватные данн�
         .element(screen.getByRole('button', { name: labels.shell.accountMenu }))
         .not.toBeInTheDocument()
     await expect.element(screen.getByText('Private participant')).not.toBeInTheDocument()
+})
+
+it('показывает мобильную навигацию в меню профиля и выход последним', async () => {
+    await page.viewport(390, 844)
+    vi.mocked(fetch).mockImplementation(async () => identity())
+    const screen = await render(<HeaderAccount locale="en" />)
+    await screen.getByRole('button', { name: labels.shell.accountMenu }).click()
+    const items = page.getByRole('menuitem')
+    await expect.element(items.nth(0)).toHaveTextContent(labels.shell.catalog)
+    await expect.element(items.nth(1)).toHaveTextContent(labels.shell.myEvents)
+    await expect.element(items.nth(2)).toHaveTextContent(labels.auth.signOut)
 })

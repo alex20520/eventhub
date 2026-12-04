@@ -156,6 +156,25 @@ export default defineConfig({
                         './src/tests/setup-allure-component.ts',
                     ],
                 },
+                resolve: {
+                    alias: [
+                        {
+                            find: '@/participant-actions',
+                            replacement: fileURLToPath(
+                                new URL('src/tests/mocks/participant-actions.ts', import.meta.url),
+                            ),
+                        },
+                        {
+                            find: '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions',
+                            replacement: fileURLToPath(
+                                new URL(
+                                    'src/tests/mocks/cancel-registration-action.ts',
+                                    import.meta.url,
+                                ),
+                            ),
+                        },
+                    ],
+                },
             },
         ],
         reporters: [

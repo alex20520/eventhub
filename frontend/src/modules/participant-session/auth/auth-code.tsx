@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form'
 
 import { requestParticipantEmailCode } from '#/modules/participant-session/auth/auth-email-code'
 import { createCodeSchema } from '#/modules/participant-session/auth/auth-validation'
+import { verifyEmailCodeAction } from '@/participant-actions'
 
 type ResendError =
     | { kind: 'forbidden' }
@@ -73,34 +74,16 @@ export function AuthCode({
         let message = labels.verificationUnavailable
 
         try {
-            const response = await fetch('/api/participant/sessions', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: step.email, code: value.code }),
-                cache: 'no-store',
-            })
+            const response = await verifyEmailCodeAction(step.email, value.code)
 
-            if (response.status === 201) {
-                // This is the same-origin handler's public acknowledgement,
-                // not the Identity credential response. The browser accepts
-                // its HttpOnly cookie without client code accessing a token.
-                const result: unknown = await response.json()
-
-                if (
-                    typeof result === 'object' &&
-                    result !== null &&
-                    'authenticated' in result &&
-                    result.authenticated === true
-                ) {
-                    await onVerified()
-                    return
-                }
+            if (response === 'accepted') {
+                await onVerified()
+                return
             }
 
             // Identity intentionally does not distinguish wrong, expired,
             // replaced or consumed codes. Never display upstream error text.
-            if (response.status === 401 || response.status === 422) {
+            if (response === 'invalid') {
                 message = labels.verificationError
             }
         } catch {

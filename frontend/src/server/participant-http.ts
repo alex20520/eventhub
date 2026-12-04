@@ -1,5 +1,4 @@
-import type { NextRequest } from 'next/server'
-
+import { headers } from 'next/headers'
 import { NextResponse } from 'next/server'
 
 import { clientEnvironment } from '#/env/client'
@@ -33,7 +32,11 @@ export function clearSession(response: NextResponse) {
     return response
 }
 
-export function isSameOrigin(request: NextRequest) {
+export function isSameOrigin(request: Pick<Request, 'headers'>) {
     // За TLS-терминацией границу задаёт публичный URL, а не Host или forwarded-заголовки.
     return request.headers.get('origin') === new URL(clientEnvironment.NEXT_PUBLIC_FRONT_URL).origin
+}
+
+export async function hasActionOrigin() {
+    return isSameOrigin({ headers: await headers() })
 }

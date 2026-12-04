@@ -1,5 +1,7 @@
 import type { NextRequest } from 'next/server'
 
+import type { SessionCookies } from '#/server/participant-session'
+
 import {
     zCreateRegistrationGroupBody,
     zCreateRegistrationGroupHeaderIdempotencyKey,
@@ -151,7 +153,11 @@ export async function handleRequestEmailCode(request: NextRequest) {
         return errorResponse(403, 'invalid_origin')
     }
 
-    const body = zRequestEmailCodeBody.safeParse(await readBody(request))
+    return emailCodeCommand(await readBody(request))
+}
+
+export async function emailCodeCommand(input: unknown) {
+    const body = zRequestEmailCodeBody.safeParse(input)
 
     if (!body.success) {
         return errorResponse(422, 'invalid_email')
@@ -188,7 +194,11 @@ export async function handleCreateSession(request: NextRequest) {
         return errorResponse(403, 'invalid_origin')
     }
 
-    const body = zCreateSessionBody.safeParse(await readBody(request))
+    return createSessionCommand(await readBody(request))
+}
+
+export async function createSessionCommand(input: unknown) {
+    const body = zCreateSessionBody.safeParse(input)
 
     if (!body.success) {
         return errorResponse(422, 'invalid_input')
@@ -259,8 +269,12 @@ export async function handleRevokeSession(request: NextRequest) {
         return errorResponse(403, 'invalid_origin')
     }
 
+    return revokeSessionCommand(request.cookies)
+}
+
+export async function revokeSessionCommand(store?: SessionCookies) {
     try {
-        const result = await revokeParticipantSession(request.cookies)
+        const result = await revokeParticipantSession(store)
 
         if (
             !result ||
@@ -281,24 +295,36 @@ export async function handleCreateRegistration(request: NextRequest) {
         return errorResponse(403, 'invalid_origin')
     }
 
-    const body = zCreateRegistrationGroupBody.safeParse(await readBody(request))
-    const rawKey = request.headers.get('idempotency-key')
+    return createRegistrationCommand(
+        await readBody(request),
+        request.headers.get('idempotency-key'),
+        request.headers.get(participantOwnerPreconditionHeader),
+        request.cookies,
+    )
+}
+
+export async function createRegistrationCommand(
+    input: unknown,
+    rawKey: unknown,
+    rawOwner: unknown,
+    store: SessionCookies,
+) {
+    const body = zCreateRegistrationGroupBody.safeParse(input)
     const key = zCreateRegistrationGroupHeaderIdempotencyKey.safeParse(rawKey ?? undefined)
-    const rawOwner = request.headers.get(participantOwnerPreconditionHeader)
     const owner = z.uuid().safeParse(rawOwner)
 
-    if (!body.success || !key.success || rawKey === null || rawKey.length === 0) {
+    if (!body.success || !key.success || key.data === undefined || key.data.trim() === '') {
         return errorResponse(422, 'invalid_registration_request')
     }
 
-    if (rawOwner === null || rawOwner.length === 0 || !owner.success) {
+    if (!owner.success) {
         return errorResponse(428, 'participant_owner_precondition_required')
     }
 
     try {
         // The browser identity is only a consistency precondition. Symfony
         // authenticates this captured credential for both lookup and creation.
-        const token = readParticipantSessionToken(request.cookies)
+        const token = readParticipantSessionToken(store)
 
         if (token === null) {
             return errorResponse(401, 'unauthorized')
@@ -314,11 +340,11 @@ export async function handleCreateRegistration(request: NextRequest) {
             return errorResponse(502, 'identity_unavailable')
         }
 
-        if (session.data.user.id !== rawOwner) {
+        if (session.data.user.id !== owner.data) {
             return errorResponse(409, 'participant_owner_mismatch')
         }
 
-        const result = await createParticipantRegistration(body.data, rawKey, token)
+        const result = await createParticipantRegistration(body.data, key.data, token)
 
         if (result.response?.status === 401) {
             return errorResponse(401, 'unauthorized')

@@ -1,7 +1,7 @@
 import type { ParticipantAccessBlock } from '#/modules/participant-session/operation-context'
 
 type SessionChange =
-    | { ownerUserId: string; status: 'authenticated' }
+    | { ownerUserId: string; email: string; status: 'authenticated' }
     | { status: 'loading' | ParticipantAccessBlock }
 
 const sessionChangeEvent = 'eventhub-participant-session-change'

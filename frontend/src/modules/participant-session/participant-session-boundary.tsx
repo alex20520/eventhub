@@ -4,6 +4,7 @@ import type { ReactNode, RefObject } from 'react'
 
 import type { Messages } from '#/i18n/messages'
 
+import { SessionLoading } from '#/modules/participant-session/session-loading'
 import { Button } from '@repo/core/button'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -22,6 +23,7 @@ interface ParticipantSessionBoundaryProps {
     reloadAfterVerification?: boolean
     requireVerification?: boolean
     returnPath: string
+    showSignOut?: boolean
     snapshotId?: string
 }
 
@@ -76,13 +78,14 @@ function ParticipantSessionContent({
     refreshedOwners,
     reloadAfterVerification = false,
     requireVerification = false,
+    showSignOut = true,
     returnPath,
 }: ParticipantSessionBoundaryProps & { refreshedOwners: RefObject<Set<string>> }): ReactNode {
     const { access, readSession, signOut, state } =
         useParticipantSessionController(requireVerification)
 
     if (state.status === 'loading') {
-        return loadingFallback ?? <p role="status">{labels.checkingSession}</p>
+        return loadingFallback ?? <SessionLoading label={labels.checkingSession} />
     }
 
     if (state.status === 'authenticated') {
@@ -108,15 +111,17 @@ function ParticipantSessionContent({
                             </Link>
                         </>
                     )}
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                            void signOut()
-                        }}
-                    >
-                        {labels.signOut}
-                    </Button>
+                    {showSignOut ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                void signOut()
+                            }}
+                        >
+                            {labels.signOut}
+                        </Button>
+                    ) : null}
                 </div>
             </ParticipantSessionContext>
         )

@@ -16,7 +16,7 @@ const owner = '019b1000-0000-7000-8000-000000000001'
 const otherOwner = '019b1000-0000-7000-8000-000000000002'
 
 function identity(id = owner) {
-    return Response.json({ user: { id }, expiresAt: '2099-01-01T00:00:00Z' })
+    return Response.json({ user: { id, email: `${id}@example.test` }, expiresAt: '2099-01-01T00:00:00Z' })
 }
 
 function saveContext() {
@@ -159,7 +159,7 @@ it.each([
         await screen.getByRole('textbox', { name: 'Private draft' }).fill('A private draft')
         await screen.getByRole('button', { name: 'Protected action' }).click()
 
-        await expect.element(screen.getByText(labels.checkingSession)).toBeVisible()
+        await expect.element(screen.getByRole('status', { name: labels.checkingSession })).toBeVisible()
         await expect
             .element(screen.getByRole('textbox', { name: 'Private draft' }))
             .not.toBeInTheDocument()
@@ -248,7 +248,7 @@ it('hides both old and new content until a changed server owner prop is verified
     const screen = await render(serverContent())
     await expect.element(screen.getByText('Private A')).toBeVisible()
     await screen.rerender(serverContent(otherOwner, 'Private B'))
-    await expect.element(screen.getByText(labels.checkingSession)).toBeVisible()
+    await expect.element(screen.getByRole('status', { name: labels.checkingSession })).toBeVisible()
     await expect.element(screen.getByText('Private A')).not.toBeInTheDocument()
     await expect.element(screen.getByText('Private B')).not.toBeInTheDocument()
 

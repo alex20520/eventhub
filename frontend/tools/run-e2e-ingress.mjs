@@ -22,14 +22,21 @@ const environment = {
 let server
 let proxy
 let stopping = false
+const upgradedSockets = new Set()
 
 function stop(status) {
     if (stopping) {
         return
     }
+
     stopping = true
     proxy?.close()
     proxy?.closeAllConnections()
+
+    for (const socket of upgradedSockets) {
+        socket.destroy()
+    }
+
     server?.kill('SIGTERM')
     const deadline = setTimeout(() => server?.kill('SIGKILL'), 5000)
     deadline.unref()
@@ -47,8 +54,15 @@ try {
         reservation.listen(0, '127.0.0.1', resolve)
     })
     const internalPort = reservation.address().port
-    await new Promise((resolve) => reservation.close(resolve))
-    if (stopping) process.exit(process.exitCode ?? 0)
+    await new Promise((resolve) => {
+        reservation.close(resolve)
+    })
+
+    if (stopping) {
+        // Процесс уже получил сигнал до запуска дочернего Next.
+        // oxlint-disable-next-line unicorn/no-process-exit
+        process.exit(process.exitCode ?? 0)
+    }
 
     const standalone = mode === 'standalone'
 
@@ -56,6 +70,7 @@ try {
         const prepare = spawnSync(process.execPath, ['tools/prepare-standalone.mjs'], {
             stdio: 'inherit',
         })
+
         if (prepare.status !== 0) {
             throw new Error('Could not prepare standalone assets')
         }
@@ -79,7 +94,9 @@ try {
                 ...environment,
                 HOSTNAME: '127.0.0.1',
                 PORT: String(internalPort),
-                ...(standalone ? {} : { NEXT_DIST_DIR: `.next/e2e-${mode}` }),
+                ...(standalone
+                    ? {}
+                    : { NEXT_DIST_DIR: process.env.NEXT_DIST_DIR ?? `.next/e2e-${mode}` }),
             },
             stdio: 'inherit',
         },
@@ -107,12 +124,71 @@ try {
             },
         )
         upstream.once('error', () => {
-            if (!outgoing.headersSent) outgoing.writeHead(502)
+            if (!outgoing.headersSent) {
+                outgoing.writeHead(502)
+            }
+
             outgoing.end()
         })
         incoming.once('aborted', () => upstream.destroy())
         outgoing.once('close', () => upstream.destroy())
         incoming.pipe(upstream)
+    })
+    proxy.on('upgrade', (incoming, socket, head) => {
+        if (incoming.headers.upgrade?.toLowerCase() !== 'websocket') {
+            socket.destroy()
+            return
+        }
+
+        const upstream = request({
+            hostname: '127.0.0.1',
+            port: internalPort,
+            path: incoming.url,
+            method: incoming.method,
+            headers: {
+                ...ingressHeaders(incoming.headers, incoming.socket.remoteAddress, secret),
+                connection: 'Upgrade',
+                upgrade: 'websocket',
+            },
+        })
+        upstream.once('upgrade', (response, target, targetHead) => {
+            upgradedSockets.add(socket)
+            upgradedSockets.add(target)
+            let headers = ''
+
+            for (let index = 0; index < response.rawHeaders.length; index += 2) {
+                headers += `${response.rawHeaders[index]}: ${response.rawHeaders[index + 1]}\r\n`
+            }
+
+            socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers}\r\n`)
+
+            if (head.length > 0) {
+                target.write(head)
+            }
+
+            if (targetHead.length > 0) {
+                socket.write(targetHead)
+            }
+
+            socket.once('close', () => {
+                upgradedSockets.delete(socket)
+                target.destroy()
+            })
+            target.once('close', () => {
+                upgradedSockets.delete(target)
+                socket.destroy()
+            })
+            target.once('error', () => socket.destroy())
+            socket.pipe(target).pipe(socket)
+        })
+        upstream.once('response', () => {
+            upstream.destroy()
+            socket.destroy()
+        })
+        upstream.once('error', () => socket.destroy())
+        socket.once('error', () => upstream.destroy())
+        socket.once('close', () => upstream.destroy())
+        upstream.end()
     })
     proxy.once('error', () => {
         console.error('Could not bind the test ingress loopback port')

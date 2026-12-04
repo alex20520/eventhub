@@ -1,5 +1,7 @@
 'use client'
 
+import type { ParticipantActionResult } from '#/modules/participant-session/action-result'
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -8,32 +10,16 @@ import {
     reconcileParticipantOperationOwner,
     setParticipantAccessBlock,
 } from '#/modules/participant-session/operation-context'
+import { readSessionIdentity } from '#/modules/participant-session/read-session'
 import {
     publishParticipantSession,
     subscribeParticipantSession,
 } from '#/modules/participant-session/session-sync'
+import { signOutAction } from '@/participant-actions'
 
 type SessionState =
-    | { generation: number; ownerUserId: string; status: 'authenticated' }
+    | { email: string; generation: number; ownerUserId: string; status: 'authenticated' }
     | { status: 'expired' | 'loading' | 'revokeUnconfirmed' | 'signedOut' | 'unavailable' }
-
-const sessionRequest = { credentials: 'same-origin', cache: 'no-store' } as const
-
-function sessionOwner(identity: unknown): string | null {
-    if (
-        typeof identity === 'object' &&
-        identity !== null &&
-        'user' in identity &&
-        typeof identity.user === 'object' &&
-        identity.user !== null &&
-        'id' in identity.user &&
-        typeof identity.user.id === 'string' &&
-        identity.user.id !== ''
-    ) {
-        return identity.user.id
-    }
-    return null
-}
 
 async function ownerPreconditionFailed(response: Response) {
     if (response.status !== 409 && response.status !== 428) {
@@ -73,29 +59,33 @@ export function useParticipantSessionController(requireVerification = false) {
     const revision = useRef(0)
     const verifiedOwner = useRef<string | null>(null)
     const sessionReadSequence = useRef(0)
-    const busy = useRef(false)
+    const activeOperation = useRef<Promise<undefined> | null>(null)
     const signingOut = useRef(false)
     const blocked = useRef(requireVerification)
 
-    const acceptOwner = useCallback((ownerUserId: string, afterVerification: boolean) => {
-        const ownerChanged = verifiedOwner.current !== null && verifiedOwner.current !== ownerUserId
-        const accessRestored = blocked.current
+    const acceptOwner = useCallback(
+        (ownerUserId: string, email: string, afterVerification: boolean) => {
+            const ownerChanged =
+                verifiedOwner.current !== null && verifiedOwner.current !== ownerUserId
+            const accessRestored = blocked.current
 
-        if (ownerChanged) {
-            revision.current += 1
-            clearParticipantOperationContext()
-        }
+            if (ownerChanged) {
+                revision.current += 1
+                clearParticipantOperationContext()
+            }
 
-        verifiedOwner.current = ownerUserId
-        reconcileParticipantOperationOwner(ownerUserId)
-        blocked.current = false
-        setParticipantAccessBlock(null)
-        setState({ status: 'authenticated', ownerUserId, generation: revision.current })
+            verifiedOwner.current = ownerUserId
+            reconcileParticipantOperationOwner(ownerUserId)
+            blocked.current = false
+            setParticipantAccessBlock(null)
+            setState({ status: 'authenticated', ownerUserId, email, generation: revision.current })
 
-        if (afterVerification || ownerChanged || accessRestored) {
-            publishParticipantSession({ status: 'authenticated', ownerUserId }, revision)
-        }
-    }, [])
+            if (afterVerification || ownerChanged || accessRestored) {
+                publishParticipantSession({ status: 'authenticated', ownerUserId, email }, revision)
+            }
+        },
+        [],
+    )
 
     const readSession = useCallback(
         async (afterVerification = false) => {
@@ -114,7 +104,7 @@ export function useParticipantSessionController(requireVerification = false) {
             const currentRead = ++sessionReadSequence.current
 
             try {
-                const response = await fetch('/api/participant/session', sessionRequest)
+                const identity = await readSessionIdentity()
 
                 if (
                     currentRevision !== revision.current ||
@@ -123,7 +113,7 @@ export function useParticipantSessionController(requireVerification = false) {
                     return null
                 }
 
-                if (response.status === 401) {
+                if (identity.status === 'expired') {
                     // Запоздалый GET не меняет cookie: здесь блокируется только доступ вкладки.
                     revision.current += 1
                     blocked.current = true
@@ -133,17 +123,11 @@ export function useParticipantSessionController(requireVerification = false) {
                     return null
                 }
 
-                if (response.status === 200) {
-                    const ownerUserId = sessionOwner(await response.json())
+                const { owner } = identity
 
-                    if (
-                        currentRevision === revision.current &&
-                        currentRead === sessionReadSequence.current &&
-                        ownerUserId !== null
-                    ) {
-                        acceptOwner(ownerUserId, afterVerification)
-                        return ownerUserId
-                    }
+                if (owner !== null) {
+                    acceptOwner(owner.id, owner.email, afterVerification)
+                    return owner.id
                 }
             } catch {
                 // Neither a failed read nor a client cookie proves current access.
@@ -210,11 +194,8 @@ export function useParticipantSessionController(requireVerification = false) {
         let confirmed = false
 
         try {
-            const response = await fetch('/api/participant/session', {
-                ...sessionRequest,
-                method: 'DELETE',
-            })
-            confirmed = response.status === 204 || response.status === 401
+            const result = await signOutAction()
+            confirmed = result.confirmed
         } catch {
             // The server revoke outcome is unknown; do not claim confirmation.
         } finally {
@@ -228,13 +209,29 @@ export function useParticipantSessionController(requireVerification = false) {
     }, [])
 
     const runProtected = useCallback(
-        async (ownerUserId: string, operation: () => Promise<Response>) => {
-            if (busy.current || blocked.current) {
+        async <T extends ParticipantActionResult<unknown> | Response>(
+            ownerUserId: string,
+            operation: () => Promise<T>,
+            options?: { waitForIdle: boolean },
+        ) => {
+            const currentRevision = revision.current
+
+            if (options?.waitForIdle) {
+                while (activeOperation.current) {
+                    await activeOperation.current
+                }
+            }
+
+            if (
+                activeOperation.current ||
+                blocked.current ||
+                currentRevision !== revision.current
+            ) {
                 return null
             }
 
-            busy.current = true
-            const currentRevision = revision.current
+            const lock = Promise.withResolvers<undefined>()
+            activeOperation.current = lock.promise
 
             try {
                 // Always check the server before work, including after a previous login.
@@ -250,7 +247,15 @@ export function useParticipantSessionController(requireVerification = false) {
                     return null
                 }
 
-                const ownerChanged = await ownerPreconditionFailed(response)
+                const ownerChanged =
+                    response instanceof Response
+                        ? await ownerPreconditionFailed(response)
+                        : response.kind !== 'accepted' &&
+                          [
+                              'participant_owner_mismatch',
+                              'participant_owner_precondition_required',
+                              'session_context_changed',
+                          ].includes(response.error.code)
 
                 if (currentRevision !== revision.current) {
                     return null
@@ -262,6 +267,7 @@ export function useParticipantSessionController(requireVerification = false) {
                     // Unmount old-owner PII before reconciliation, including when
                     // the next identity lookup fails. Never revoke the new owner.
                     setState({ status: 'loading' })
+                    publishParticipantSession({ status: 'loading' }, revision)
                     await readSession()
                     return null
                 }
@@ -285,16 +291,21 @@ export function useParticipantSessionController(requireVerification = false) {
                 }
                 return response
             } finally {
-                busy.current = false
+                activeOperation.current = null
+                lock.resolve(undefined)
             }
         },
         [readSession],
     )
 
     const ownerUserId = state.status === 'authenticated' ? state.ownerUserId : null
+    const email = state.status === 'authenticated' ? state.email : undefined
     const access = useMemo(
-        () => (ownerUserId === null ? null : { ownerUserId, runProtected }),
-        [ownerUserId, runProtected],
+        () =>
+            ownerUserId === null
+                ? null
+                : { ownerUserId, email, runProtected, runAction: runProtected },
+        [ownerUserId, email, runProtected],
     )
 
     return { access, readSession, signOut, state }

@@ -121,6 +121,7 @@ context до повторного чтения сессии. Он не отзы�
 | ------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `GET /api/participant/registrations`                                | `locale=ru\|en`, необязательные `period=current\|past`, `page`  |
 | `GET /api/participant/registrations/{registrationId}`               | `locale=ru\|en`                                                 |
+| `GET /api/participant/event-registrations/{groupId}`                | `locale=ru\|en`; группа автора либо только личное место         |
 | `GET /api/participant/registration-groups/{groupId}`                | `locale=ru\|en`                                                 |
 | `POST /api/participant/registrations/{registrationId}/cancellation` | Без тела; обязательный `Idempotency-Key` длиной до 200 символов |
 

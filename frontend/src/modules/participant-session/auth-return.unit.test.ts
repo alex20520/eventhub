@@ -10,11 +10,14 @@ describe('безопасный возврат в кабинет', () => {
         ['/ru/cabinet', '/ru/cabinet'],
         ['/en/cabinet?period=past&page=2', '/en/cabinet?period=past&page=2'],
         ['/cabinet?page=2147483647', '/en/cabinet?page=2147483647'],
-        ['/cabinet/registrations/seat-42', '/en/cabinet/registrations/seat-42'],
-        ['/ru/cabinet/registration-groups/group-42', '/ru/cabinet/registration-groups/group-42'],
+        ['/cabinet/event-registrations/group-42', '/en/cabinet/event-registrations/group-42'],
+        [
+            '/en/cabinet/event-registrations/group-42?paymentReturn=1',
+            '/en/cabinet/event-registrations/group-42?paymentReturn=1',
+        ],
         ['/ru/events/event-42/registration', '/ru/events/event-42/registration'],
-        ['/en/registration-groups/group-42/checkout', '/en/registration-groups/group-42/checkout'],
-        ['/en/registration-groups/group-42/result', '/en/registration-groups/group-42/result'],
+        ['/en/event-registrations/group-42/checkout', '/en/event-registrations/group-42/checkout'],
+        ['/en/event-registrations/group-42/result', '/en/event-registrations/group-42/result'],
     ])('сохраняет разрешённый путь %s', (input, expected) => {
         expect(authReturnPath(input, 'en')).toBe(expected)
     })
@@ -22,6 +25,9 @@ describe('безопасный возврат в кабинет', () => {
     it.each(
         [
             undefined,
+            '/ru/cabinet/registration-groups/group-42',
+            '/en/applications/group-42/result',
+            '/en/registration-groups/group-42/checkout',
             ['/en/cabinet', '/ru/cabinet'],
             'https://evil.example/cabinet',
             '//evil.example/cabinet',
@@ -37,15 +43,18 @@ describe('безопасный возврат в кабинет', () => {
             '/en/cabinet?page=',
             '/en/cabinet?period=past?token=secret',
             '/en/cabinet/admin',
+            '/en/cabinet/registrations/seat-42',
+            '/en/cabinet/event-registrations/group-42?paymentReturn=0',
+            '/en/cabinet/event-registrations/group-42?paymentReturn=1&paymentReturn=1',
             '/en/cabinet/registrations/seat?token=secret',
             '/en/cabinet/registrations/%2e%2e',
             '/en/cabinet/registrations/one%2ftwo',
             '/en/cabinet/registrations/one%5ctwo',
             '/en/cabinet/registrations/%252f%252fevil.example',
-            '/en/cabinet/registration-groups/a%3fb',
-            '/en/cabinet/registration-groups/a%00b',
-            '/en/cabinet/registration-groups/a%40b',
-            '/en/cabinet/registration-groups/%',
+            '/en/cabinet/event-registrations/a%3fb',
+            '/en/cabinet/event-registrations/a%00b',
+            '/en/cabinet/event-registrations/a%40b',
+            '/en/cabinet/event-registrations/%',
             '/en/events/seat/registration?success=true',
         ].map((input) => ({ input })),
     )('возвращает на главную для $input', ({ input }) => {
