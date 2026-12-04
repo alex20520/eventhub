@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
+import type { Query, QueryClient } from '@tanstack/react-query'
 
 import type { Locale } from '#/i18n/messages'
 import type { CabinetPeriod } from '#/modules/cabinet/list'
@@ -23,17 +23,21 @@ export async function invalidateRegistrationQueries(
     owner: string,
     groupId: string,
     eventId?: string,
+    registrationId?: string,
 ) {
     // Видимый checkout или кабинет перечитывает себя один раз в обработчике подтверждения.
-    return client.invalidateQueries({
-        refetchType: 'none',
-        predicate: ({ queryKey: [scope, queryOwner, resource, ...params] }) =>
-            scope === 'participant' &&
-            queryOwner === owner &&
-            (resource === 'list' ||
-                resource === 'preview' ||
-                (resource === 'booking' && (eventId === undefined || params.at(-1) === eventId)) ||
-                (['checkout', 'detail', 'payment-status'].includes(String(resource)) &&
-                    params.at(-1) === groupId)),
-    })
+    const predicate = ({ queryKey: [scope, queryOwner, resource, ...params] }: Query) =>
+        scope === 'participant' &&
+        queryOwner === owner &&
+        (resource === 'list' ||
+            (resource === 'detail' && params[0] === 'place' && params.at(-1) === registrationId) ||
+            resource === 'preview' ||
+            (resource === 'booking' && (eventId === undefined || params.at(-1) === eventId)) ||
+            (['checkout', 'detail', 'payment-status'].includes(String(resource)) &&
+                params.at(-1) === groupId))
+
+    if (registrationId !== undefined) {
+        void client.cancelQueries({ predicate })
+    }
+    return client.invalidateQueries({ predicate, refetchType: 'none' })
 }

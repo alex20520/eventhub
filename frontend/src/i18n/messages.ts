@@ -276,6 +276,9 @@ export const messages = {
             refreshFailed:
                 'Не удалось обновить записи. Показаны последние загруженные данные, они могут быть устаревшими.',
             retryRead: 'Повторить загрузку',
+            pendingFinancialRefresh:
+                'Финансовая операция ещё обрабатывается. Вы можете обновить данные вручную.',
+            readRateLimited: 'Слишком много запросов на обновление.',
             refreshing: 'Обновляем список…',
             navigation: 'Навигация кабинета',
             back: 'В кабинет',
@@ -892,6 +895,9 @@ export const messages = {
             refreshFailed:
                 'Could not refresh registrations. The last loaded data is shown and may be out of date.',
             retryRead: 'Retry loading',
+            pendingFinancialRefresh:
+                'Financial processing is still in progress. You can refresh the data manually.',
+            readRateLimited: 'Too many refresh requests.',
             refreshing: 'Refreshing list…',
             navigation: 'Account navigation',
             back: 'Back to my events',

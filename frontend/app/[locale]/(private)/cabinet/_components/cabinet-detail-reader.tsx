@@ -8,9 +8,10 @@ import type { Locale } from '#/i18n/messages'
 import { Button } from '@repo/core/button'
 import { Spinner } from '@repo/core/spinner'
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 
 import { getMessages } from '#/i18n/messages'
-import { readCabinetDetail } from '#/modules/cabinet/read-cabinet-detail'
+import { CabinetRateLimitError, readCabinetDetail } from '#/modules/cabinet/read-cabinet-detail'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
@@ -41,57 +42,127 @@ export function CabinetDetailReader(props: DetailProps) {
 function useDetailQuery({ kind, locale, paymentReturn, resourceId }: DetailProps) {
     const session = useParticipantSession()
     const { ownerUserId } = session
-    return useQuery<DetailData | null>({
+    const deadline = useRef<number | null>(null)
+    const query = useQuery<DetailData | null>({
         queryKey: participantKeys.detail(ownerUserId, kind, locale, resourceId),
         gcTime: 0,
         staleTime: 0,
         retry: false,
         refetchOnMount: (resource) => resource.state.isInvalidated,
         refetchOnReconnect: false,
-        refetchOnWindowFocus: (resource) =>
-            kind !== 'place' || (resource.state.data != null && resource.state.status !== 'error'),
-        refetchInterval: ({ state }) => {
-            const snapshot = state.data
-
-            if (!snapshot) {
+        refetchOnWindowFocus: ({ state }) => {
+            if (
+                state.error instanceof CabinetRateLimitError &&
+                (state.error.retryAt ?? 0) > Date.now()
+            ) {
                 return false
             }
 
-            const pending =
-                isPaymentProcessing(snapshot, paymentReturn) ||
-                hasPendingFinancialResult(detailSeats(snapshot))
-            return pending ? 3000 : false
+            deadline.current = null
+            return kind !== 'place' || state.data != null
         },
         queryFn: async ({ signal }) =>
             readCabinetDetail(session, { kind, locale, resourceId, signal }),
     })
+    const checking = isPaymentProcessing(query.data, paymentReturn)
+    const pending = checking || hasPendingFinancialResult(detailSeats(query.data))
+    const { fetchStatus, isError, refetch } = query
+    useEffect(() => {
+        if (!pending || isError) {
+            deadline.current = null
+            return
+        }
+
+        deadline.current ??= Date.now() + 60_000
+
+        if (fetchStatus !== 'idle' || Date.now() >= deadline.current) {
+            return
+        }
+
+        const timer = setTimeout(() => {
+            if (
+                document.visibilityState === 'visible' &&
+                deadline.current !== null &&
+                Date.now() < deadline.current
+            ) {
+                void refetch({ cancelRefetch: false })
+            }
+        }, 3000)
+        return () => clearTimeout(timer)
+    }, [pending, fetchStatus, isError, query.dataUpdatedAt, refetch])
+
+    return { query, checking, unresolved: pending }
+}
+
+function useRetryDeadline(retryAt: number | null) {
+    const [elapsedDeadline, setElapsedDeadline] = useState<number | null>(null)
+    const blocked = retryAt !== null && elapsedDeadline !== retryAt
+    useEffect(() => {
+        if (retryAt === null) {
+            return
+        }
+
+        let timer: ReturnType<typeof setTimeout>
+
+        function wake() {
+            const remaining = retryAt! - Date.now()
+
+            if (remaining > 0) {
+                timer = setTimeout(wake, Math.min(remaining, 2_147_483_647))
+            } else {
+                setElapsedDeadline(retryAt)
+            }
+        }
+
+        wake()
+        return () => clearTimeout(timer)
+    }, [retryAt])
+
+    return blocked
 }
 
 function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: DetailProps) {
     const labels = getMessages(locale).cabinet
-    const query = useDetailQuery({ kind, locale, paymentReturn, resourceId })
+    const { checking, query, unresolved } = useDetailQuery({
+        kind,
+        locale,
+        paymentReturn,
+        resourceId,
+    })
     const { data } = query
     const detailLabels = data != null && 'registration' in data ? labels.place : labels.groupDetails
     const seats = detailSeats(data)
 
-    const checking = isPaymentProcessing(data, paymentReturn)
+    const retryAt = query.error instanceof CabinetRateLimitError ? query.error.retryAt : null
+    const blocked = useRetryDeadline(retryAt)
 
     function refreshDetail() {
-        query.refetch().catch(() => undefined)
+        if (!blocked) {
+            void query.refetch({ cancelRefetch: false })
+        }
+    }
+
+    const [acceptedSnapshot, setAcceptedSnapshot] = useState<number | null>(null)
+
+    function refreshAfterCancellation() {
+        setAcceptedSnapshot(query.dataUpdatedAt)
+        void query.refetch()
     }
 
     useCabinetActionBoundary(seats, refreshDetail)
     const hasData = data != null
     const failed = query.isError || query.data === undefined
+    const readErrorLabel = hasData ? labels.refreshFailed : labels.failed
     const announcement =
         query.dataUpdatedAt > 0 && !query.isError && !query.isFetching ? detailLabels.updated : ''
 
     const allCancelled = seats.length > 0 && seats.every((seat) => seat.status === 'cancelled')
-    const refreshButton = !allCancelled && (
+    const refreshButton = (!allCancelled || unresolved || failed) && (
         <Button
             type="button"
             variant="outline"
             className="justify-self-start"
+            disabled={blocked}
             loading={query.isFetching}
             focusableWhenDisabled
             onClick={refreshDetail}
@@ -111,14 +182,28 @@ function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: Detai
     return (
         <div className="grid gap-6" aria-busy={query.isFetching}>
             {kind !== 'group' && !hasData ? <CabinetPlaceHeader locale={locale} /> : null}
-            {failed ? <p role="alert">{hasData ? labels.refreshFailed : labels.failed}</p> : null}
+            {failed && (
+                <p role="alert">
+                    {acceptedSnapshot === query.dataUpdatedAt && (
+                        <>{labels.cancellationResult.accepted} </>
+                    )}
+                    {query.error instanceof CabinetRateLimitError
+                        ? labels.readRateLimited
+                        : readErrorLabel}
+                    {blocked &&
+                        ` ${labels.cancellationResult.retryAfter} ${new Date(
+                            retryAt!,
+                        ).toLocaleString(locale)}`}
+                </p>
+            )}
+            {unresolved && <p>{labels.pendingFinancialRefresh}</p>}
             {query.data === null ? <p role="status">{labels.unavailable}</p> : null}
             <CabinetDetailContent
                 paymentNotice={paymentNotice}
                 data={data}
                 locale={locale}
                 refreshButton={refreshButton}
-                onAccepted={refreshDetail}
+                onAccepted={refreshAfterCancellation}
             />
             <p role="status" className="sr-only">
                 {announcement}
@@ -189,6 +274,9 @@ function isPaymentProcessing(data: DetailData | null | undefined, paymentReturn?
 function hasPendingFinancialResult(seats: ReturnType<typeof detailSeats>) {
     return seats.some(
         (seat) =>
+            seat.refund?.some(
+                (refund) => refund.status === 'reserved' || refund.status === 'uncertain',
+            ) ||
             seat.financial?.status === 'refund_pending' ||
             seat.financial?.status === 'awaiting_reconciliation' ||
             seat.payment?.some(

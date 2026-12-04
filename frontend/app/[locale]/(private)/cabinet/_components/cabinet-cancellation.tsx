@@ -80,6 +80,8 @@ function CancellationDialog(
             client,
             ownerUserId,
             operation.state.result.cancellation.groupId,
+            undefined,
+            props.registrationId,
         )
         props.onOpenChange(false)
         props.onAccepted?.()

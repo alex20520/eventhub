@@ -10,6 +10,7 @@ import type {
 import { zCancelRegistrationResponse, zErrorResponse } from '@repo/api/schemas'
 
 import { readCancellationRecovery } from '#/modules/cabinet/read-cancellation-recovery'
+import { retryDeadline } from '#/modules/cabinet/retry-deadline'
 import { newIdempotencyKey } from '#/modules/registration/idempotency-key'
 import { cancellationContext } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-context'
 import { cancelRegistrationAction } from '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions'
@@ -33,17 +34,6 @@ interface Snapshot {
 const safeError = zErrorResponse.shape.error
     .pick({ code: true, details: true, requestId: true })
     .partial({ details: true, requestId: true })
-
-function retryDeadline(header: string | null, fallback: number | undefined, now: number) {
-    const headerDeadline =
-        header !== null && /^\d+$/.test(header)
-            ? now + Number(header) * 1000
-            : Date.parse(header ?? '')
-    const deadline = Number.isSafeInteger(headerDeadline)
-        ? headerDeadline
-        : now + (fallback ?? 0) * 1000
-    return Number.isSafeInteger(deadline) && deadline > now ? deadline : null
-}
 
 export function createCabinetCancellation({
     locale,

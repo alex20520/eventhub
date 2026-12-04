@@ -46,6 +46,57 @@ function reader(
     )
 }
 
+it('останавливает цикл на 60-й секунде и учитывает срок 429 при ручном обновлении и фокусе', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const pending = groupData(true)
+
+    for (const seat of pending.group.seats) {
+        seat.status = 'cancelled'
+        seat.financial = { status: 'refund_pending', reason: null, payments: [], refunds: [] }
+    }
+
+    const request = vi.fn<typeof fetch>().mockImplementation(async () => Response.json(pending))
+    vi.stubGlobal('fetch', request)
+    const screen = await render(reader('ru', pending))
+    const button = screen.getByRole('button', {
+        name: getMessages('ru').cabinet.groupDetails.refresh,
+        exact: true,
+    })
+    for (let reads = 1; reads <= 19; reads++) {
+        await vi.advanceTimersByTimeAsync(3100)
+        expect(request).toHaveBeenCalledTimes(reads)
+    }
+
+    // Последнее чтение завершилось перед минутной границей. Его ответ всё ещё требует сверки.
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(request).toHaveBeenCalledTimes(19)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(request).toHaveBeenCalledTimes(19)
+
+    request.mockResolvedValueOnce(
+        Response.json(
+            { error: { code: 'rate_limited', details: { retry_after: 12 } } },
+            { status: 429 },
+        ),
+    )
+    ;(button.element() as HTMLButtonElement).click()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(screen.getByRole('alert').element().textContent).toContain(
+        getMessages('ru').cabinet.readRateLimited,
+    )
+    expect(button.element().getAttribute('aria-disabled')).toBe('true')
+    globalThis.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(11_998)
+    expect(request).toHaveBeenCalledTimes(20)
+    await vi.advanceTimersByTimeAsync(2)
+    await expect.element(button).toBeEnabled()
+    ;(button.element() as HTMLButtonElement).click()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(request).toHaveBeenCalledTimes(21)
+    expect(request.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
+    await screen.unmount()
+})
+
 describe.each(['ru', 'en'] as const)('Каноническое чтение после возврата платежа: %s', (locale) => {
     const labels = getMessages(locale)
     const { states } = labels.status
@@ -363,7 +414,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
     it.each(['open', 'refund_pending', 'awaiting_reconciliation'] as const)(
         'обновляет незавершённый финансовый итог %s даже после учёта платежа и останавливается после разрешения',
         async (state) => {
-            vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
             const initial = groupData(true)
 
             for (const seat of initial.group.seats) {
@@ -397,7 +448,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
     )
 
     it('после полной отмены скрывает ручное обновление и не опрашивает завершённые финансы', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
         const initial = groupData(true)
 
         for (const seat of initial.group.seats) {
@@ -424,7 +475,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
     })
 
     it('после полной отмены завершает ожидающий возврат и останавливает опрос без кнопки обновления', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
         const initial = groupData(true)
         const resolved = groupData(true)
 
