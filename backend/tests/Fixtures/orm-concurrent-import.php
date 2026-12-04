@@ -23,7 +23,7 @@ $response = new MockResponse(json_encode([
     'items' => [[
         'sourceId' => $argv[1],
         'sourceVersion' => (int) $argv[3],
-        'published' => true,
+        'published' => 'unpublish' !== ($argv[6] ?? null),
         'startsAt' => $argv[4] ?? '2026-12-15T18:00:00+03:00',
         'timezone' => $argv[5] ?? 'Europe/Moscow',
         'capacity' => 100,

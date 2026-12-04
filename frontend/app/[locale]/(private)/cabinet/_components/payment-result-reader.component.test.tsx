@@ -97,6 +97,47 @@ it('останавливает цикл на 60-й секунде и учиты�
     await screen.unmount()
 })
 
+it('при возврате на вкладку делает один GET и начинает новый цикл без перекрытия запросов', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const pending = groupData(true)
+    for (const seat of pending.group.seats) {
+        seat.status = 'pending_payment'
+        seat.payment = null
+    }
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    const slowRead = Promise.withResolvers<Response>()
+    const request = vi.fn<typeof fetch>()
+        .mockReturnValueOnce(slowRead.promise)
+        .mockImplementation(async () => Response.json(pending))
+    vi.stubGlobal('fetch', request)
+    const screen = await render(reader('ru', pending))
+
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(70_000)
+    expect(request).not.toHaveBeenCalled()
+
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(request).toHaveBeenCalledTimes(1)
+
+    slowRead.resolve(Response.json(pending))
+    await vi.advanceTimersByTimeAsync(1)
+    await expect.element(screen.getByRole('button', {
+        name: getMessages('ru').cabinet.groupDetails.refresh,
+        exact: true,
+    })).toBeEnabled()
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(request).toHaveBeenCalledTimes(2)
+    await screen.unmount()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
+})
+
 describe.each(['ru', 'en'] as const)('Каноническое чтение после возврата платежа: %s', (locale) => {
     const labels = getMessages(locale)
     const { states } = labels.status

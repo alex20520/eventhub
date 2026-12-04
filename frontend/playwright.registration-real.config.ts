@@ -13,7 +13,8 @@ export default defineConfig({
     fullyParallel: false,
     reporter: [['line'], ['./src/tests/registration-real/sanitized-reporter.ts']],
     testDir: './src/tests/e2e',
-    testMatch: /registration-real\.(auth|create|mail)\.spec\.ts/,
+    testMatch:
+        /(registration-real\.(auth|create|mail)|registration-checkout-accessibility|cabinet-representative|cabinet-production|cabinet-participant)\.spec\.ts/,
     timeout: 60_000,
     use: {
         ...devices['Desktop Chrome'],

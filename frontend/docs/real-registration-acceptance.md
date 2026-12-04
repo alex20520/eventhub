@@ -68,6 +68,67 @@ Compose waits at most 120 seconds for service health; HTTP readiness probes are
 also bounded to 120 seconds per service. PostgreSQL checks run both while
 delivery is paused (`pending=2`) and after delivery (`sent=2`), asserting one
 event group, one seat, two confirmation jobs, and one request key. The dedicated
-config has no fixture servers; normal Playwright projects ignore its three specs.
-It proves only the initial free creation snapshot, not a current-state Group API,
-checkout, payment, or a reopenable result route.
+config runs these specs separately from the fixture-backed projects. This runner
+verifies the initial free registration and delivery.
+
+## Checkout and keyboard acceptance
+
+Run the following from `frontend/` against a test deployment with Mailpit, a
+browser-accessible test payment gateway, and running email and payment workers.
+Select an open free event with one available seat and an open paid event with
+at least two. The run creates test identities and registrations, cancels one
+group member and confirms one payment at the test gateway.
+
+```sh
+REAL_REGISTRATION_BASE_URL=http://eventhub.127.0.0.1.nip.io:8090 \
+REAL_REGISTRATION_MAILPIT_URL=http://127.0.0.1:8025 \
+REAL_FREE_EVENT_ID='your-free-event-id' REAL_PAID_EVENT_ID='your-paid-event-id' \
+npx playwright test -c playwright.registration-real.config.ts registration-checkout-accessibility
+```
+
+## Participant cabinet after a group registration
+
+Run from `frontend/` against the test ingress with a running email worker and
+Mailpit. Choose a free event with two available seats and an open cancellation
+window. The representative and colleague use separate browser sessions and
+unique email addresses. The run leaves one confirmed seat for the representative.
+
+```sh
+REAL_REGISTRATION_BASE_URL=http://eventhub.127.0.0.1.nip.io:8090 \
+REAL_REGISTRATION_MAILPIT_URL=http://127.0.0.1:8025 \
+REAL_FREE_EVENT_ID='your-free-event-id' \
+npx playwright test -c playwright.registration-real.config.ts cabinet-participant
+```
+
+## Cabinet payment and production ingress acceptance
+
+Run the paid checkout test above and `cabinet-representative` with the same
+real-registration config, Mailpit and a paid event with two available seats
+and more than 24 hours before the start. In the first scenario the representative
+returns to checkout with one seat removed before payment. In the second the
+representative pays for both seats and cancels the colleague in the cabinet.
+The final group read must show a single successful refund for that seat’s
+share on the original payment and a confirmed seat for the payer.
+
+From the repository root, `bash scripts/run-partial-group-payment-acceptance.sh --gateway-only`
+runs the separate reconciliation cases against an isolated gateway. It exercises
+delayed and repeated notifications and independent workers competing to apply
+the same payments.
+
+For `cabinet-production`, build with `NEXT_PUBLIC_FRONT_URL` set to the HTTPS
+test ingress URL. Run the standalone server with its static assets behind the
+project nginx ingress, connected to the Symfony API, database and email worker.
+From `frontend/` run:
+
+```sh
+REAL_REGISTRATION_BASE_URL="$CABINET_HTTPS_URL" \
+REAL_REGISTRATION_MAILPIT_URL=http://127.0.0.1:8025 \
+REAL_CABINET_API_CONTAINER=eventhub-doubles-api-1 \
+npx playwright test -c playwright.registration-real.config.ts cabinet-production
+```
+
+For a local test certificate, set `REAL_CABINET_TEST_CERT_SPKI` to its base64
+SHA-256 public-key fingerprint. The scenario imports three versions of a unique
+event through Symfony, using a fixture for the Bitrix export. It checks the
+participant-facing result in both locales. Editing and publishing inside the
+Bitrix admin UI are outside this run.
