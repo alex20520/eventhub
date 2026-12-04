@@ -53,7 +53,7 @@ function EventClassification({ city, topic }: Pick<EventView, 'city' | 'topic'>)
                 item === null ? null : (
                     <span key={key} className={`
                         inline-flex min-h-6.5 w-fit max-w-full items-center rounded-full border
-                        border-transparent bg-[#20211d] px-2.25 py-1 text-xs leading-[1.35]
+                        border-transparent bg-[#20211d] px-2.25 py-1 text-2xs leading-[1.35]
                         font-extrabold wrap-anywhere text-[#fffdf8]
                     `}>
                         {item.name}

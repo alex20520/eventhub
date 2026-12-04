@@ -1,13 +1,15 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { eventFixture } from '#/tests/fixtures/catalog/event'
-import EventPage, { generateMetadata } from '@/[locale]/(public)/events/[id]/page'
+import EventPage, { generateMetadata } from '@/[locale]/(public)/events/[id]/(details)/page'
 
 const sessionCookie = vi.hoisted(() => ({ token: undefined as string | undefined }))
 
 vi.mock('server-only', () => ({}))
 vi.mock('next/headers', () => ({
+    headers: async () => new Headers({ 'x-eventhub-client-ip': '203.0.113.42' }),
     cookies: async () => ({
         get: () => (sessionCookie.token === undefined ? undefined : { value: sessionCookie.token }),
     }),
@@ -25,7 +27,11 @@ beforeEach(() => {
 
 async function renderEvent(event = eventFixture()) {
     vi.mocked(fetch).mockResolvedValue(Response.json({ schemaVersion: 1, event }))
-    return renderToStaticMarkup(await EventPage({ params: Promise.resolve({ id: 'one' }) }))
+    return renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+            {await EventPage({ params: Promise.resolve({ id: 'one' }) })}
+        </QueryClientProvider>,
+    )
 }
 
 describe('обработка ответа API на странице мероприятия', () => {
@@ -161,7 +167,10 @@ describe('обработка ответа API на странице меропр
         )
         await expect(
             generateMetadata({ params: Promise.resolve({ id: 'one' }) }),
-        ).resolves.toStrictEqual({ robots: {} })
+        ).resolves.toMatchObject({
+            title: 'Updated event title',
+            description: 'Updated event description',
+        })
     })
 
     it('показывает локальную ошибку с повтором и ID запроса для некорректной зоны', async () => {
