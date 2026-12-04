@@ -1,7 +1,7 @@
 import { createEnv } from '@t3-oss/env-nextjs'
 import { z } from 'zod'
 
-import { apiBaseUrlSchema } from './schemas'
+import { apiBaseUrlSchema, bitrixAdminUrlSchema } from './schemas'
 
 export const serverEnvironment = createEnv({
     emptyStringAsUndefined: true,
@@ -10,6 +10,7 @@ export const serverEnvironment = createEnv({
         APP_ENV: z.enum(['LOCAL', 'WORK', 'RC', 'PROD']),
         APP_NAME: z.string(),
         BACK_INTERNAL_URL: apiBaseUrlSchema,
+        BITRIX_ADMIN_URL: bitrixAdminUrlSchema.optional(),
         CI: z.enum(['true', 'false']).transform((value) => value === 'true'),
         FRONT_HOST: z.string(),
         PORT: z.string().transform(Number).pipe(z.number()),

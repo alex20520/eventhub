@@ -108,3 +108,7 @@ CI/Docker без `.env`.
 - [Mock mode](mock-mode.md)
 - [Deployment](deployment.md)
 - [Testing guidelines](testing-guidelines.md)
+
+На рабочих страницах настройка сервера `BITRIX_ADMIN_URL` задаёт адрес админки для исправления конфликта вместимости. Допустим HTTP(S)-адрес без логина, пароля, query и fragment. При пустом значении остаётся текстовая инструкция. Локальный Compose использует хост Битрикса на порту ingress (`APP_PORT`) и путь `/bitrix/admin/`.
+
+В локальном Compose значение из `frontend/.env` (или файла `EVENTHUB_FRONTEND_ENV_FILE`) имеет приоритет, включая явное `BITRIX_ADMIN_URL=` для отключения ссылки. Если переменная в этом файле отсутствует, Compose берёт её из оболочки или корневого `.env`, затем использует локальный адрес по умолчанию.

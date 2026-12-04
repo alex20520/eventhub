@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
+import { serverEnvironment } from '#/env/server'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
@@ -71,12 +72,17 @@ async function EventList({ scope, searchParams }: Props) {
                 data={
                     result.status === 'ready'
                         ? result.data
-                        : (result.status === 'unavailable'
+                        : result.status === 'unavailable'
                           ? null
-                          : undefined)
+                          : undefined
                 }
             >
-                <ManagementEventsReader scope={scope} locale={locale} page={page} />
+                <ManagementEventsReader
+                    scope={scope}
+                    locale={locale}
+                    page={page}
+                    bitrixAdminUrl={serverEnvironment.BITRIX_ADMIN_URL}
+                />
             </QuerySnapshot>
         </CabinetRouteShell>
     )

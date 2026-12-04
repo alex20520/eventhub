@@ -29,7 +29,9 @@ services:
     image: node:24.22.3-alpine
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     working_dir: /app
-    env_file: ${EVENTHUB_FRONTEND_ENV_FILE:-./frontend/.env}
+    env_file:
+      - ./infrastructure/frontend-defaults.env
+      - ${EVENTHUB_FRONTEND_ENV_FILE:-./frontend/.env}
     environment:
       NEXT_PUBLIC_FRONT_URL: ${NEXT_PUBLIC_FRONT_URL:-http://eventhub.127.0.0.1.nip.io:${APP_PORT:-8080}}
       BACK_INTERNAL_URL: http://api:8000

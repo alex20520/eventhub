@@ -23,6 +23,7 @@ export const messages = {
             refreshFailed: 'Не удалось обновить события. Показаны последние загруженные данные.',
             refresh: 'Обновить события',
             retry: 'Повторить загрузку',
+            openBitrix: 'Открыть админку Битрикса',
             available: 'Свободных мест',
             unpublished: 'Снято с публикации',
             conflict:
@@ -659,6 +660,7 @@ export const messages = {
             refreshFailed: 'Could not refresh events. Showing the last loaded data.',
             refresh: 'Refresh events',
             retry: 'Try again',
+            openBitrix: 'Open Bitrix administration',
             available: 'Available seats',
             unpublished: 'Unpublished',
             conflict:

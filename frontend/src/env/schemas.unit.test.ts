@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { apiBaseUrlSchema, bffPathSchema } from './schemas'
+import { apiBaseUrlSchema, bffPathSchema, bitrixAdminUrlSchema } from './schemas'
 
 describe('контракты URL переменных окружения', () => {
     it.each(['http://localhost:8080', 'https://backend.example.test/api'])(
@@ -31,4 +31,18 @@ describe('контракты URL переменных окружения', () =>
             expect(bffPathSchema.safeParse(value).success).toBe(false)
         },
     )
+})
+
+it('принимает только HTTP(S)-адрес админки без учётных данных, query и fragment', () => {
+    expect(bitrixAdminUrlSchema.safeParse('https://bitrix.example/bitrix/admin/').success).toBe(
+        true,
+    )
+    for (const url of [
+        'javascript:alert(1)',
+        'https://a:b@host/',
+        'https://host/?id=1',
+        'https://host/#x',
+    ]) {
+        expect(bitrixAdminUrlSchema.safeParse(url).success).toBe(false)
+    }
 })

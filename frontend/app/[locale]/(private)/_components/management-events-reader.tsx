@@ -16,10 +16,12 @@ import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 
 export function ManagementEventsReader({
+    bitrixAdminUrl,
     locale,
     page,
     scope,
 }: {
+    bitrixAdminUrl?: string
     locale: Locale
     page: number
     scope: 'admin' | 'organizer'
@@ -86,7 +88,16 @@ export function ManagementEventsReader({
                                         <p>
                                             {labels.conflict} ({event.warning.occupiedSeats} /{' '}
                                             {event.warning.capacity}). {labels.available}:{' '}
-                                            {event.availability.availableSeats}.
+                                            {event.availability.availableSeats}.{' '}
+                                            {bitrixAdminUrl && (
+                                                <a
+                                                    href={bitrixAdminUrl}
+                                                    referrerPolicy="no-referrer"
+                                                    className="underline"
+                                                >
+                                                    {labels.openBitrix}
+                                                </a>
+                                            )}
                                         </p>
                                     )}
                                 </li>

@@ -32,17 +32,30 @@ it('убирает загруженное событие после отзыва
                             startsAt: '2026-12-01T10:00:00Z',
                             timezone: 'UTC',
                             published: true,
+                            warning: { code: 'capacity_conflict', occupiedSeats: 3, capacity: 2 },
+                            availability: { availableSeats: 0 },
                         },
                     ],
                     pagination: { page: 1, pageSize: 20, totalItems: 1 },
                 }}
             >
-                <ManagementEventsReader scope="organizer" locale="ru" page={1} />
+                <ManagementEventsReader
+                    scope="organizer"
+                    locale="ru"
+                    page={1}
+                    bitrixAdminUrl="https://bitrix.example/bitrix/admin/"
+                />
             </TestQuerySnapshot>
         </ParticipantSessionContext.Provider>,
     )
     const row = page.getByRole('heading', { name: title })
     await expect.element(row).toBeVisible()
+    await expect
+        .element(page.getByRole('link', { name: labels.openBitrix }))
+        .toHaveAttribute('href', 'https://bitrix.example/bitrix/admin/')
+    await expect
+        .element(page.getByText(labels.conflict, { exact: false }))
+        .toHaveTextContent(`${labels.conflict} (3 / 2). ${labels.available}: 0. ${labels.openBitrix}`)
     await page.getByRole('button', { name: labels.refresh }).click()
     await expect.element(page.getByRole('alert')).toHaveTextContent(labels.forbidden)
     await expect.element(row).not.toBeInTheDocument()

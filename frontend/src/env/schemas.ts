@@ -11,3 +11,14 @@ export const apiBaseUrlSchema = z
     .refine((value) => !value.endsWith('/') && !value.includes('?') && !value.includes('#'), {
         error: 'API base URL must not contain a trailing slash, query, or fragment',
     })
+
+export const bitrixAdminUrlSchema = z.url({ protocol: /^https?$/ }).refine((value) => {
+    const url = URL.parse(value)
+    return (
+        url !== null &&
+        !url.username &&
+        !url.password &&
+        !value.includes('?') &&
+        !value.includes('#')
+    )
+})
