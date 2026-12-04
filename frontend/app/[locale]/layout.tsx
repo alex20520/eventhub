@@ -1,13 +1,12 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
-import Script from 'next/script'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 
 import { DocumentSettings } from '#/components/eventhub/document-settings'
 import { SiteFooter } from '#/components/eventhub/site-footer'
 import { SiteHeader } from '#/components/eventhub/site-header'
-import { themeInitScript } from '#/components/eventhub/theme'
+import { ThemeBootstrap } from '#/components/eventhub/theme-bootstrap'
 import { FormDevtoolsProvider } from '#/components/providers/form-devtools-provider'
 import { QueryProvider } from '#/components/providers/query-provider'
 import { getLocale } from '#/i18n/locale'
@@ -37,9 +36,7 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         <html lang={locale} suppressHydrationWarning>
             <body className="antialiased">
                 <DocumentSettings locale={locale} />
-                <Script id="eventhub-theme" strategy="beforeInteractive">
-                    {themeInitScript}
-                </Script>
+                <ThemeBootstrap />
                 <NuqsAdapter>
                     <QueryProvider>
                         <div className={`
