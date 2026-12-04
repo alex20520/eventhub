@@ -196,7 +196,7 @@ final class PartialGroupPaymentAcceptanceTest extends KernelTestCase
         // Сценарии независимы; очищаем только собственные buckets тестового автора и источника.
         self::getContainer()->get('limiter.registrations_author')->create($this->payerId)->reset();
         self::getContainer()->get('limiter.registrations_source')->create('127.0.0.1')->reset();
-        $this->seedEvent($event, ['capacity' => 2, 'startsAt' => (new \DateTimeImmutable('+2 hours'))->format(DATE_ATOM), 'priceAmountMinor' => 10000, 'priceCurrency' => 'RUB']);
+        $this->seedEvent($event, ['title' => $event, 'capacity' => 2, 'startsAt' => (new \DateTimeImmutable('+2 hours'))->format(DATE_ATOM), 'priceAmountMinor' => 10000, 'priceCurrency' => 'RUB']);
         $created = $this->request('POST', '/api/v1/registrations', 201, $this->payer, ['json' => ['eventId' => $event, 'participants' => [
             ['name' => 'Отменяющий коллега', 'email' => $this->memberEmail],
             ['name' => 'Остающийся коллега', 'email' => $this->survivorEmail],
@@ -359,6 +359,19 @@ final class PartialGroupPaymentAcceptanceTest extends KernelTestCase
             } while (hrtime(true) < $deadline);
             self::assertSame(2, $waiting, 'Оба независимых воркера должны ждать общей блокировки события: '.implode(' | ', array_map(static fn (Process $process): string => $process->getOutput().' '.$process->getErrorOutput(), $processes)));
             $this->db->commit();
+            // Читаем вывод обоих процессов, пока любой из них может удерживать блокировку.
+            do {
+                $active = false;
+                foreach ($processes as $process) {
+                    $process->checkTimeout();
+                    if ($process->isRunning()) {
+                        $active = true;
+                    }
+                }
+                if ($active) {
+                    usleep(20_000);
+                }
+            } while ($active);
             foreach ($processes as $process) {
                 self::assertSame(0, $process->wait(), $process->getErrorOutput());
                 self::assertStringContainsString('OK:0', $process->getOutput());
@@ -498,15 +511,15 @@ final class PartialGroupPaymentAcceptanceTest extends KernelTestCase
         $list = $this->http->request('GET', 'http://mailpit:8025/api/v1/messages?limit=100')->toArray();
         $mails = [];
         foreach ($list['messages'] as $message) {
-            if (in_array($message['Subject'], ['EventHub registration confirmed', 'EventHub group confirmation'], true)) {
+            if (in_array($message['Subject'], ['Ваше место подтверждено', 'Оплата заявки подтверждена'], true)) {
                 $mails[] = $this->http->request('GET', 'http://mailpit:8025/api/v1/message/'.$message['ID'])->toArray();
             }
         }
         foreach ($cases as $case) {
-            $confirmation = array_values(array_filter($mails, static fn (array $m): bool => str_contains($m['Text'], 'Group: '.$case['group'])));
+            $confirmation = array_values(array_filter($mails, static fn (array $m): bool => in_array('Мероприятие: '.$case['event'], preg_split('/\R/u', $m['Text']), true)));
             $expected = ($case['scenario']['all'] ?? false) ? [] : [
-                ['EventHub registration confirmed', [$this->survivorEmail]],
-                ['EventHub group confirmation', [$this->payerEmail]],
+                ['Ваше место подтверждено', [$this->survivorEmail]],
+                ['Оплата заявки подтверждена', [$this->payerEmail]],
             ];
             $actual = array_map(static fn (array $mail): array => [$mail['Subject'], array_column($mail['To'], 'Address')], $confirmation);
             sort($expected);

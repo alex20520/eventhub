@@ -27,7 +27,7 @@ trait RegistrationFixtures
     }
 
     /**
-     * @param array{capacity?: int, published?: bool, startsAt?: string, opensAt?: null|string, priceAmountMinor?: null|int, priceCurrency?: null|string, syncStatus?: string} $overrides
+     * @param array{title?: string, capacity?: int, published?: bool, startsAt?: string, opensAt?: null|string, priceAmountMinor?: null|int, priceCurrency?: null|string, syncStatus?: string} $overrides
      */
     protected function seedEvent(string $sourceId, array $overrides = []): void
     {
@@ -42,7 +42,7 @@ trait RegistrationFixtures
              ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 $sourceId,
-                'Митап',
+                $overrides['title'] ?? 'Митап',
                 '',
                 ($overrides['published'] ?? true) ? 'true' : 'false',
                 $startsAt,
@@ -59,7 +59,7 @@ trait RegistrationFixtures
         );
         $this->db->executeStatement(
             "INSERT INTO event_translation (event_id, locale, title, description) VALUES (?, 'ru', ?, '')",
-            [$sourceId, 'Митап'],
+            [$sourceId, $overrides['title'] ?? 'Митап'],
         );
     }
 
