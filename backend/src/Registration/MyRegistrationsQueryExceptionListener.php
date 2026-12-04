@@ -22,7 +22,7 @@ final class MyRegistrationsQueryExceptionListener
     #[AsEventListener(event: KernelEvents::EXCEPTION, priority: 10)]
     public function respond(ExceptionEvent $event): void
     {
-        if ('listMyRegistrations' !== $event->getRequest()->attributes->get('_route')) {
+        if (!in_array($event->getRequest()->attributes->get('_route'), ['listMyRegistrations', 'listCabinetEvents'], true)) {
             return;
         }
         $error = $event->getThrowable();

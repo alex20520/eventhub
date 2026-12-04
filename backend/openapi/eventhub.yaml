@@ -674,6 +674,100 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/{locale}/me/cabinet-events':
+    get:
+      tags:
+        - Registrations
+      summary: 'Получить страницу карточек кабинета и счётчики периодов'
+      description: 'Права определяются подтверждённым email места или авторством группы; служебные роли выдачу не расширяют. В каждом периоде автор получает одну карточку группы, участник — отдельную карточку своего места. Отменённые места образуют период cancelled, остальные относятся к past при конце события (или начале без конца) не позднее момента чтения, иначе к current. В смешанной группе карточка присутствует в каждом подходящем периоде. Счётчики и totalItems считают одинаковые карточки до пагинации. Полный состав авторских групп на странице возвращается в groups, включая отменённые и истёкшие места. Карточка представляет последнее созданное место группы в выбранном периоде; сортировка — по createdAt по убыванию, затем по registrationId по возрастанию. Все данные, включая профиль по последнему собственному месту, читаются из одного снимка с общими серверными часами.'
+      operationId: listCabinetEvents
+      parameters:
+        -
+          name: locale
+          in: path
+          description: 'Язык названия мероприятия. Допустимы только `ru` и `en`; значения по умолчанию нет.'
+          required: true
+          schema:
+            type: string
+            pattern: ru|en
+            enum:
+              - ru
+              - en
+        -
+          name: page
+          in: query
+          description: 'Номер страницы, заданный десятичными цифрами.'
+          required: false
+          schema:
+            type: integer
+            default: 1
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: page_size
+          in: query
+          description: 'Число карточек на странице, от 1 до 100. По умолчанию 20.'
+          required: false
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+            minimum: 1
+        -
+          name: period
+          in: query
+          description: 'Период мероприятий. По умолчанию `current`.'
+          required: false
+          schema:
+            type: string
+            default: current
+            enum:
+              - current
+              - past
+              - cancelled
+      responses:
+        '200':
+          description: 'Страница карточек с полными группами, профилем и счётчиками всех периодов'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CabinetEventsResponse'
+        '401':
+          description: 'Требуется действующая Bearer-сессия: `unauthorized`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Некорректные параметры списка: `invalid_registration_query`'
+          headers:
+            Cache-Control:
+              description: 'Запрет кэширования персонального ответа'
+              schema:
+                type: string
+                enum:
+                  - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   '/api/v1/{locale}/me/registrations':
     get:
       tags:
@@ -830,6 +924,54 @@ paths:
                 type: string
                 enum:
                   - no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
+  '/api/v1/{locale}/me/event-registrations/{groupId}':
+    get:
+      tags:
+        - Registrations
+      summary: 'Получить доступную проекцию записи по группе'
+      description: 'Автор получает полную группу в оболочке group; если единственное место принадлежит ему по подтверждённому email, возвращается компактная оболочка registration с личными данными и авторской оплатой. Приглашённый по подтверждённому email получает только своё место в оболочке registration: личные сведения, доли платежей и возвратов и действия своего места без состава, общих сумм и действий автора. При повторном участии выбирается действующее место, затем самое новое по created_at и ID; отменённые и истёкшие места сохраняют личный доступ. Роли не расширяют доступ. Чужой, неизвестный и неверный ID дают одинаковый 404 registration_group_not_found. Приватный API полной группы сохраняет прежний контракт.'
+      operationId: getMyEventRegistration
+      parameters:
+        -
+          name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ru|en
+            enum:
+              - ru
+              - en
+        -
+          name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Только разрешённая проекция текущего пользователя'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/MyRegistrationGroupResponse' }
+                  - { $ref: '#/components/schemas/MyRegistrationResponse' }
+        '401':
+          description: 'Требуется действующая Bearer-сессия: unauthorized'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Группа не найдена или недоступна: registration_group_not_found'
           content:
             application/json:
               schema:
@@ -1080,6 +1222,24 @@ components:
           minItems: 1
       type: object
       additionalProperties: false
+    CabinetEventsInputDTO:
+      properties:
+        page:
+          type: string
+          pattern: '^[0-9]+$'
+          default: '1'
+        page_size:
+          type: string
+          pattern: '^[0-9]+$'
+          default: '20'
+        period:
+          type: string
+          default: current
+          enum:
+            - current
+            - past
+            - cancelled
+      type: object
     MyRegistrationsInputDTO:
       properties:
         page:
@@ -1752,6 +1912,7 @@ components:
         - registrationId
         - status
         - holdExpiresAt
+        - groupId
       properties:
         registrationId:
           type: string
@@ -1766,15 +1927,22 @@ components:
             - string
             - 'null'
           format: date-time
+        groupId:
+          type: string
+          format: uuid
       type: object
       oneOf:
         -
           required:
             - registrationId
+            - groupId
             - status
             - holdExpiresAt
           properties:
             registrationId:
+              type: string
+              format: uuid
+            groupId:
               type: string
               format: uuid
             status:
@@ -1790,10 +1958,14 @@ components:
         -
           required:
             - registrationId
+            - groupId
             - status
             - holdExpiresAt
           properties:
             registrationId:
+              type: string
+              format: uuid
+            groupId:
               type: string
               format: uuid
             status:
@@ -2424,6 +2596,61 @@ components:
           description: 'Число доступных мест после проверки прав и фильтра периода, до пагинации.'
           type: integer
           minimum: 0
+      type: object
+    CabinetEventCounts:
+      required:
+        - current
+        - past
+        - cancelled
+      properties:
+        current:
+          type: integer
+          minimum: 0
+        past:
+          type: integer
+          minimum: 0
+        cancelled:
+          type: integer
+          minimum: 0
+      type: object
+    CabinetProfile:
+      required:
+        - email
+        - name
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type:
+            - string
+            - 'null'
+      type: object
+    CabinetEventsResponse:
+      required:
+        - items
+        - pagination
+        - groups
+        - counts
+        - profile
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyRegistrationItem'
+        pagination:
+          $ref: '#/components/schemas/MyRegistrationsPagination'
+        groups:
+          description: 'Полный состав авторских групп на странице, включая места из других периодов. Группы из одного места не включаются.'
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/MyRegistrationItem'
+        counts:
+          $ref: '#/components/schemas/CabinetEventCounts'
+        profile:
+          $ref: '#/components/schemas/CabinetProfile'
       type: object
     MyRegistrationsResponse:
       required:

@@ -23,6 +23,7 @@ final readonly class GetMyActiveEventRegistration
             $row['registration_id'],
             $row['status'],
             null === $row['hold_expires_at'] ? null : new \DateTimeImmutable($row['hold_expires_at'])->format(\DateTimeInterface::ATOM),
+            $row['group_id'],
         ));
     }
 }

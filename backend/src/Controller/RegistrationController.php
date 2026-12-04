@@ -11,9 +11,12 @@ use App\Registration\CreateRegistration;
 use App\Registration\Documentation\CancelRegistrationDocumentation;
 use App\Registration\Documentation\CreateRegistrationDocumentation;
 use App\Registration\Documentation\GetMyActiveEventRegistrationDocumentation;
+use App\Registration\Documentation\GetMyEventRegistrationDocumentation;
 use App\Registration\Documentation\GetMyRegistrationDocumentation;
 use App\Registration\Documentation\GetMyRegistrationGroupDocumentation;
+use App\Registration\Documentation\ListCabinetEventsDocumentation;
 use App\Registration\Documentation\ListMyRegistrationsDocumentation;
+use App\Registration\DTO\Input\CabinetEventsInputDTO;
 use App\Registration\DTO\Input\CreateRegistrationInputDTO;
 use App\Registration\DTO\Input\MyRegistrationsInputDTO;
 use App\Registration\DTO\Input\RegistrationParticipantInputDTO;
@@ -22,8 +25,10 @@ use App\Registration\DTO\Output\RegistrationOutputDTO;
 use App\Registration\Exception\CancellationRejected;
 use App\Registration\Exception\RegistrationRejected;
 use App\Registration\GetMyActiveEventRegistration;
+use App\Registration\GetMyEventRegistration;
 use App\Registration\GetMyRegistration;
 use App\Registration\GetMyRegistrationGroup;
+use App\Registration\ListCabinetEvents;
 use App\Registration\ListMyRegistrations;
 use App\Registration\ReadCancellationFinancialState;
 use App\Registration\SeatParticipant;
@@ -37,6 +42,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Serializer\Encoder\JsonDecode;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 
 final class RegistrationController extends AbstractController
 {
@@ -106,6 +112,18 @@ final class RegistrationController extends AbstractController
         return $response;
     }
 
+    #[Route('/api/v1/{locale}/me/cabinet-events', name: 'listCabinetEvents', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[ListCabinetEventsDocumentation]
+    public function cabinetEvents(
+        string $locale,
+        #[CurrentUser] Participant $user,
+        ListCabinetEvents $list,
+        #[MapQueryString(validationFailedStatusCode: 422)] CabinetEventsInputDTO $query = new CabinetEventsInputDTO(),
+    ): JsonResponse {
+        return $this->json($list->list($user, $query, $locale), context: [AbstractObjectNormalizer::PRESERVE_EMPTY_OBJECTS => true]);
+    }
+
     #[Route('/api/v1/{locale}/me/registrations', name: 'listMyRegistrations', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]
     #[IsGranted('ROLE_PARTICIPANT')]
     #[ListMyRegistrationsDocumentation]
@@ -143,6 +161,22 @@ final class RegistrationController extends AbstractController
         $response->headers->set('Cache-Control', 'no-store');
 
         return $response;
+    }
+
+    #[Route('/api/v1/{locale}/me/event-registrations/{groupId}', name: 'getMyEventRegistration', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]
+    #[IsGranted('ROLE_PARTICIPANT')]
+    #[GetMyEventRegistrationDocumentation]
+    public function showEventRegistration(
+        string $locale,
+        string $groupId,
+        #[CurrentUser] Participant $user,
+        GetMyEventRegistration $get,
+    ): JsonResponse {
+        $projection = $get->find($user, $groupId, $locale);
+
+        return null === $projection
+            ? ErrorResponse::json('registration_group_not_found', 'Группа заявок не найдена.', status: 404)
+            : $this->json($projection);
     }
 
     #[Route('/api/v1/{locale}/me/registration-groups/{groupId}', name: 'getMyRegistrationGroup', methods: ['GET'], format: 'json', requirements: ['locale' => 'ru|en'])]

@@ -74,7 +74,8 @@ final class MyActiveEventRegistrationApiTest extends WebTestCase
         $body = $this->read();
         self::assertSame(['registration'], array_keys($body));
         if ($active) {
-            self::assertSame(['registrationId', 'status', 'holdExpiresAt'], array_keys($body['registration']));
+            self::assertSame(['registrationId', 'status', 'holdExpiresAt', 'groupId'], array_keys($body['registration']));
+            self::assertSame($this->db->fetchOne('SELECT group_id FROM registration WHERE id = ?', [$seat]), $body['registration']['groupId']);
             self::assertSame($seat, $body['registration']['registrationId']);
             self::assertSame($status, $body['registration']['status']);
         } else {

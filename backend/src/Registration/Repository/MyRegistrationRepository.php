@@ -31,12 +31,12 @@ final readonly class MyRegistrationRepository
     {
     }
 
-    /** @return array{registration_id: string, status: string, hold_expires_at: ?string}|null */
+    /** @return array{registration_id: string, group_id: string, status: string, hold_expires_at: ?string}|null */
     public function ownActiveForEvent(Participant $user, string $eventId): ?array
     {
         // Авторство группы не означает участие. Истёкшую бронь исключаем без ожидания фонового обработчика.
         $row = $this->entityManager->getConnection()->fetchAssociative(
-            "SELECT id AS registration_id, status, hold_expires_at
+            "SELECT id AS registration_id, group_id, status, hold_expires_at
              FROM registration
              WHERE event_id = ? AND normalized_email = ?
                AND (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > clock_timestamp()))
@@ -46,6 +46,20 @@ final readonly class MyRegistrationRepository
         );
 
         return false === $row ? null : $row;
+    }
+
+    public function ownSeatInGroup(Participant $user, string $groupId): ?string
+    {
+        $id = $this->entityManager->getConnection()->fetchOne(
+            "SELECT id FROM registration
+             WHERE group_id = ? AND normalized_email = ?
+             ORDER BY (status = 'confirmed' OR (status = 'pending_payment' AND hold_expires_at > clock_timestamp())) DESC,
+                 created_at DESC, id DESC
+             LIMIT 1",
+            [$groupId, EmailAddress::normalize($user->email)],
+        );
+
+        return false === $id ? null : (string) $id;
     }
 
     /** @return list<Registration> */
@@ -153,6 +167,102 @@ final readonly class MyRegistrationRepository
              ORDER BY items.starts_at $direction, items.created_at $direction, items.registration_id ASC",
             [$user->id, EmailAddress::normalize($user->email), $user->id, $limit, $offset],
             [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER],
+        );
+    }
+
+    /**
+     * Пагинация по карточкам: для автора одна группа в каждом периоде, для
+     * участника отдельное место. Состав групп присоединяется после LIMIT,
+     * поэтому не дробится между страницами; счётчики используют те же карточки.
+     * Все периоды, профиль и места читаются из одного снимка и момента БД.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function cabinetPage(Participant $user, string $period, string $locale, int $limit, int $offset): array
+    {
+        $title = $this->titleExpression($locale);
+        $language = 'en' === $locale ? 'en' : 'ru';
+        $financial = CancellationFinancialRepository::projectionSql();
+        $payment = PaymentStatusRepository::projectionSql('items.group_id', 'items.read_at');
+
+        return $this->entityManager->getConnection()->fetchAllAssociative(
+            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at),
+             accessible AS MATERIALIZED (
+                SELECT seat.id AS registration_id, seat.group_id, seat.event_id, seat.normalized_email,
+                    seat.participant_email_snapshot, seat.participant_name_snapshot,
+                    seat.status, seat.price_amount_minor, seat.price_currency, seat.hold_expires_at, seat.created_at,
+                    projection.starts_at, projection.ends_at, projection.timezone, projection.published,
+                    last_reschedule.old_starts_at AS reschedule_old_starts_at,
+                    last_reschedule.new_starts_at AS reschedule_new_starts_at,
+                    last_reschedule.old_timezone AS reschedule_old_timezone,
+                    last_reschedule.new_timezone AS reschedule_new_timezone,
+                    '$language' AS locale, $title AS title,
+                    (seat_group.created_by = ?) AS is_group_author,
+                    CASE WHEN seat.status = 'cancelled' THEN 'cancelled'
+                        WHEN COALESCE(projection.ends_at, projection.starts_at) <= instant.read_at THEN 'past'
+                        ELSE 'current' END AS period,
+                    instant.read_at, instant.preview_at,
+                    CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
+                        THEN 'expired' ELSE seat.status END AS effective_status
+                FROM registration seat
+                JOIN registration_group seat_group ON seat_group.id = seat.group_id
+                JOIN event_content projection ON projection.source_id = seat.event_id
+                CROSS JOIN instant
+                LEFT JOIN event_translation ru ON ru.event_id = projection.source_id AND ru.locale = 'ru'
+                LEFT JOIN event_translation en ON en.event_id = projection.source_id AND en.locale = 'en'
+                LEFT JOIN LATERAL (
+                    SELECT fact.old_starts_at, fact.new_starts_at, fact.old_timezone, fact.new_timezone
+                    FROM event_reschedule fact
+                    WHERE fact.event_id = seat.event_id
+                    ORDER BY fact.source_version DESC
+                    LIMIT 1
+                ) last_reschedule ON true
+                WHERE seat.normalized_email = ? OR seat_group.created_by = ?
+             ),
+             ranked AS (
+                SELECT accessible.*, row_number() OVER (
+                    PARTITION BY period, is_group_author, CASE WHEN is_group_author THEN group_id ELSE registration_id END
+                    ORDER BY created_at DESC, registration_id ASC
+                ) AS position
+                FROM accessible
+             ),
+             cards AS MATERIALIZED (SELECT * FROM ranked WHERE position = 1),
+             counts AS (
+                SELECT count(*) FILTER (WHERE period = 'current') AS current_count,
+                    count(*) FILTER (WHERE period = 'past') AS past_count,
+                    count(*) FILTER (WHERE period = 'cancelled') AS cancelled_count,
+                    count(*) FILTER (WHERE period = ?) AS total_items
+                FROM cards
+             ),
+             page_cards AS MATERIALIZED (
+                SELECT * FROM cards WHERE period = ?
+                ORDER BY created_at DESC, registration_id ASC
+                LIMIT ? OFFSET ?
+             ),
+             profile AS (
+                SELECT participant_name_snapshot AS profile_name FROM accessible
+                WHERE normalized_email = ?
+                ORDER BY created_at DESC, registration_id ASC LIMIT 1
+             )
+             SELECT items.*, cards.registration_id AS card_registration_id, counts.*, profile.profile_name,
+                 finances.financial_snapshot, continuation.payment_continuation
+             FROM counts
+             LEFT JOIN page_cards cards ON true
+             LEFT JOIN accessible items ON (cards.is_group_author AND items.group_id = cards.group_id)
+                 OR (NOT cards.is_group_author AND items.registration_id = cards.registration_id)
+             LEFT JOIN profile ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(fact) AS financial_snapshot
+                FROM ($financial WHERE r.id = items.registration_id) fact
+             ) finances ON true
+             LEFT JOIN LATERAL (
+                SELECT to_jsonb(state) AS payment_continuation
+                FROM ($payment LIMIT 1) state
+                WHERE items.is_group_author
+             ) continuation ON true
+             ORDER BY cards.created_at DESC, cards.registration_id ASC, items.created_at DESC, items.registration_id ASC",
+            [$user->id, EmailAddress::normalize($user->email), $user->id, $period, $period, $limit, $offset, EmailAddress::normalize($user->email)],
+            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER, ParameterType::STRING],
         );
     }
 

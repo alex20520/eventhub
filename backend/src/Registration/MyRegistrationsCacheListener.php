@@ -18,7 +18,7 @@ final class MyRegistrationsCacheListener
     #[AsEventListener(event: KernelEvents::RESPONSE, priority: -10)]
     public function respond(ResponseEvent $event): void
     {
-        if (!in_array($event->getRequest()->attributes->get('_route'), ['listMyRegistrations', 'getMyRegistration', 'getMyRegistrationGroup', 'getMyActiveEventRegistration'], true)) {
+        if (!in_array($event->getRequest()->attributes->get('_route'), ['listCabinetEvents', 'listMyRegistrations', 'getMyRegistration', 'getMyRegistrationGroup', 'getMyEventRegistration', 'getMyActiveEventRegistration'], true)) {
             return;
         }
         $event->getResponse()->headers->set('Cache-Control', 'no-store');
