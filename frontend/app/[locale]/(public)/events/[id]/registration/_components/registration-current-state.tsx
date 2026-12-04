@@ -4,13 +4,16 @@ import type { GroupPaymentStatusResponse } from '@repo/api'
 
 import type { Messages } from '#/i18n/messages'
 
-import { zGroupPaymentStatusResponse } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
-import { QueryClient, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 
+import { PlaceStatus } from '#/components/eventhub/place-status'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
+import { readRegistrationStatus } from '#/modules/registration/read-registration-status'
+import { seatStates } from '#/modules/registration/registration-status'
 
 export function RegistrationCurrentState({
     eventId,
@@ -27,49 +30,32 @@ export function RegistrationCurrentState({
     storageUnavailable: boolean
     onStartNew: () => void
 }) {
-    const { ownerUserId, runProtected } = useParticipantSession()
-    const [client] = useState(() => new QueryClient())
-    const query = useQuery<GroupPaymentStatusResponse>(
-        {
-            queryKey: ['registration-current-state', ownerUserId, groupId],
-            retry: false,
-            networkMode: 'always',
-            gcTime: 0,
-            refetchOnWindowFocus: false,
-            queryFn: async () => {
-                const response = await runProtected(ownerUserId, async () =>
-                    fetch(
-                        `/api/participant/registration-groups/${encodeURIComponent(groupId)}/payment-status`,
-                        {
-                            method: 'GET',
-                            credentials: 'same-origin',
-                            cache: 'no-store',
-                            headers: { 'X-Participant-Owner-Id': ownerUserId },
-                        },
-                    ),
-                )
+    const session = useParticipantSession()
+    const { ownerUserId } = session
+    const query = useQuery<GroupPaymentStatusResponse>({
+        queryKey: participantKeys.paymentStatus(ownerUserId, eventId, groupId),
+        retry: false,
+        networkMode: 'always',
+        gcTime: 0,
+        refetchOnWindowFocus: false,
+        queryFn: async () => readRegistrationStatus(session, { eventId, groupId }),
+    })
+    const current = query.data ?? null
+    const startNew = useEffectEvent(onStartNew)
+    const released =
+        current !== null &&
+        current.seats.length > 0 &&
+        current.seats.every(
+            (seat) => seat.effectiveStatus === 'expired' || seat.effectiveStatus === 'cancelled',
+        )
+    useEffect(() => {
+        if (released) {
+            startNew()
+        }
+    }, [released])
 
-                if (response?.status !== 200) {
-                    throw new Error('registration_status_unavailable')
-                }
-
-                const data = zGroupPaymentStatusResponse.parse(await response.json())
-
-                if (data.groupId !== groupId || data.eventId !== eventId) {
-                    throw new Error('registration_status_mismatch')
-                }
-
-                return data
-            },
-        },
-        client,
-    )
-    const current = query.isSuccess && !query.isFetching ? query.data : null
-    const statuses = {
-        confirmed: labels.confirmed,
-        pending_payment: labels.pendingPayment,
-        expired: labels.reservationExpired,
-        cancelled: labels.cancelled,
+    if (released) {
+        return null
     }
 
     return (
@@ -84,14 +70,14 @@ export function RegistrationCurrentState({
             <p>
                 {labels.groupId}: <code>{groupId}</code>
             </p>
-            {query.isFetching ? <p>{labels.readingCurrentState}</p> : null}
+            {query.isFetching && current === null ? <p>{labels.readingCurrentState}</p> : null}
             {query.isError ? <p role="alert">{labels.currentStateUnavailable}</p> : null}
             {current !== null ? (
                 <ul className="grid gap-2">
                     {current.seats.map((seat) => (
                         <li key={seat.registrationId}>
                             {labels.seatId}: <code>{seat.registrationId}</code> ·{' '}
-                            {labels.seatStatus}: <span>{statuses[seat.effectiveStatus]}</span>
+                            <PlaceStatus state={seatStates[seat.effectiveStatus]} locale={locale} />
                         </li>
                     ))}
                 </ul>
@@ -99,7 +85,7 @@ export function RegistrationCurrentState({
             {storageUnavailable ? <p role="alert">{labels.acceptedStorageUnavailable}</p> : null}
             <Link
                 className="w-fit text-primary underline"
-                href={`/${locale}/cabinet/registration-groups/${encodeURIComponent(groupId)}`}
+                href={`/${locale}/cabinet/event-registrations/${encodeURIComponent(groupId)}`}
                 prefetch={false}
             >
                 {labels.openApplication}

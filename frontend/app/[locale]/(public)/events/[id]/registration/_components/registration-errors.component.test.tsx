@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 
 import { getMessages } from '#/i18n/messages'
 import { participantOperationContextKey } from '#/modules/participant-session/operation-context'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { nextRouterMock } from '#/tests/mocks/next-navigation'
+import { render, testSession } from '#/tests/participant-query-harness'
 import { RegistrationForm } from '@/[locale]/(public)/events/[id]/registration/_components/registration-form'
+
+vi.mock('@/[locale]/(public)/events/[id]/_components/use-own-event-booking', () => ({
+    useOwnEventBooking: () => ({ ownBooking: { status: 'none' } }),
+}))
 
 const ownerUserId = 'participant-one'
 
@@ -14,11 +19,16 @@ function registrationForm(locale: 'en' | 'ru' = 'en') {
     return (
         <ParticipantSessionContext
             value={{
-                ownerUserId,
-                runProtected: async (_owner, operation) => operation(),
+                ...testSession(ownerUserId),
+                email: 'self@example.test',
             }}
         >
-            <RegistrationForm eventId="event-42" labels={labels} />
+            <RegistrationForm
+                eventId="event-42"
+                labels={labels}
+                initialMode="group"
+                locale={locale}
+            />
         </ParticipantSessionContext>
     )
 }
@@ -48,7 +58,6 @@ async function fillTwoParticipants(
     screen: Awaited<ReturnType<typeof render>>,
     labels: ReturnType<typeof getMessages>['registration'],
 ) {
-    await screen.getByRole('radio', { name: labels.group, exact: true }).click()
     await screen.getByRole('textbox', { name: labels.name, exact: true }).fill('First')
     await screen.getByRole('textbox', { name: labels.email, exact: true }).fill('first@example.org')
     await screen.getByRole('button', { name: labels.add }).click()
@@ -106,7 +115,9 @@ it.each(['en', 'ru'] as const)(
             .first()
             .fill('corrected@example.org')
         await screen.getByRole('button', { name: labels.submit }).click()
-        await expect.element(screen.getByText('group-42', { exact: true })).toBeVisible()
+        await expect
+            .poll(() => nextRouterMock.replace)
+            .toHaveBeenCalledWith(`/${locale}/cabinet/event-registrations/group-42`)
         expect(request).toHaveBeenCalledTimes(2)
         expect(request.mock.calls[0]?.[1]?.headers).not.toStrictEqual(
             request.mock.calls[1]?.[1]?.headers,
@@ -272,27 +283,26 @@ it('keeps normalized already-registered errors on stable rows through unrelated 
     vi.stubGlobal('fetch', request)
     const screen = await render(registrationForm())
 
-    await screen.getByRole('radio', { name: labels.group, exact: true }).click()
     const names = screen.getByRole('textbox', { name: labels.name, exact: true })
     const emails = screen.getByRole('textbox', { name: labels.email, exact: true })
     await names.nth(0).fill('Unrelated')
     await emails.nth(0).fill('unrelated@example.org')
     await screen.getByRole('button', { name: labels.add }).click()
-    await names.nth(1).fill('Occupied')
-    await emails.nth(1).fill(' Person@EXAMPLE.org ')
+    await names.nth(1).fill('Another')
+    await emails.nth(1).fill('another@example.org')
     await screen.getByRole('button', { name: labels.add }).click()
-    await names.nth(2).fill('Another')
-    await emails.nth(2).fill('another@example.org')
+    await names.nth(2).fill('Occupied')
+    await emails.nth(2).fill(' Person@EXAMPLE.org ')
     await screen.getByRole('button', { name: labels.submit }).click()
 
+    await expect.element(emails.nth(2)).toHaveAccessibleDescription(labels.alreadyRegisteredField)
+    await screen.getByRole('button', { name: labels.remove.replace('{number}', '2') }).click()
+    await names.nth(0).fill('Another edited name')
+    await expect.element(emails.nth(1)).toHaveValue(' Person@EXAMPLE.org ')
     await expect.element(emails.nth(1)).toHaveAccessibleDescription(labels.alreadyRegisteredField)
-    await screen.getByRole('button', { name: labels.remove.replace('{number}', '1') }).click()
-    await names.nth(1).fill('Another edited name')
-    await expect.element(emails.nth(0)).toHaveValue(' Person@EXAMPLE.org ')
-    await expect.element(emails.nth(0)).toHaveAccessibleDescription(labels.alreadyRegisteredField)
-    await emails.nth(0).fill('corrected@example.org')
-    await expect.element(emails.nth(0)).toHaveAttribute('aria-invalid', 'false')
-    await expect.element(emails.nth(1)).toHaveValue('another@example.org')
+    await emails.nth(1).fill('corrected@example.org')
+    await expect.element(emails.nth(1)).toHaveAttribute('aria-invalid', 'false')
+    await expect.element(emails.nth(0)).toHaveValue('unrelated@example.org')
 })
 
 it('blocks a POST when local duplicate validation is active', async () => {
@@ -301,7 +311,6 @@ it('blocks a POST when local duplicate validation is active', async () => {
     vi.stubGlobal('fetch', request)
     const screen = await render(registrationForm())
 
-    await screen.getByRole('radio', { name: labels.group, exact: true }).click()
     const emails = screen.getByRole('textbox', { name: labels.email, exact: true })
     await emails.nth(0).fill('Person@example.org')
     await screen.getByRole('button', { name: labels.add }).click()
@@ -414,9 +423,10 @@ it('uses details retry_after in the live cooldown and retries the original opera
     await expect.element(screen.getByRole('button', { name: labels.retrySubmission })).toBeEnabled()
     await screen.getByRole('button', { name: labels.retrySubmission }).click()
     await expect.element(screen.getByText('group-42', { exact: true })).toBeVisible()
-    expect(request).toHaveBeenCalledTimes(2)
-    expect(request.mock.calls[0]?.[1]?.body).toBe(request.mock.calls[1]?.[1]?.body)
-    expect(request.mock.calls[0]?.[1]?.headers).toStrictEqual(request.mock.calls[1]?.[1]?.headers)
+    const submissions = request.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(submissions).toHaveLength(2)
+    expect(submissions[0]?.[1]?.body).toBe(submissions[1]?.[1]?.body)
+    expect(submissions[0]?.[1]?.headers).toStrictEqual(submissions[1]?.[1]?.headers)
 })
 
 it('renders a validated request reference without exposing arbitrary upstream text', async () => {

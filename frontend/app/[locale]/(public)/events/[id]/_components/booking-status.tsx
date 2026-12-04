@@ -7,14 +7,13 @@ import type {
 
 import { Badge } from '@repo/core/badge'
 
+import { PlaceStatus } from '#/components/eventhub/place-status'
 import { getMessages } from '#/i18n/messages'
 import {
     paymentDetail,
     paymentLabel,
     paymentTones,
     registrationDetail,
-    registrationLabel,
-    registrationTones,
 } from '#/modules/registration/registration-status'
 
 export interface BookingStatusProps {
@@ -43,9 +42,7 @@ export function BookingStatus({
                 <div className="grid gap-1.5">
                     <dt className="font-bold">{t.place}</dt>
                     <dd className="grid gap-1">
-                        <Badge variant={registrationTones[registration]}>
-                            {registrationLabel(registration, t.states)}
-                        </Badge>
+                        <PlaceStatus state={registration} locale={locale} />
                         {registrationDescription !== undefined && (
                             <p className="text-xs text-muted-foreground">
                                 {registrationDescription}

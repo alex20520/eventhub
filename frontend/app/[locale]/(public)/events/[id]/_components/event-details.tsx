@@ -3,7 +3,15 @@ import type { CSSProperties } from 'react'
 import type { Locale } from '#/i18n/messages'
 import type { EventView } from '@/[locale]/(public)/events/[id]/event-response'
 
-import { CalendarDaysIcon, ChevronRightIcon, ClockIcon, MapPinIcon } from 'lucide-react'
+import {
+    Breadcrumb,
+    BreadcrumbItem,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+} from '@repo/core/breadcrumb'
+import { CalendarDaysIcon, ClockIcon, MapPinIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
@@ -45,7 +53,7 @@ function EventClassification({ city, topic }: Pick<EventView, 'city' | 'topic'>)
                 item === null ? null : (
                     <span key={key} className={`
                         inline-flex min-h-6.5 w-fit max-w-full items-center rounded-full border
-                        border-transparent bg-[#20211d] px-2.25 py-1 text-[11px] leading-[1.35]
+                        border-transparent bg-[#20211d] px-2.25 py-1 text-xs leading-[1.35]
                         font-extrabold wrap-anywhere text-[#fffdf8]
                     `}>
                         {item.name}
@@ -91,19 +99,22 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
             pb-36
             md:pb-0
         `}>
-            <nav
-                aria-label={labels.event.breadcrumb}
-                className="mb-6 flex items-start gap-2 text-xs text-muted-foreground"
-            >
-                <Link className={`
-                    shrink-0
-                    hover:underline
-                `} href={localizedPath(navigation.catalog.href, locale)}>
-                    {labels.shell.catalog}
-                </Link>
-                <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                <span className="wrap-anywhere">{event.title}</span>
-            </nav>
+            <Breadcrumb aria-label={labels.event.breadcrumb} className="mb-6">
+                <BreadcrumbList className="items-start gap-2 text-xs">
+                    <BreadcrumbItem>
+                        <BreadcrumbLink
+                            className="hover:underline"
+                            render={<Link href={localizedPath(navigation.catalog.href, locale)} />}
+                        >
+                            {labels.shell.catalog}
+                        </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem className="min-w-0">
+                        <BreadcrumbPage className="wrap-anywhere">{event.title}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                </BreadcrumbList>
+            </Breadcrumb>
             <header
                 className={eventHeroClassName}
                 style={
@@ -186,9 +197,7 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                         bg-(--event-artwork-color) px-3 py-5 text-center
                         md:grid
                     `}>
-                        <span className="font-display text-[64px] leading-none">
-                            {dateParts.day}
-                        </span>
+                        <span className="font-display text-hero leading-none">{dateParts.day}</span>
                         <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
                             {dateParts.month}
                         </span>

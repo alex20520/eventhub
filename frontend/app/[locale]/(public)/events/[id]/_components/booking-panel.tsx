@@ -4,7 +4,9 @@ import { Button, buttonVariants } from '@repo/core/button'
 import { cn } from '@repo/core/cn'
 import Link from 'next/link'
 
+import { PlaceStatus } from '#/components/eventhub/place-status'
 import { getMessages } from '#/i18n/messages'
+import { seatStates } from '#/modules/registration/registration-status'
 
 export type BookingAvailability = 'closed' | 'free' | 'open' | 'scheduled' | 'soldOut'
 
@@ -20,14 +22,16 @@ function OwnBookingAction({ booking, locale }: { booking: OwnBooking; locale: Lo
 
     if (booking.status === 'confirmed' || booking.status === 'pending_payment') {
         return (
-            <Link
-                href={booking.href}
-                aria-label={`${booking.status === 'confirmed' ? t.registered : t.reserved}. ${t.openOwnBooking}`}
-                prefetch={false}
-                className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
-            >
-                {booking.status === 'confirmed' ? t.registered : t.reserved}
-            </Link>
+            <div className="grid justify-items-start gap-3">
+                <PlaceStatus state={seatStates[booking.status]} locale={locale} />
+                <Link
+                    href={booking.href}
+                    prefetch={false}
+                    className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+                >
+                    {getMessages(locale).registration.openApplication}
+                </Link>
+            </div>
         )
     }
 
@@ -185,7 +189,7 @@ export function BookingPanel({
             bg-card text-sm shadow-sm
         `}>
             <div className="p-[26px]">
-                <p className="mb-1 font-display text-[34px] leading-[1.2]">{priceLabel}</p>
+                <p className="mb-1 font-display text-3xl leading-[1.2]">{priceLabel}</p>
                 <p className="text-xs text-muted-foreground">
                     {availability === 'free' ? t.freeEntry : t.perPerson}
                 </p>
@@ -273,7 +277,7 @@ export function MobileBookingBar({
         `}>
             <div className="min-w-0">
                 <strong className="block text-base wrap-anywhere">{priceLabel}</strong>
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                     {available} {t.seatsLeft} {t.of} {capacity}
                 </span>
             </div>

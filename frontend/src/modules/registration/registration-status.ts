@@ -1,6 +1,28 @@
+import type { CancellationFinancial, MyRegistrationItem } from '@repo/api'
+
 import type { Messages } from '#/i18n/messages'
 
 export type RegistrationState = 'cancelled' | 'confirmed' | 'expired' | 'free' | 'pendingPayment'
+
+export const seatStates: Record<MyRegistrationItem['status'], RegistrationState> = {
+    pending_payment: 'pendingPayment',
+    confirmed: 'confirmed',
+    expired: 'expired',
+    cancelled: 'cancelled',
+}
+
+export function financialStatusLabel(status: CancellationFinancial['status'], labels: Messages) {
+    const text = labels.cabinet.place
+    const statuses: Record<CancellationFinancial['status'], string> = {
+        not_required: text.refundNotRequired,
+        awaiting_reconciliation: text.reconciliation,
+        no_refund: labels.status.states.paymentNoRefund,
+        refund_pending: labels.status.states.paymentRefundPending,
+        refunded: labels.status.states.paymentRefunded,
+        refund_failed: text.refundFailed,
+    }
+    return statuses[status]
+}
 
 export type PaymentState =
     | 'awaiting'

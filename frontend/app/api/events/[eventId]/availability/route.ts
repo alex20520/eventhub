@@ -1,7 +1,6 @@
-import { getEvent } from '@repo/api'
 import { NextResponse } from 'next/server'
 
-import { serverEnvironment } from '#/env/server'
+import { readEventAvailability } from '#/server/event-availability'
 
 const headers = { 'Cache-Control': 'no-store' }
 
@@ -14,34 +13,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
 
     try {
         const { eventId } = await params
-        const result = await getEvent({
-            path: { locale, sourceId: eventId },
-            baseUrl: serverEnvironment.BACK_INTERNAL_URL,
-            cache: 'no-store',
-            signal: AbortSignal.timeout(10_000),
-        })
-
-        if (
-            result.response?.status !== 200 ||
-            result.error !== undefined ||
-            result.data === undefined
-        ) {
-            throw new Error('event_unavailable')
-        }
-
-        const { data } = result
-
-        if (data.status === 'unpublished') {
-            throw new Error('event_unpublished')
-        }
-        return NextResponse.json(
-            {
-                availability: data.event.availability,
-                capacity: data.event.capacity,
-                free: BigInt(data.event.amountMinor) === 0n,
-            },
-            { headers },
-        )
+        return NextResponse.json(await readEventAvailability(eventId, locale), { headers })
     } catch {
         return NextResponse.json({ error: 'event_unavailable' }, { status: 502, headers })
     }

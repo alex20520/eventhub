@@ -1,13 +1,17 @@
 import type { Metadata } from 'next'
 
-import { Card, CardContent } from '@repo/core/card'
+import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
+import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
+import { participantKeys } from '#/modules/participant-session/query-keys'
+import { readInitialEventBooking } from '#/server/event-booking'
+import { loadEvent } from '@/[locale]/(public)/events/[id]/event-loader'
 import { RegistrationForm } from '@/[locale]/(public)/events/[id]/registration/_components/registration-form'
 
 export const instant = false
@@ -38,31 +42,51 @@ async function LocalizedRegistrationPage({ params, searchParams }: RegistrationP
     const labels = getMessages(locale)
     const eventPath = `/events/${encodeURIComponent(id)}`
 
+    const result = await loadEvent(id, locale)
+    const event = result && 'title' in result ? result : undefined
+    const booking = event ? await readInitialEventBooking(event) : undefined
+
     return (
-        <div className="mx-auto grid w-full max-w-3xl min-w-0 gap-6">
-            <Link className="w-fit text-primary underline" href={localizedPath(eventPath, locale)}>
-                {labels.registration.backToEvent}
+        <div className="mx-auto grid w-full max-w-[1216px] min-w-0 gap-6">
+            <Link className={`
+                inline-flex w-fit items-center gap-2 text-sm font-bold text-muted-foreground
+                hover:text-foreground
+            `} href={localizedPath(eventPath, locale)}>
+                <ArrowLeft aria-hidden="true" size={18} /> {labels.registration.backToEvent}
             </Link>
             <h1 className="font-display text-3xl">{labels.registration.title}</h1>
-            <Card className="min-w-0">
-                <CardContent className="min-w-0">
-                    <ParticipantSessionBoundary
-                        labels={labels.auth}
-                        returnPath={
-                            localizedPath(`${eventPath}/registration`, locale) +
-                            (initialMode === 'group' ? '?mode=group' : '')
+
+            <ParticipantSessionBoundary
+                showSignOut={false}
+                labels={labels.auth}
+                returnPath={
+                    localizedPath(`${eventPath}/registration`, locale) +
+                    (initialMode === 'group' ? '?mode=group' : '')
+                }
+            >
+                <QuerySnapshot
+                    queryKey={participantKeys.booking(booking?.own.owner ?? null, locale, id)}
+                    data={booking}
+                >
+                    <RegistrationForm
+                        key={`${id}:${initialMode}`}
+                        summary={
+                            event && {
+                                title: event.title,
+                                startsAt: event.startsAt,
+                                timezone: event.timezone,
+                                city: event.city?.name,
+                                amountMinor: event.amountMinor,
+                                currency: event.currency,
+                            }
                         }
-                    >
-                        <RegistrationForm
-                            key={`${id}:${initialMode}`}
-                            eventId={id}
-                            initialMode={initialMode}
-                            labels={labels.registration}
-                            locale={locale}
-                        />
-                    </ParticipantSessionBoundary>
-                </CardContent>
-            </Card>
+                        eventId={id}
+                        initialMode={initialMode}
+                        labels={labels.registration}
+                        locale={locale}
+                    />
+                </QuerySnapshot>
+            </ParticipantSessionBoundary>
         </div>
     )
 }

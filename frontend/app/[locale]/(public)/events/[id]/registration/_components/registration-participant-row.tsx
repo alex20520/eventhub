@@ -6,17 +6,9 @@ import type { FieldError, UseFormRegisterReturn, UseFormReturn } from 'react-hoo
 import type { Messages } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
-import {
-    Field,
-    FieldError as FieldErrorMessage,
-    FieldLabel,
-    FieldLegend,
-    FieldSet,
-} from '@repo/core/field'
+import { Field, FieldError as FieldErrorMessage, FieldLabel, FieldSet } from '@repo/core/field'
 import { Input } from '@repo/core/input'
 import { useId } from 'react'
-
-import { participantActionClassName } from '@/[locale]/(public)/events/[id]/registration/_components/registration-styles'
 
 /**
  * One participant row. The form owns values and validation; this component wires its two RHF fields
@@ -25,19 +17,23 @@ import { participantActionClassName } from '@/[locale]/(public)/events/[id]/regi
 export function RegistrationParticipantRow({
     disabled,
     form,
+    emailReadOnly,
     index,
     labels,
     onInputRef,
     onRemove,
     onServerErrorClear,
     participant,
+    participantCount,
     removable,
     serverEmailError,
 }: {
     disabled: boolean
+    emailReadOnly: boolean
     form: UseFormReturn<RegistrationCreateRequest>
     index: number
     labels: Messages['registration']
+    participantCount: number
     participant: { email?: string; name?: string } | undefined
     removable: boolean
     serverEmailError: string | undefined
@@ -46,6 +42,7 @@ export function RegistrationParticipantRow({
     onServerErrorClear: () => void
 }) {
     const { errors, submitCount, touchedFields } = form.formState
+    const headingId = useId()
     const number = String(index + 1)
     const namePath = `participants.${index}.name` as const
     const emailPath = `participants.${index}.email` as const
@@ -67,7 +64,10 @@ export function RegistrationParticipantRow({
             await form.trigger(namePath)
         },
     }
-    const emailField = form.register(emailPath)
+    const emailField = form.register(emailPath, {
+        deps: Array.from({ length: participantCount }, (_, i) => `participants.${i}.email` as const)
+            .filter((path) => path !== emailPath),
+    })
     const emailRegistration = {
         ...emailField,
         onChange: async (event: Parameters<typeof emailField.onChange>[0]) => {
@@ -81,12 +81,35 @@ export function RegistrationParticipantRow({
     }
 
     return (
-        <FieldSet className="min-w-0 rounded-md border border-input p-4">
-            <FieldLegend>{labels.participant.replace('{number}', number)}</FieldLegend>
-            <div className={`
-                grid min-w-0 gap-4
-                sm:grid-cols-2
-            `}>
+        <FieldSet
+            aria-labelledby={headingId}
+            className="min-w-0 gap-4 rounded-md border border-border bg-card p-4 sm:p-[22px]"
+        >
+            <div className="flex min-h-7 items-center justify-between gap-3">
+                <h3 id={headingId} className="flex items-center gap-2.5 font-bold">
+                    <span
+                        aria-hidden="true"
+                        className="grid size-7 place-items-center rounded-full bg-muted text-xs"
+                    >
+                        {number}
+                    </span>
+                    {labels.participant.replace('{number}', number)}
+                </h3>
+                {removable && (
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs text-destructive"
+                        type="button"
+                        disabled={disabled}
+                        aria-label={labels.remove.replace('{number}', number)}
+                        onClick={onRemove}
+                    >
+                        {labels.removeShort}
+                    </Button>
+                )}
+            </div>
+            <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
                 <RegistrationTextField
                     registration={nameRegistration}
                     error={showNameError ? nameError : undefined}
@@ -101,25 +124,17 @@ export function RegistrationParticipantRow({
                     registration={emailRegistration}
                     error={showEmailError ? emailError : undefined}
                     label={labels.email}
+                    readOnly={emailReadOnly}
                     autoCapitalize="none"
                     autoComplete="email"
                     inputMode="email"
                     spellCheck={false}
                     type="text"
                     aria-required="true"
-                    disabled={disabled}
+                    disabled={disabled || emailReadOnly}
                     required
                 />
             </div>
-            <Button
-                className={participantActionClassName}
-                disabled={!removable || disabled}
-                type="button"
-                variant="outline"
-                onClick={onRemove}
-            >
-                {labels.remove.replace('{number}', number)}
-            </Button>
         </FieldSet>
     )
 }
@@ -142,10 +157,16 @@ function RegistrationTextField({
 
     return (
         <Field data-invalid={hasError} data-disabled={inputProps.disabled}>
-            <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+            <FieldLabel htmlFor={inputId}>
+                {label}
+                <span aria-hidden="true" className="text-destructive">
+                    *
+                </span>
+            </FieldLabel>
             <Input
-                {...inputProps}
                 {...registration}
+                {...inputProps}
+                className="rounded-sm"
                 ref={(input) => {
                     registration.ref(input)
                     onInputRef?.(input)

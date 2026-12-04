@@ -6,10 +6,11 @@ import type { Messages } from '#/i18n/messages'
 import type { RegistrationOperationContext } from '#/modules/registration/registration-operation'
 import type { RegistrationErrorInterpretation } from '@/[locale]/(public)/events/[id]/registration/_components/registration-errors'
 
-import { zRegistrationResponse } from '@repo/api/schemas'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { clearRegistrationOperationContext } from '#/modules/participant-session/operation-context'
+import { invalidateRegistrationQueries } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { newIdempotencyKey } from '#/modules/registration/idempotency-key'
 import {
@@ -17,7 +18,8 @@ import {
     saveAcceptedRegistrationOperation,
     saveRegistrationOperationContext,
 } from '#/modules/registration/registration-operation'
-import { interpretRegistrationError } from '@/[locale]/(public)/events/[id]/registration/_components/registration-errors'
+import { interpretRegistrationFailure } from '@/[locale]/(public)/events/[id]/registration/_components/registration-errors'
+import { createRegistrationAction } from '@/participant-actions'
 
 type SubmissionState =
     | ({ error: RegistrationErrorInterpretation } & { status: 'error' })
@@ -59,24 +61,6 @@ function unknownRegistrationError(
     }
 }
 
-async function readRegistrationResponse(response: Response) {
-    try {
-        const parsed = zRegistrationResponse.safeParse(await response.json())
-        return parsed.success ? parsed.data : null
-    } catch {
-        return null
-    }
-}
-
-async function readRegistrationError(
-    response: Response,
-    labels: Messages['registration'],
-    body: RegistrationCreateRequest,
-    locale: 'en' | 'ru',
-) {
-    return interpretRegistrationError(response, labels, body.participants, locale)
-}
-
 /**
  * Submission, retry and recovery lifecycle of one registration attempt.
  *
@@ -101,6 +85,7 @@ export function useRegistrationOperation({
     onFieldError: (index: number, message: string) => void
     onRestoreForm: (body: RegistrationCreateRequest) => void
 }) {
+    const client = useQueryClient()
     const session = useParticipantSession()
     const [submission, setSubmission] = useState<SubmissionState>({ status: 'idle' })
     const [cooldownUntil, setCooldownUntil] = useState<number | null>(null)
@@ -257,23 +242,9 @@ export function useRegistrationOperation({
             activeOwner.current === requestOwner
 
         try {
-            const response = await session.runProtected(session.ownerUserId, async () => {
-                try {
-                    return await fetch('/api/participant/registrations', {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        cache: 'no-store',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Idempotency-Key': key,
-                            'X-Participant-Owner-Id': session.ownerUserId,
-                        },
-                        body: JSON.stringify(body),
-                    })
-                } catch {
-                    return new Response(null, { status: 503 })
-                }
-            })
+            const response = await session.runAction(requestOwner, async () =>
+                createRegistrationAction(body, key, requestOwner),
+            )
 
             if (!responseIsCurrent()) {
                 return
@@ -284,8 +255,15 @@ export function useRegistrationOperation({
                 return
             }
 
-            if (response.status !== 200 && response.status !== 201) {
-                const error = await readRegistrationError(response, labels, body, locale)
+            if (response.kind !== 'accepted') {
+                const error = interpretRegistrationFailure(
+                    response.status,
+                    response,
+                    response.retryAfter,
+                    labels,
+                    body.participants,
+                    locale,
+                )
 
                 if (!responseIsCurrent()) {
                     return
@@ -355,7 +333,7 @@ export function useRegistrationOperation({
                 return
             }
 
-            const result = await readRegistrationResponse(response)
+            const result = response.data
 
             if (!responseIsCurrent()) {
                 return
@@ -369,6 +347,7 @@ export function useRegistrationOperation({
                 return
             }
 
+            void invalidateRegistrationQueries(client, requestOwner, result.groupId, result.eventId)
             const storedAccepted = saveAcceptedRegistrationOperation(
                 session.ownerUserId,
                 body,
@@ -380,9 +359,13 @@ export function useRegistrationOperation({
             setSubmission({
                 status: 'success',
                 response: result,
-                httpStatus: response.status,
+                httpStatus: response.status === 201 ? 201 : 200,
                 recovered: recovered || response.status === 200,
             })
+        } catch {
+            if (responseIsCurrent()) {
+                setSubmission({ status: 'error', error: unknownRegistrationError(labels) })
+            }
         } finally {
             inFlight.current = false
         }

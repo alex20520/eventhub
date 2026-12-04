@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { eventFixture } from '#/tests/fixtures/catalog/event'
 import { EventDetails } from '@/[locale]/(public)/events/[id]/_components/event-details'
+
+vi.mock('@/[locale]/(public)/events/[id]/_components/use-own-event-booking', () => ({
+    useOwnEventBooking: () => ({ availability: null, ownBooking: { status: 'none' } }),
+}))
 
 describe('состояние записи из API', () => {
     it('открытая запись показывает точный остаток и действия', () => {

@@ -1,7 +1,10 @@
 import { connection } from 'next/server'
 
+import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
+import { participantKeys } from '#/modules/participant-session/query-keys'
+import { readInitialEventBooking } from '#/server/event-booking'
 import { EventDetails } from '@/[locale]/(public)/events/[id]/_components/event-details'
 import EventError from '@/[locale]/(public)/events/[id]/_components/event-error'
 import EventNotFound from '@/[locale]/(public)/events/[id]/_components/event-not-found'
@@ -59,5 +62,13 @@ export default async function EventPage({ params }: EventPageProps) {
         )
     }
 
-    return <EventDetails {...event} locale={locale} />
+    const initialBooking = await readInitialEventBooking(event)
+    return (
+        <QuerySnapshot
+            queryKey={participantKeys.booking(initialBooking.own.owner, locale, event.sourceId)}
+            data={initialBooking}
+        >
+            <EventDetails {...event} locale={locale} />
+        </QuerySnapshot>
+    )
 }

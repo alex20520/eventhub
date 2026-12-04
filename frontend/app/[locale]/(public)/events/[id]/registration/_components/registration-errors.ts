@@ -194,9 +194,7 @@ function unknown(
     }
 }
 
-function retryAfterFromResponse(response: Response, details: RegistrationErrorDetails) {
-    const header = response.headers.get('Retry-After')
-
+function retryAfterFromResponse(header: string | null, details: RegistrationErrorDetails) {
     if (header !== null && /^\d+$/.test(header)) {
         const value = Number(header)
 
@@ -222,6 +220,24 @@ export async function interpretRegistrationError(
         return unknown(labels)
     }
 
+    return interpretRegistrationFailure(
+        response.status,
+        payload,
+        response.headers.get('Retry-After'),
+        labels,
+        participants,
+        locale,
+    )
+}
+
+export function interpretRegistrationFailure(
+    status: number,
+    payload: unknown,
+    retryAfterHeader: string | null,
+    labels: Messages['registration'],
+    participants: readonly { email: string }[],
+    locale: Locale,
+): RegistrationErrorInterpretation {
     if (!isRecord(payload) || !isRecord(payload.error)) {
         return unknown(labels)
     }
@@ -229,7 +245,7 @@ export async function interpretRegistrationError(
     const code = readCode(payload.error)
     const requestId = readRequestId(payload.error.requestId)
 
-    if (code === null || expectedStatus[code] !== response.status) {
+    if (code === null || expectedStatus[code] !== status) {
         return unknown(labels, requestId)
     }
 
@@ -334,7 +350,7 @@ export async function interpretRegistrationError(
             }
         }
         case 'rate_limited': {
-            const retryAfter = retryAfterFromResponse(response, details)
+            const retryAfter = retryAfterFromResponse(retryAfterHeader, details)
             return {
                 code,
                 disposition: 'rate-limited',

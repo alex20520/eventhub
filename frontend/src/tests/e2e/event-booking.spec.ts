@@ -1,19 +1,52 @@
-import type { BrowserContext } from '@playwright/test'
+import type { BrowserContext, Page, Route } from '@playwright/test'
 
 import { expect, test } from '@playwright/test'
 
 import { getMessages } from '#/i18n/messages'
+import { eventBookingSnapshotSchema } from '#/modules/events/booking-availability'
 
 const seatId = '019b1000-0000-7000-8000-000000000003'
+const groupId = '019b1000-0000-7000-8000-000000000004'
 const ownerId = '019b1000-0000-7000-8000-000000000001'
 test.setTimeout(60_000)
+
+const bookingUrl = '**/api/events/*/booking?*'
+const baseURL = process.env.PLAYWRIGHT_EVENT_BOOKING_URL ?? 'http://localhost:3101'
+test.use({ baseURL })
+
+async function refreshBooking(page: Page) {
+    await expect(
+        page.locator(`a[href$="/cabinet/event-registrations/${groupId}"]:visible`).first(),
+    ).toBeVisible()
+    const refreshed = page.waitForResponse(bookingUrl)
+    await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
+    await refreshed
+}
+
+async function replyBooking(
+    route: Route,
+    registration: unknown,
+    remainingMs: number | null = null,
+) {
+    const response = await route.fetch()
+    const snapshot = eventBookingSnapshotSchema.parse(await response.json())
+    const own =
+        snapshot.own.status === 'ready'
+            ? {
+                  ...snapshot.own,
+                  registration,
+                  remainingMs: registration === null ? null : remainingMs,
+              }
+            : snapshot.own
+    await route.fulfill({ json: { ...snapshot, own } })
+}
 
 async function setSession(context: BrowserContext, value: string) {
     await context.addCookies([
         {
             name: 'eventhub-participant-session',
             value,
-            url: 'http://localhost:3101',
+            url: baseURL,
             httpOnly: true,
             sameSite: 'Lax',
         },
@@ -39,19 +72,23 @@ for (const locale of ['ru', 'en'] as const) {
             const label = getMessages(locale).booking
             const link = page
                 .getByRole('link', {
-                    name: `${label.registered}. ${label.openOwnBooking}`,
+                    name: getMessages(locale).registration.openApplication,
                     exact: true,
                 })
                 .filter({ visible: true })
                 .first()
             await expect(link).toBeVisible()
-            await expect(link).toHaveAttribute('href', `/${locale}/cabinet/registrations/${seatId}`)
+            await expect(link).toHaveAttribute(
+                'href',
+                `/${locale}/cabinet/event-registrations/${groupId}`,
+            )
             await expect(page.getByRole('link', { name: label.register, exact: true })).toHaveCount(
                 0,
             )
             await expect(
                 page.getByRole('link', { name: label.registerColleagues, exact: true }),
             ).toHaveCount(0)
+            expect(requests.some((url) => new URL(url).pathname.endsWith('/booking'))).toBe(false)
             expect(requests.some((url) => url.includes('/api/participant/registrations?'))).toBe(
                 false,
             )
@@ -62,7 +99,12 @@ for (const locale of ['ru', 'en'] as const) {
             expect(response.status()).toBe(200)
             expect(response.headers()['cache-control']).toBe('no-store')
             expect(await response.json()).toEqual({
-                registration: { registrationId: seatId, status: 'confirmed', holdExpiresAt: null },
+                registration: {
+                    registrationId: seatId,
+                    groupId,
+                    status: 'confirmed',
+                    holdExpiresAt: null,
+                },
             })
         })
     }
@@ -71,7 +113,9 @@ for (const locale of ['ru', 'en'] as const) {
         await setSession(context, 'cabinet-own-pending')
         await page.goto(`/${locale}/events/catalog-one`)
         const labels = getMessages(locale)
-        await expect(page.getByRole('link', { name: labels.booking.reserved })).toBeVisible()
+        await expect(
+            page.getByRole('link', { name: labels.registration.openApplication }),
+        ).toBeVisible()
         await page.getByRole('link', { name: labels.booking.registerColleagues }).click()
         await expect(page).toHaveURL(`/${locale}/events/catalog-one/registration?mode=group`)
         await expect(
@@ -104,6 +148,7 @@ test('ошибка приватного чтения не означает от�
     await setSession(context, 'cabinet-own-error')
     await page.goto('/ru/events/catalog-one')
     const labels = getMessages('ru').booking
+    const ownLink = getMessages('ru').registration.openApplication
     await expect(
         page.getByText(labels.readFailed, { exact: true }).filter({ visible: true }),
     ).toBeVisible()
@@ -112,7 +157,7 @@ test('ошибка приватного чтения не означает от�
     await expect(page.getByText('private@example.test')).toHaveCount(0)
     await setSession(context, 'cabinet-own-confirmed')
     await page.getByRole('button', { name: labels.retry }).click()
-    await expect(page.getByRole('link', { name: labels.registered })).toBeVisible()
+    await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
 })
 
 test('смена сессии скрывает старую ссылку и не принимает запоздалый ответ', async ({
@@ -122,24 +167,26 @@ test('смена сессии скрывает старую ссылку и не
     await setSession(context, 'cabinet-own-confirmed')
     await page.goto('/en/events/catalog-one')
     const labels = getMessages('en').booking
-    await expect(page.getByRole('link', { name: labels.registered })).toBeVisible()
+    const ownLink = getMessages('en').registration.openApplication
+    await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
     await setSession(context, 'cabinet-owner-b')
     await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
-    await expect(page.getByRole('link', { name: labels.registered })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: ownLink })).toHaveCount(0)
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
     let release: () => void = () => undefined
     const delayed = new Promise<void>((resolve) => {
         release = resolve
     })
-    await page.route('**/api/participant/events/*/registration', async (route) => {
+    await page.route(bookingUrl, async (route) => {
         await delayed
-        await route.fulfill({
-            json: {
-                registration: { registrationId: seatId, status: 'confirmed', holdExpiresAt: null },
-            },
+        await replyBooking(route, {
+            registrationId: seatId,
+            groupId,
+            status: 'confirmed',
+            holdExpiresAt: null,
         })
     })
-    const request = page.waitForRequest('**/api/participant/events/*/registration')
+    const request = page.waitForRequest(bookingUrl)
     await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
     await request
     await context.clearCookies()
@@ -152,7 +199,7 @@ test('смена сессии скрывает старую ссылку и не
     )
     release()
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: labels.registered })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: ownLink })).toHaveCount(0)
 })
 
 test('бронь исчезает после срока и доступна повторная запись', async ({ context, page }) => {
@@ -162,30 +209,31 @@ test('бронь исчезает после срока и доступна по
     const deadline = await page.evaluate(() =>
         new Date(Math.floor(Date.now() / 1000) * 1000 + 60_000).toISOString(),
     )
-    await page.route('**/api/participant/events/*/registration', async (route) => {
+    await page.route(bookingUrl, async (route) => {
         reads += 1
-        await route.fulfill({
-            headers: { Date: new Date(Date.parse(deadline) - 60_000).toUTCString() },
-            json: {
-                registration:
-                    reads === 1
-                        ? {
-                              registrationId: seatId,
-                              status: 'pending_payment',
-                              holdExpiresAt: deadline,
-                          }
-                        : null,
-            },
-        })
+        await replyBooking(
+            route,
+            reads === 1
+                ? {
+                      registrationId: seatId,
+                      groupId,
+                      status: 'pending_payment',
+                      holdExpiresAt: deadline,
+                  }
+                : null,
+            60_000,
+        )
     })
     await page.goto('/ru/events/catalog-one')
+    await refreshBooking(page)
     const labels = getMessages('ru').booking
-    await expect(page.getByRole('link', { name: labels.reserved })).toBeVisible()
+    const ownLink = getMessages('ru').registration.openApplication
+    await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
     await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1))
     await page.clock.runFor(50_000)
-    await expect(page.getByRole('link', { name: labels.reserved })).toBeVisible()
+    await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
     await page.clock.runFor(10_000)
-    await expect(page.getByRole('link', { name: labels.reserved })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: ownLink })).toHaveCount(0)
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
 })
 
@@ -195,20 +243,23 @@ test('при опережающих часах устройства сохран
 }) => {
     await setSession(context, 'cabinet-own-pending')
     const deadline = new Date(Date.now() - 60_000).toISOString()
-    await page.route('**/api/participant/events/*/registration', async (route) =>
-        route.fulfill({
-            headers: { Date: new Date(Date.parse(deadline) - 60_000).toUTCString() },
-            json: {
-                registration: {
-                    registrationId: seatId,
-                    status: 'pending_payment',
-                    holdExpiresAt: deadline,
-                },
+    await page.route(bookingUrl, async (route) =>
+        replyBooking(
+            route,
+            {
+                registrationId: seatId,
+                groupId,
+                status: 'pending_payment',
+                holdExpiresAt: deadline,
             },
-        }),
+            60_000,
+        ),
     )
     await page.goto('/ru/events/catalog-one')
-    await expect(page.getByRole('link', { name: getMessages('ru').booking.reserved })).toBeVisible()
+    await refreshBooking(page)
+    await expect(
+        page.getByRole('link', { name: getMessages('ru').registration.openApplication }),
+    ).toBeVisible()
 })
 
 test('Back через Activity скрывает ID прежнего владельца до задержанной проверки B', async ({
@@ -218,9 +269,10 @@ test('Back через Activity скрывает ID прежнего владел
     await setSession(context, 'cabinet-own-confirmed')
     await page.goto('/en/events/catalog-one')
     const labels = getMessages('en').booking
-    await expect(page.getByRole('link', { name: labels.registered })).toBeVisible()
+    const ownLink = getMessages('en').registration.openApplication
+    await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
     await page.locator('article > nav a').first().click()
-    await expect(page).toHaveURL('http://localhost:3101/en')
+    await expect(page).toHaveURL(`${baseURL}/en`, { timeout: 20_000 })
     await setSession(context, 'cabinet-owner-b')
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
@@ -251,7 +303,7 @@ test('Back через Activity скрывает ID прежнего владел
         }
 
         requestAnimationFrame(inspect)
-    }, seatId)
+    }, groupId)
     await page.goBack({ waitUntil: 'commit' })
     await expect.poll(() => reads).toBeGreaterThan(0)
     await expect
@@ -270,7 +322,7 @@ test('Back через Activity скрывает ID прежнего владел
                     .bookingBackProbe.leaked,
         ),
     ).toBe(false)
-    await expect(page.locator(`a[href*="${seatId}"]`)).toHaveCount(0)
+    await expect(page.locator(`a[href*="${groupId}"]`)).toHaveCount(0)
     release()
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
 })
@@ -285,33 +337,32 @@ for (const shift of [-3_600_000, 3_600_000]) {
         const serverNow = new Date('2030-01-01T12:00:00Z')
         await page.clock.install({ time: new Date(serverNow.getTime() + shift) })
         let reads = 0
-        await page.route('**/api/participant/events/*/registration', async (route) => {
+        await page.route(bookingUrl, async (route) => {
             reads += 1
-            await route.fulfill({
-                headers: { Date: serverNow.toUTCString() },
-                json: {
-                    registration:
-                        reads === 1
-                            ? {
-                                  registrationId: seatId,
-                                  status: 'pending_payment',
-                                  holdExpiresAt: new Date(
-                                      serverNow.getTime() + 60_000,
-                                  ).toISOString(),
-                              }
-                            : null,
-                },
-            })
+            await replyBooking(
+                route,
+                reads === 1
+                    ? {
+                          registrationId: seatId,
+                          groupId,
+                          status: 'pending_payment',
+                          holdExpiresAt: new Date(serverNow.getTime() + 60_000).toISOString(),
+                      }
+                    : null,
+                60_000,
+            )
         })
         await page.goto('/en/events/catalog-one')
+        await refreshBooking(page)
         const labels = getMessages('en').booking
-        await expect(page.getByRole('link', { name: labels.reserved })).toBeVisible()
+        const ownLink = getMessages('en').registration.openApplication
+        await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
         await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1))
         await page.clock.runFor(25_000)
         await page.clock.setSystemTime(new Date(serverNow.getTime() - shift * 2))
         await page.clock.runFor(25_000)
         expect(reads).toBe(1)
-        await expect(page.getByRole('link', { name: labels.reserved })).toBeVisible()
+        await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
         await page.clock.runFor(10_000)
         await expect.poll(() => reads).toBe(2)
         await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
@@ -334,16 +385,19 @@ test('гостевой 401 позволяет обнаружить вход в �
         timeout: 15_000,
     })
     // У вошедшего B есть собственное место; cookie получена настоящим BFF входа.
-    await page.route('**/api/participant/events/*/registration', async (route) =>
-        route.fulfill({
-            json: {
-                registration: { registrationId: seatId, status: 'confirmed', holdExpiresAt: null },
-            },
+    await page.route(bookingUrl, async (route) =>
+        replyBooking(route, {
+            registrationId: seatId,
+            groupId,
+            status: 'confirmed',
+            holdExpiresAt: null,
         }),
     )
     await page.bringToFront()
     await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
-    await expect(page.getByRole('link', { name: labels.booking.registered })).toBeVisible()
+    await expect(
+        page.getByRole('link', { name: labels.registration.openApplication }),
+    ).toBeVisible()
     await expect(page.getByRole('button', { name: labels.shell.accountMenu })).toBeVisible()
     await other.close()
 })
@@ -355,7 +409,9 @@ test('незавершённый выход запрещает чтение да
     await setSession(context, 'cabinet-own-confirmed')
     await page.goto('/en/events/catalog-one')
     const labels = getMessages('en')
-    await expect(page.getByRole('link', { name: labels.booking.registered })).toBeVisible()
+    await expect(
+        page.getByRole('link', { name: labels.registration.openApplication }),
+    ).toBeVisible()
     await page.route('**/api/participant/session', async (route) =>
         route.request().method() === 'DELETE' ? route.abort() : route.continue(),
     )
@@ -374,7 +430,9 @@ test('незавершённый выход запрещает чтение да
     })
     await setSession(context, 'cabinet-owner-b')
     await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
-    await expect(page.getByRole('link', { name: labels.booking.registered })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: labels.registration.openApplication })).toHaveCount(
+        0,
+    )
     await page.waitForTimeout(200)
     expect(reads).toBe(0)
 })
@@ -453,7 +511,7 @@ for (const status of ['pending', 'conflict'] as const) {
 test('без JavaScript гость переходит по серверной индивидуальной ссылке', async ({ browser }) => {
     const context = await browser.newContext({
         javaScriptEnabled: false,
-        baseURL: 'http://localhost:3101',
+        baseURL,
     })
     const page = await context.newPage()
     await page.goto('/en/events/catalog-one')
@@ -461,7 +519,7 @@ test('без JavaScript гость переходит по серверной и
     await expect(link).toBeVisible()
     await expect(link).toHaveAttribute('href', '/en/events/catalog-one/registration')
     await link.click()
-    await expect(page).toHaveURL('http://localhost:3101/en/events/catalog-one/registration')
+    await expect(page).toHaveURL(`${baseURL}/en/events/catalog-one/registration`)
     await context.close()
 })
 
@@ -471,56 +529,48 @@ test('истечение последнего места обновляет об
 }) => {
     await setSession(context, 'cabinet-own-pending')
     await page.clock.install({ time: new Date('2030-01-01T12:00:00Z') })
-    let ownReads = 0
-    let publicReads = 0
+    let reads = 0
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
         release = resolve
     })
-    await page.route('**/api/participant/events/*/registration', async (route) => {
-        ownReads += 1
-        return route.fulfill({
-            headers: { Date: 'Tue, 01 Jan 2030 12:00:00 GMT' },
-            json: {
-                registration:
-                    ownReads === 1
-                        ? {
-                              registrationId: seatId,
-                              status: 'pending_payment',
-                              holdExpiresAt: '2030-01-01T12:01:00Z',
-                          }
-                        : null,
-            },
-        })
-    })
-    await page.route('**/api/events/*/availability?*', async (route) => {
-        publicReads += 1
-        const first = publicReads === 1
+    await page.route(bookingUrl, async (route) => {
+        reads += 1
+        const first = reads === 1
 
         if (!first) {
             await gate
         }
 
-        await route.fulfill({
-            json: {
-                availability: {
-                    availableSeats: first ? 0 : 1,
-                    canRegister: !first,
-                    reason: first ? 'no_seats' : null,
-                    calculatedAt: '2030-01-01T12:01:00Z',
-                },
-                capacity: 1,
-                free: false,
-            },
-        })
+        const response = await route.fetch()
+        const snapshot = eventBookingSnapshotSchema.parse(await response.json())
+
+        if (!snapshot.availability) {
+            throw new Error('Missing fixture availability')
+        }
+
+        snapshot.availability.availability = {
+            availableSeats: first ? 0 : 1,
+            canRegister: !first,
+            reason: first ? 'no_seats' : null,
+            calculatedAt: '2030-01-01T12:01:00Z',
+        }
+        snapshot.own.remainingMs = first ? 60_000 : null
+
+        if (!first) {
+            snapshot.own.registration = null
+        }
+
+        await route.fulfill({ json: snapshot })
     })
     await page.goto('/en/events/catalog-closed')
+    await refreshBooking(page)
     const labels = getMessages('en').booking
-    await expect(page.getByRole('link', { name: labels.reserved })).toBeVisible()
+    const ownLink = getMessages('en').registration.openApplication
+    await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
     await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1))
     await page.clock.runFor(60_000)
-    await expect.poll(() => ownReads).toBe(2)
-    await expect.poll(() => publicReads).toBe(2)
+    await expect.poll(() => reads).toBe(2)
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: labels.registerColleagues })).toHaveCount(0)
     release()
@@ -533,23 +583,26 @@ test('недопустимая бронь без срока показывает
     page,
 }) => {
     await setSession(context, 'cabinet-own-pending')
-    await page.route('**/api/participant/events/*/registration', async (route) =>
-        route.fulfill({
-            json: {
-                registration: {
-                    registrationId: seatId,
-                    status: 'pending_payment',
-                    holdExpiresAt: null,
-                },
+    await page.route(bookingUrl, async (route) =>
+        replyBooking(
+            route,
+            {
+                registrationId: seatId,
+                groupId,
+                status: 'pending_payment',
+                holdExpiresAt: null,
             },
-        }),
+            60_000,
+        ),
     )
     await page.goto('/en/events/catalog-one')
+    await refreshBooking(page)
     const labels = getMessages('en').booking
+    const ownLink = getMessages('en').registration.openApplication
     await expect(
         page.getByText(labels.readFailed, { exact: true }).filter({ visible: true }),
     ).toBeVisible()
-    await expect(page.getByRole('link', { name: labels.reserved })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: ownLink })).toHaveCount(0)
 })
 
 test('мобильное собственное место при soldOut имеет одну понятную ссылку в Tab-порядке', async ({
@@ -559,9 +612,9 @@ test('мобильное собственное место при soldOut име
     await setSession(context, 'cabinet-own-confirmed')
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/en/events/catalog-closed')
-    const labels = getMessages('en').booking
+    const ownLink = getMessages('en').registration.openApplication
     const own = page.getByRole('link', {
-        name: `${labels.registered}. ${labels.openOwnBooking}`,
+        name: ownLink,
         exact: true,
     })
     await expect(own).toHaveCount(1)

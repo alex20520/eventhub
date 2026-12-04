@@ -1,17 +1,22 @@
 import type { Locale } from '#/i18n/messages'
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { participantOperationContextKey } from '#/modules/participant-session/operation-context'
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { nextRouterMock } from '#/tests/mocks/next-navigation'
+import { render, testSession } from '#/tests/participant-query-harness'
 import { RegistrationForm } from '@/[locale]/(public)/events/[id]/registration/_components/registration-form'
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const recoveryKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
+vi.mock('@/[locale]/(public)/events/[id]/_components/use-own-event-booking', () => ({
+    useOwnEventBooking: () => ({ ownBooking: { status: 'none' } }),
+}))
 
 beforeEach(() => {
     sessionStorage.clear()
@@ -25,15 +30,23 @@ afterEach(() => {
 function registrationForm(
     labels: ReturnType<typeof getMessages>['registration'],
     currentOwner = ownerUserId,
+    initialMode: 'group' | 'self' = 'group',
+    locale: Locale = 'en',
 ) {
     return (
         <ParticipantSessionContext
             value={{
-                ownerUserId: currentOwner,
-                runProtected: async (_owner, operation) => operation(),
+                ...testSession(currentOwner),
+                email: 'self@example.test',
             }}
         >
-            <RegistrationForm key={currentOwner} eventId="event-42" labels={labels} />
+            <RegistrationForm
+                key={currentOwner}
+                eventId="event-42"
+                initialMode={initialMode}
+                labels={labels}
+                locale={locale}
+            />
         </ParticipantSessionContext>
     )
 }
@@ -53,6 +66,17 @@ function savePendingRecovery() {
             },
         }),
     )
+}
+
+function requestUrl(input: Parameters<typeof fetch>[0]) {
+    if (typeof input === 'string') {
+        return input
+    }
+
+    if (input instanceof URL) {
+        return input.href
+    }
+    return input.url
 }
 
 function acceptedResponse(groupId = 'group-accepted') {
@@ -75,6 +99,35 @@ function acceptedResponse(groupId = 'group-accepted') {
         { status: 201 },
     )
 }
+
+it.each<Locale>(['ru', 'en'])(
+    'оформляет собственное место с подтверждённым email одной командой: %s',
+    async (locale) => {
+        const labels = getMessages(locale).registration
+        const request = vi.fn<typeof fetch>().mockResolvedValue(acceptedResponse('own-group'))
+        vi.stubGlobal('fetch', request)
+        const screen = await render(registrationForm(labels, ownerUserId, 'self', locale))
+        const email = screen.getByRole('textbox', { name: labels.email, exact: true })
+        await expect.element(email).toHaveValue('self@example.test')
+        await expect.element(email).toHaveAttribute('readonly')
+        await screen.getByRole('textbox', { name: labels.name, exact: true }).fill('Своё имя')
+        await screen.getByRole('button', { name: labels.submit }).click()
+        await expect
+            .poll(() => nextRouterMock.replace)
+            .toHaveBeenCalledWith(`/${locale}/cabinet/event-registrations/own-group`)
+        expect(request).toHaveBeenCalledTimes(1)
+        expect(request.mock.calls[0]?.[0]).toBe('/api/participant/registrations')
+        const options = request.mock.calls[0]?.[1]
+        expect(options?.method).toBe('POST')
+        expect(new Headers(options?.headers).get('x-participant-owner-id')).toBe(ownerUserId)
+        expect(options?.body).toBe(
+            JSON.stringify({
+                eventId: 'event-42',
+                participants: [{ name: 'Своё имя', email: 'self@example.test' }],
+            }),
+        )
+    },
+)
 
 function deferredJsonResponse(status: number, payload: unknown) {
     let release = () => undefined
@@ -210,7 +263,9 @@ it('saves the exact operation before POST and ignores a second submit while wait
             { status: 201 },
         ),
     )
-    await expect.element(screen.getByText('group-1')).toBeVisible()
+    await expect
+        .poll(() => nextRouterMock.replace)
+        .toHaveBeenCalledWith('/en/cabinet/event-registrations/group-1')
     expect(JSON.parse(sessionStorage.getItem(participantOperationContextKey)!)).toMatchObject({
         status: 'accepted',
         groupId: 'group-1',
@@ -220,17 +275,17 @@ it('saves the exact operation before POST and ignores a second submit while wait
 it('keeps a null protected retry guarded and disabled while pending', async () => {
     const labels = getMessages('en').registration
     savePendingRecovery()
-    let resolveProtected: ((response: Response | null) => void) | undefined
+    let resolveProtected: ((response: null) => void) | undefined
     const runProtected = vi.fn(
         async () =>
-            new Promise<Response | null>((resolve) => {
+            new Promise<null>((resolve) => {
                 resolveProtected = resolve
             }),
     )
     const request = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', request)
     const screen = await render(
-        <ParticipantSessionContext value={{ ownerUserId, runProtected }}>
+        <ParticipantSessionContext value={{ ...testSession(ownerUserId), runAction: runProtected }}>
             <RegistrationForm eventId="event-42" labels={labels} />
         </ParticipantSessionContext>,
     )
@@ -326,7 +381,7 @@ it.each(['draft', 'unknown-outcome-recovery'] as const)(
                     return capturedPreflight
                 }
 
-                return Response.json({ user: { id: cookieOwner } })
+                return Response.json({ user: { id: cookieOwner, email: 'session@example.test' } })
             }
 
             submissions.push(init!)
@@ -346,7 +401,11 @@ it.each(['draft', 'unknown-outcome-recovery'] as const)(
                 labels={messages.auth}
                 returnPath="/en/events/event-42/registration"
             >
-                <RegistrationForm eventId="event-42" labels={messages.registration} />
+                <RegistrationForm
+                    eventId="event-42"
+                    initialMode="group"
+                    labels={messages.registration}
+                />
             </ParticipantSessionBoundary>,
         )
         const labels = messages.registration
@@ -368,7 +427,9 @@ it.each(['draft', 'unknown-outcome-recovery'] as const)(
             key: string
         }
         cookieOwner = otherOwner
-        resolvePreflight(Response.json({ user: { id: ownerUserId } }))
+        resolvePreflight(
+            Response.json({ user: { id: ownerUserId, email: 'session@example.test' } }),
+        )
 
         await expect
             .element(screen.getByRole('textbox', { name: labels.name, exact: true }))
@@ -457,7 +518,9 @@ it('returns recovered definitive refusals to an editable new operation', async (
         .getByRole('textbox', { name: labels.email, exact: true })
         .fill('replacement@example.com')
     await screen.getByRole('button', { name: labels.submit }).click()
-    await expect.element(screen.getByText('group-new-operation', { exact: true })).toBeVisible()
+    await expect
+        .poll(() => nextRouterMock.replace)
+        .toHaveBeenCalledWith('/en/cabinet/event-registrations/group-new-operation')
 
     expect(request).toHaveBeenCalledTimes(2)
     expect(new Headers(request.mock.calls[0]?.[1]?.headers).get('Idempotency-Key')).toBe(
@@ -560,7 +623,7 @@ it.each([
             groupId: 'replacement-group',
         }
         sessionStorage.setItem(participantOperationContextKey, JSON.stringify(replacement))
-        await screen.rerender(registrationForm(labels, replacement.ownerUserId))
+        await screen.rerender(registrationForm(labels, replacement.ownerUserId, 'self'))
         await expect.element(screen.getByText(replacement.groupId, { exact: true })).toBeVisible()
         deferred.release()
         await new Promise<void>((resolve) => {
@@ -591,7 +654,9 @@ it('does not post an accepted operation after remount and does not expose saved 
     )
     const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 503 }))
     vi.stubGlobal('fetch', request)
-    const screen = await render(registrationForm(getMessages('en').registration))
+    const screen = await render(
+        registrationForm(getMessages('en').registration, ownerUserId, 'self'),
+    )
 
     await expect.element(screen.getByText('group-known', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('Original', { exact: true })).not.toBeInTheDocument()
@@ -643,14 +708,16 @@ it.each<Locale>(['ru', 'en'])(
     'показывает индивидуальную форму с одной обязательной строкой на %s',
     async (locale) => {
         const labels = getMessages(locale).registration
-        const screen = await render(registrationForm(labels))
+        const screen = await render(registrationForm(labels, ownerUserId, 'self'))
 
         await expect
             .element(screen.getByRole('radio', { name: labels.self, exact: true }))
             .toBeChecked()
-        await expect
-            .element(screen.getByRole('status'))
-            .toHaveTextContent(labels.count.replace('{count}', '1'))
+        expect(
+            screen
+                .getByRole('group', { name: labels.participant.replace('{number}', '1') })
+                .elements(),
+        ).toHaveLength(1)
         await expect
             .element(screen.getByRole('textbox', { name: labels.name, exact: true }))
             .toBeRequired()
@@ -658,8 +725,14 @@ it.each<Locale>(['ru', 'en'])(
             .element(screen.getByRole('textbox', { name: labels.email, exact: true }))
             .toBeRequired()
         await expect
+            .element(screen.getByRole('textbox', { name: labels.email, exact: true }))
+            .toHaveValue('self@example.test')
+        await expect
+            .element(screen.getByRole('textbox', { name: labels.email, exact: true }))
+            .toHaveAttribute('readonly')
+        await expect
             .element(screen.getByRole('button', { name: labels.remove.replace('{number}', '1') }))
-            .toBeDisabled()
+            .not.toBeInTheDocument()
         await expect
             .element(screen.getByRole('button', { name: labels.add }))
             .not.toBeInTheDocument()
@@ -674,7 +747,7 @@ it.each<Locale>(['ru', 'en'])(
         const request = vi.fn<typeof fetch>()
         vi.stubGlobal('fetch', request)
         const screen = await render(registrationForm(labels))
-        await screen.getByRole('radio', { name: labels.group, exact: true }).click()
+        await screen.getByText(labels.group, { exact: true }).click()
         await expect.element(screen.getByText(labels.groupHint, { exact: true })).toBeVisible()
 
         for (let index = 0; index < 3; index += 1) {
@@ -696,7 +769,7 @@ it.each<Locale>(['ru', 'en'])(
             screen.getByRole('textbox', { name: labels.name, exact: true }).elements(),
         ).toHaveLength(3)
         await expect
-            .element(screen.getByRole('status'))
+            .element(screen.getByRole('status').element().querySelector<HTMLElement>('.sr-only')!)
             .toHaveTextContent(labels.count.replace('{count}', '3'))
         // Editing fields does not submit without an explicit submit command.
         await userEvent.keyboard('{Tab}')
@@ -715,12 +788,12 @@ it('добавляет вторую и пятую строки, блокируе
     const email = screen.getByRole('textbox', { name: labels.email, exact: true }).first()
     await name.fill('Анна')
     await email.fill('anna@example.com')
-    await screen.getByRole('radio', { name: labels.group, exact: true }).click()
+    await screen.getByText(labels.group, { exact: true }).click()
 
     for (let count = 2; count <= 5; count += 1) {
         await screen.getByRole('button', { name: labels.add }).click()
         await expect
-            .element(screen.getByRole('status'))
+            .element(screen.getByRole('status').element().querySelector<HTMLElement>('.sr-only')!)
             .toHaveTextContent(labels.count.replace('{count}', String(count)))
         await expect
             .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(count - 1))
@@ -751,7 +824,7 @@ it('добавляет вторую и пятую строки, блокируе
 it('adds participants with click-only assistive activation and keyboard activation', async () => {
     const labels = getMessages('en').registration
     const screen = await render(registrationForm(labels))
-    await screen.getByRole('radio', { name: labels.group, exact: true }).click()
+    await screen.getByText(labels.group, { exact: true }).click()
     const add = screen.getByRole('button', { name: labels.add })
     const addElement = add.element()
 
@@ -761,24 +834,24 @@ it('adds participants with click-only assistive activation and keyboard activati
 
     addElement.click()
     await expect
-        .element(screen.getByRole('status'))
+        .element(screen.getByRole('status').element().querySelector<HTMLElement>('.sr-only')!)
         .toHaveTextContent(labels.count.replace('{count}', '2'))
     addElement.focus()
     await userEvent.keyboard('{Enter}')
     await expect
-        .element(screen.getByRole('status'))
+        .element(screen.getByRole('status').element().querySelector<HTMLElement>('.sr-only')!)
         .toHaveTextContent(labels.count.replace('{count}', '3'))
     addElement.focus()
     await userEvent.keyboard(' ')
     await expect
-        .element(screen.getByRole('status'))
+        .element(screen.getByRole('status').element().querySelector<HTMLElement>('.sr-only')!)
         .toHaveTextContent(labels.count.replace('{count}', '4'))
 })
 
 it('удаляет среднюю строку, сохраняет соседей и возвращает фокус в следующую строку', async () => {
     const labels = getMessages('en').registration
     const screen = await render(registrationForm(labels))
-    await screen.getByRole('radio', { name: labels.group, exact: true }).click()
+    await screen.getByText(labels.group, { exact: true }).click()
 
     for (let index = 0; index < 3; index += 1) {
         if (index > 0) {
@@ -817,11 +890,11 @@ it('удаляет среднюю строку, сохраняет соседе�
         .element(screen.getByRole('textbox', { name: labels.name, exact: true }))
         .toHaveFocus()
     const removeLast = screen.getByRole('button', { name: labels.remove.replace('{number}', '1') })
-    await expect.element(removeLast).toBeDisabled()
+    await expect.element(removeLast).not.toBeInTheDocument()
     await expect
-        .element(screen.getByRole('status'))
+        .element(screen.getByRole('status').element().querySelector<HTMLElement>('.sr-only')!)
         .toHaveTextContent(labels.count.replace('{count}', '1'))
-    await screen.getByRole('radio', { name: labels.self, exact: true }).click()
+    await screen.getByText(labels.self, { exact: true }).click()
     await expect
         .element(screen.getByRole('textbox', { name: labels.name, exact: true }))
         .toHaveValue('Name 0')
@@ -832,48 +905,54 @@ it.each<Locale>(['ru', 'en'])(
     async (locale) => {
         const labels = getMessages(locale).registration
         const screen = await render(registrationForm(labels))
-        await screen.getByRole('radio', { name: labels.group, exact: true }).click()
+        await screen.getByText(labels.group, { exact: true }).click()
         await screen.getByRole('textbox', { name: labels.name, exact: true }).fill('First')
         await screen
             .getByRole('textbox', { name: labels.email, exact: true })
             .fill('first@example.com')
         await screen.getByRole('button', { name: labels.add }).click()
-        const secondName = screen.getByRole('textbox', { name: labels.name, exact: true }).nth(1)
-        const secondEmail = screen.getByRole('textbox', { name: labels.email, exact: true }).nth(1)
+        await screen.getByRole('textbox', { name: labels.name, exact: true }).nth(1).fill('Removed')
+        await screen
+            .getByRole('textbox', { name: labels.email, exact: true })
+            .nth(1)
+            .fill('removed@example.com')
+        await screen.getByRole('button', { name: labels.add }).click()
+        const secondName = screen.getByRole('textbox', { name: labels.name, exact: true }).nth(2)
+        const secondEmail = screen.getByRole('textbox', { name: labels.email, exact: true }).nth(2)
         await secondName.fill('   ')
         await secondEmail.click()
         await screen.getByRole('button', { name: labels.add }).click()
         await expect.element(secondName).toHaveAccessibleDescription(labels.nameRequired)
         await expect.element(secondEmail).toHaveAccessibleDescription(labels.emailRequired)
-        await screen.getByRole('textbox', { name: labels.name, exact: true }).nth(2).fill('Third')
+        await screen.getByRole('textbox', { name: labels.name, exact: true }).nth(3).fill('Third')
         await screen
             .getByRole('textbox', { name: labels.email, exact: true })
-            .nth(2)
+            .nth(3)
             .fill('third@example.com')
-        await screen.getByRole('button', { name: labels.remove.replace('{number}', '1') }).click()
+        await screen.getByRole('button', { name: labels.remove.replace('{number}', '2') }).click()
 
-        const remainingName = screen.getByRole('textbox', { name: labels.name, exact: true }).nth(0)
+        const remainingName = screen.getByRole('textbox', { name: labels.name, exact: true }).nth(1)
         const remainingEmail = screen
             .getByRole('textbox', { name: labels.email, exact: true })
-            .nth(0)
+            .nth(1)
         await expect.element(remainingName).toHaveValue('   ')
         await expect.element(remainingName).toHaveAccessibleDescription(labels.nameRequired)
         await expect.element(remainingEmail).toHaveAccessibleDescription(labels.emailRequired)
         await expect.element(remainingName).toHaveAttribute('aria-invalid', 'true')
         await expect.element(remainingName).toHaveFocus()
         await expect
-            .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(1))
+            .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(2))
             .toHaveAttribute('aria-invalid', 'false')
         await expect
-            .element(screen.getByRole('textbox', { name: labels.email, exact: true }).nth(1))
+            .element(screen.getByRole('textbox', { name: labels.email, exact: true }).nth(2))
             .toHaveValue('third@example.com')
         await screen.getByRole('button', { name: labels.add }).click()
         await expect.element(remainingEmail).toHaveAccessibleDescription(labels.emailRequired)
         await expect
-            .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(2))
+            .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(3))
             .toHaveValue('')
         await expect
-            .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(2))
+            .element(screen.getByRole('textbox', { name: labels.name, exact: true }).nth(3))
             .toHaveAttribute('aria-invalid', 'false')
 
         await remainingName.fill('Corrected')
@@ -888,7 +967,7 @@ it.each<Locale>(['ru', 'en'])(
     async (locale) => {
         const labels = getMessages(locale).registration
         const screen = await render(registrationForm(labels))
-        await screen.getByRole('radio', { name: labels.group, exact: true }).click()
+        await screen.getByText(labels.group, { exact: true }).click()
 
         const names = screen.getByRole('textbox', { name: labels.name, exact: true })
         const emails = screen.getByRole('textbox', { name: labels.email, exact: true })
@@ -973,3 +1052,97 @@ it.each<Locale>(['ru', 'en'])(
         }
     },
 )
+
+it.each(['expired', 'cancelled'])(
+    'opens a new form when the previous seat is %s',
+    async (effectiveStatus) => {
+        const groupId = '019b1000-0000-7000-8000-000000000004'
+        sessionStorage.setItem(
+            participantOperationContextKey,
+            JSON.stringify({
+                version: 1,
+                status: 'accepted',
+                key: recoveryKey,
+                eventId: 'event-42',
+                ownerUserId,
+                groupId,
+            }),
+        )
+        const request = vi.fn<typeof fetch>().mockImplementation(async (url) =>
+            requestUrl(url).endsWith('/payment-status')
+                ? Response.json({
+                      eventId: 'event-42',
+                      groupId,
+                      amountMinor: 0,
+                      currency: 'RUB',
+                      paymentVersion: 1,
+                      holdExpiresAt: null,
+                      payment: null,
+                      offer: null,
+                      seats: [
+                          {
+                              registrationId: ownerUserId,
+                              status:
+                                  effectiveStatus === 'expired' ? 'pending_payment' : 'cancelled',
+                              effectiveStatus,
+                              amountMinor: 10_000,
+                              currency: 'RUB',
+                          },
+                      ],
+                  })
+                : new Response(null, { status: 401 }),
+        )
+        vi.stubGlobal('fetch', request)
+        const labels = getMessages('en').registration
+        const screen = await render(registrationForm(labels, ownerUserId, 'self'))
+        await expect
+            .poll(() =>
+                request.mock.calls.some(([url]) => requestUrl(url).endsWith('/payment-status')),
+            )
+            .toBe(true)
+        await expect
+            .element(screen.getByRole('textbox', { name: labels.name, exact: true }))
+            .toBeVisible()
+        expect(sessionStorage.getItem(participantOperationContextKey)).toBeNull()
+        expect(
+            request.mock.calls.every(([, options]) => (options?.method ?? 'GET') === 'GET'),
+        ).toBe(true)
+    },
+)
+
+it.each(['cabinet', 'checkout'])('после подачи заявки открывает %s', async (destination) => {
+    const labels = getMessages('ru').registration
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => {
+            if (url !== '/api/participant/registrations') {
+                return new Response(null, { status: 401 })
+            }
+
+            const accepted = (await acceptedResponse('new-group').json()) as Record<string, unknown>
+            return Response.json(
+                {
+                    ...accepted,
+                    amountMinor: destination === 'checkout' ? 10_000 : 0,
+                    holdExpiresAt: destination === 'checkout' ? '2099-12-01T10:15:00Z' : null,
+                },
+                { status: 201 },
+            )
+        }),
+    )
+    const screen = await render(
+        <ParticipantSessionContext value={testSession(ownerUserId)}>
+            <RegistrationForm locale="ru" initialMode="group" eventId="event-42" labels={labels} />
+        </ParticipantSessionContext>,
+    )
+    await screen.getByRole('textbox', { name: labels.name, exact: true }).fill('Иван')
+    await screen.getByRole('textbox', { name: labels.email, exact: true }).fill('ivan@example.test')
+    await screen.getByRole('button', { name: labels.submit }).click()
+    await expect
+        .poll(() => nextRouterMock.replace)
+        .toHaveBeenCalledWith(
+            destination === 'checkout'
+                ? '/ru/event-registrations/new-group/checkout'
+                : '/ru/cabinet/event-registrations/new-group',
+        )
+})
