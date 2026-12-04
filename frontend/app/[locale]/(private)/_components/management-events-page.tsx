@@ -8,6 +8,7 @@ import { serverEnvironment } from '#/env/server'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { managementPage } from '#/modules/management/participant-query'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 
 import { readCabinetRoute } from '../cabinet/_components/cabinet-read'
@@ -33,10 +34,7 @@ async function EventList({ scope, searchParams }: Props) {
     const [locale, search] = await Promise.all([getLocale(), searchParams])
     const raw = search.page
     const base = localizedPath(`/${scope}`, locale)
-    const page =
-        typeof raw === 'string' && /^[1-9]\d*$/.test(raw) && Number(raw) <= 2_147_483_647
-            ? Number(raw)
-            : 1
+    const page = managementPage(raw)
     const href = (n: number) => (n === 1 ? base : `${base}?page=${n}`)
     const returnPath = href(page)
 
@@ -57,11 +55,11 @@ async function EventList({ scope, searchParams }: Props) {
     const title = labels[scope]
     return (
         <CabinetRouteShell
-            recheckAccessOnRestore
             locale={locale}
             ownerUserId={result.ownerUserId}
             title={title}
             returnPath={returnPath}
+            recheckAccessOnRestore
         >
             <QuerySnapshot
                 queryKey={participantKeys.managementEvents(
@@ -73,9 +71,9 @@ async function EventList({ scope, searchParams }: Props) {
                 data={
                     result.status === 'ready'
                         ? result.data
-                        : result.status === 'unavailable'
+                        : (result.status === 'unavailable'
                           ? null
-                          : undefined
+                          : undefined)
                 }
             >
                 <ManagementEventsReader

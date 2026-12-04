@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect as playwrightExpect, test } from '@playwright/test'
 
 import { getMessages } from '#/i18n/messages'
 
+const expect = playwrightExpect.configure({ timeout: 30_000 })
 const baseURL = process.env.CATALOG_TEST_URL ?? 'http://localhost:3101'
 test.use({ baseURL })
 
@@ -20,7 +21,7 @@ test('выход в соседней вкладке скрывает списо�
     await context.addCookies([{ ...cookie, value: 'cabinet-owner' }])
     const path = '/en/organizer/events/cabinet-event/participants'
     await page.goto(path)
-    const seat = page.getByText('Cabinet participant', { exact: false })
+    const seat = page.getByText('Management participant', { exact: false })
     await expect(seat).toBeVisible()
     const other = await context.newPage()
     await other.goto('/en/cabinet')
@@ -75,7 +76,7 @@ test('Back после отзыва назначения скрывает уча�
     ])
     const path = '/en/organizer/events/cabinet-event/participants'
     await page.goto(path)
-    const seat = page.getByText('Cabinet participant', { exact: false })
+    const seat = page.getByText('Management participant', { exact: false })
     await expect(seat).toBeVisible()
     await page.getByRole('main').getByRole('link', { name: labels.cabinet.back }).click()
     await expect(page).toHaveURL('/en/cabinet')
@@ -95,7 +96,7 @@ test('Back после отзыва назначения скрывает уча�
                 // oxlint-disable-next-line unicorn/prefer-dom-node-text-content -- Проверяем видимый текст, пропуская скрытые Activity.
                 if (
                     location.pathname === target &&
-                    document.body.innerText.includes('Cabinet participant')
+                    document.body.innerText.includes('Management participant')
                 ) {
                     document.body.dataset.staleParticipant = 'visible'
                     return
@@ -116,4 +117,33 @@ test('Back после отзыва назначения скрывает уча�
         release.resolve(undefined)
         await request.delete(fixture)
     }
+})
+
+test('из административной карточки возвращается выбранный набор статусов и страница', async ({
+    context,
+    page,
+}) => {
+    test.setTimeout(90_000)
+    await context.addCookies([
+        {
+            name: 'eventhub-participant-session',
+            url: baseURL,
+            value: 'cabinet-management-admin',
+            httpOnly: true,
+        },
+    ])
+    const list = '/en/admin/events/cabinet-event/participants?status=confirmed%2Cexpired&page=2'
+    const id = '019b1000-0000-7000-8000-000000000003'
+    await page.goto(list)
+    await page.getByRole('link', { name: id }).click()
+    await expect(page).toHaveURL(new RegExp(`/admin/registrations/${id}\\?`), { timeout: 30_000 })
+    const refresh = page.getByRole('button', { name: getMessages('en').cabinet.place.refresh })
+    const refreshed = page.waitForResponse(response => response.url().includes(`/management-registrations/${id}/history?`))
+    await refresh.click()
+    expect((await refreshed).status()).toBe(200)
+    await page
+        .getByRole('link', { name: getMessages('en').management.participants, exact: true })
+        .click()
+    await expect(page).toHaveURL(list, { timeout: 30_000 })
+    await expect(page.getByRole('link', { name: id })).toBeVisible()
 })

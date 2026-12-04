@@ -12,6 +12,26 @@ export function isLocale(value: string | null | undefined): value is Locale {
 export const messages = {
     ru: {
         management: {
+            invalidStatus: 'Неверный фильтр статуса.',
+            reset: 'Сбросить фильтр',
+            participantsLoading: 'Загружаем участников…',
+            participantsStale:
+                'Не удалось обновить участников. Показаны последние загруженные данные.',
+            participant: 'Участник',
+            seatGroup: 'Место / группа',
+            registeredAt: 'Время записи',
+            price: 'Цена при оформлении',
+            payment: 'Оплата',
+            refund: 'Возврат',
+            noOperations: 'Нет операций',
+            paymentStates: {
+                created: 'Создана',
+                uncertain: 'Уточняется',
+                pending: 'Ожидается',
+                succeeded: 'Оплачено',
+                failed: 'Ошибка',
+                expired: 'Истекла',
+            },
             participants: 'Участники',
             refreshParticipants: 'Обновить участников',
             statuses: {
@@ -662,6 +682,25 @@ export const messages = {
     },
     en: {
         management: {
+            invalidStatus: 'Invalid status filter.',
+            reset: 'Reset filter',
+            participantsLoading: 'Loading participants…',
+            participantsStale: 'Could not refresh participants. Showing the last loaded data.',
+            participant: 'Participant',
+            seatGroup: 'Seat / group',
+            registeredAt: 'Registration time',
+            price: 'Price at registration',
+            payment: 'Payment',
+            refund: 'Refund',
+            noOperations: 'No operations',
+            paymentStates: {
+                created: 'Created',
+                uncertain: 'Uncertain',
+                pending: 'Pending',
+                succeeded: 'Paid',
+                failed: 'Failed',
+                expired: 'Expired',
+            },
             participants: 'Participants',
             refreshParticipants: 'Refresh participants',
             statuses: {

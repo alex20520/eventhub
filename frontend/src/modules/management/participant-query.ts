@@ -8,20 +8,30 @@ export const statuses = ['confirmed', 'pending_payment', 'expired', 'cancelled']
 export type Scope = 'admin' | 'organizer'
 export type ParticipantsSnapshot = 'forbidden' | 'missing' | ManagementParticipants
 
+export function managementPage(raw: unknown) {
+    return typeof raw === 'string' && /^[1-9]\d*$/.test(raw) && Number(raw) <= 2_147_483_647
+        ? Number(raw)
+        : 1
+}
+
 export function selectedStatus(raw: unknown) {
     if (raw === 'all') {
         return 'all'
     }
 
-    if (typeof raw !== 'string') {
+    if (raw === undefined) {
         return 'confirmed'
+    }
+
+    if (typeof raw !== 'string') {
+        return null
     }
 
     const values = raw.split(',')
     const selected = statuses.filter((status) => values.includes(status))
     return values.every((value) => selected.some((status) => status === value))
         ? selected.join(',')
-        : 'confirmed'
+        : null
 }
 
 export function participantHref(
@@ -43,5 +53,21 @@ export function participantHref(
     return (
         localizedPath(`/${scope}/events/${encodeURIComponent(eventId)}/participants`, locale) +
         (search.size > 0 ? `?${search}` : '')
+    )
+}
+
+export function registrationCardHref(locale: Locale, id: string, listPage: number, status: string) {
+    const search = new URLSearchParams()
+
+    if (listPage !== 1) {
+        search.set('listPage', String(listPage))
+    }
+
+    if (status !== 'confirmed') {
+        search.set('status', status)
+    }
+    return localizedPath(
+        `/admin/registrations/${encodeURIComponent(id)}${search.size > 0 ? `?${search}` : ''}`,
+        locale,
     )
 }

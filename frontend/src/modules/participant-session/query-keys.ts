@@ -4,6 +4,8 @@ import type { Locale } from '#/i18n/messages'
 import type { CabinetPeriod } from '#/modules/cabinet/list'
 
 export const participantKeys = {
+    registrationHistory: (owner: string, locale: Locale, id: string, page: number) =>
+        ['participant', owner, 'admin-registration-history', locale, id, page] as const,
     managementEvents: (owner: string, scope: 'admin' | 'organizer', locale: Locale, page: number) =>
         ['participant', owner, 'management-events', scope, locale, page] as const,
     managementParticipants: (

@@ -331,7 +331,7 @@ function handleSession(request, response, token) {
                         recoveryOwnerB(token)
                             ? 'cabinet-b@example.test'
                             : 'cabinet@example.test',
-                    roles: ['ROLE_PARTICIPANT'],
+                    roles: token === 'cabinet-management-admin' ? ['ROLE_PARTICIPANT', 'ROLE_ADMIN'] : ['ROLE_PARTICIPANT'],
                 },
                 expiresAt,
             }),
@@ -820,9 +820,18 @@ export async function handleCabinetFixture(request, response, url) {
         return true
     }
 
-    if (url.pathname === '/api/v1/organizer/events/cabinet-event/participants') {
+    const adminList = url.pathname === '/api/v1/admin/events/cabinet-event/participants'
+    if (url.pathname === `/api/v1/admin/registrations/${registrationId}/history`) {
+        if (token !== 'cabinet-management-admin') {
+            sendError(response, 403, 'forbidden')
+        } else {
+            response.end(JSON.stringify({ registration: registration('en', token), timeline: [], pagination: {page:1,pageSize:20,totalItems:0} }))
+        }
+        return true
+    }
+    if (adminList || url.pathname === '/api/v1/organizer/events/cabinet-event/participants') {
         if (
-            (token !== 'cabinet-owner' && !token?.startsWith('cabinet-assignment-')) ||
+            (adminList ? token !== 'cabinet-management-admin' : token !== 'cabinet-owner' && !token?.startsWith('cabinet-assignment-')) ||
             revokedAssignments.has(token)
         ) {
             sendError(response, 403, 'forbidden')
@@ -849,7 +858,7 @@ export async function handleCabinetFixture(request, response, url) {
                             registrationId,
                             groupId,
                             eventId: place.eventId,
-                            participantName: place.participant.name,
+                            participantName: 'Management participant',
                             participantEmail: place.participant.email,
                             status: 'confirmed',
                             createdAt: place.createdAt,
@@ -862,7 +871,7 @@ export async function handleCabinetFixture(request, response, url) {
                             actions: { cancel: null },
                         },
                     ],
-                    pagination: { page: 1, pageSize: 20, totalItems: 1 },
+                    pagination: { page: Number(url.searchParams.get('page') ?? 1), pageSize: 20, totalItems: adminList ? 21 : 1 },
                     calculatedAt: expiresAt,
                 }),
             )

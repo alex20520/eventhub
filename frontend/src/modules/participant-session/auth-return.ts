@@ -2,7 +2,12 @@ import type { Locale } from '#/i18n/messages'
 
 import { isLocale } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { participantHref, selectedStatus } from '#/modules/management/participant-query'
+import {
+    managementPage,
+    participantHref,
+    registrationCardHref,
+    selectedStatus,
+} from '#/modules/management/participant-query'
 import { navigation } from '#/navigation/routes'
 
 import 'server-only'
@@ -189,6 +194,10 @@ function managementReturn(
     locale: Locale,
     fallback: string,
 ) {
+    if (scope === 'admin' && segments.length === 3 && segments[1] === 'registrations') {
+        return cardReturn(segments[2] ?? '', query, locale, fallback)
+    }
+
     if (segments.length === 1) {
         return workspaceReturn(scope, query, locale, fallback)
     }
@@ -205,4 +214,25 @@ function managementReturn(
         return participantsReturn(scope, id, query, locale, fallback)
     }
     return fallback
+}
+
+function cardReturn(id: string, query: string | undefined, locale: Locale, fallback: string) {
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+        return fallback
+    }
+
+    const search = new URLSearchParams(query)
+    const raw = search.get('listPage') ?? '1'
+    const status = selectedStatus(search.get('status') ?? undefined)
+
+    if (
+        status === null ||
+        raw !== String(managementPage(raw)) ||
+        [...search.keys()].some(
+            (key) => !['listPage', 'status'].includes(key) || search.getAll(key).length !== 1,
+        )
+    ) {
+        return fallback
+    }
+    return registrationCardHref(locale, id, managementPage(raw), status)
 }

@@ -362,3 +362,22 @@ export async function handleManagementEvents(request: NextRequest, eventId?: str
               ),
     )
 }
+
+export async function handleRegistrationHistory(request: NextRequest, registrationId: string) {
+    const search = request.nextUrl.searchParams
+    const locale = readLocale(request)
+    const page = search.get('page')
+
+    if (
+        !locale.success ||
+        page === null ||
+        !/^[1-9]\d*$/.test(page) ||
+        Number(page) > 2_147_483_647 ||
+        search.size !== 2
+    ) {
+        return errorResponse(422, 'invalid_management_query')
+    }
+    return handleCabinetRequest(request, async (cabinet) =>
+        cabinet.getRegistrationHistory(registrationId, locale.data, Number(page)),
+    )
+}

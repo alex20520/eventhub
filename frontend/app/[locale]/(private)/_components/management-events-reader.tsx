@@ -15,6 +15,8 @@ import { participantGet } from '#/modules/participant-session/participant-get'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 
+import { ManagementCapacityWarning } from './management-capacity-warning'
+
 export function ManagementEventsReader({
     bitrixAdminUrl,
     locale,
@@ -93,29 +95,15 @@ export function ManagementEventsReader({
                                         · {event.timezone}
                                     </time>
                                     {!event.published && <p>{labels.unpublished}</p>}
-                                    {event.warning && (
-                                        <p>
-                                            {labels.conflict} ({event.warning.occupiedSeats} /{' '}
-                                            {event.warning.capacity}). {labels.available}:{' '}
-                                            {event.availability.availableSeats}.{' '}
-                                            {bitrixAdminUrl !== undefined &&
-                                                bitrixAdminUrl !== '' && (
-                                                    <a
-                                                        href={bitrixAdminUrl}
-                                                        referrerPolicy="no-referrer"
-                                                        className="underline"
-                                                    >
-                                                        {labels.openBitrix}
-                                                    </a>
-                                                )}
-                                        </p>
-                                    )}
+                                    <ManagementCapacityWarning
+                                        {...{ event, locale, bitrixAdminUrl }}
+                                    />
                                 </li>
                             ))}
                         </ul>
                     )}
                     <nav aria-label={labels.pagination} className="flex gap-4">
-                        {page > 1 && data.items.length === 0 && data.pagination.totalItems > 0 ? (
+                        {page > 1 && data.items.length === 0 ? (
                             <Link prefetch={false} href={base}>
                                 {labels.first}
                             </Link>

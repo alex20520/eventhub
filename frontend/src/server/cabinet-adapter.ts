@@ -15,6 +15,7 @@ import {
     getMyEventRegistration,
     getMyRegistration,
     getMyRegistrationGroup,
+    getRegistrationHistory,
     listAdminEvents,
     listAdminParticipants,
     listCabinetEvents,
@@ -76,6 +77,12 @@ export async function getParticipantCabinet({
 
     return {
         ownerUserId: session.data.user.id,
+        getRegistrationHistory: async (registrationId: string, locale: Locale, page: number) =>
+            getRegistrationHistory({
+                client,
+                path: { registrationId },
+                query: { locale, page, page_size: 20 },
+            }),
         listManagementEvents: async (
             scope: 'admin' | 'organizer',
             locale: Locale,

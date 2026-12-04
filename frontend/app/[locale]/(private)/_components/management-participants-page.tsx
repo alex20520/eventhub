@@ -1,15 +1,23 @@
+import type { Locale } from '#/i18n/messages'
 import type { ParticipantsSnapshot, Scope } from '#/modules/management/participant-query'
 
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
+import { serverEnvironment } from '#/env/server'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
-import { participantHref, selectedStatus } from '#/modules/management/participant-query'
+import {
+    managementPage,
+    participantHref,
+    selectedStatus,
+} from '#/modules/management/participant-query'
 import { participantKeys } from '#/modules/participant-session/query-keys'
+import { getParticipantSession } from '#/server/participant-session'
 
-import { readCabinetRoute } from '../cabinet/_components/cabinet-read'
+import { cabinetAuthHref, readCabinetRoute } from '../cabinet/_components/cabinet-read'
 import { CabinetRouteShell } from '../cabinet/_components/cabinet-route'
 import { ManagementParticipantsReader } from './management-participants-reader'
 
@@ -32,11 +40,21 @@ export async function ManagementParticipantsPage(props: Props) {
 async function Participants({ params, scope, searchParams }: Props) {
     const [{ eventId }, search, locale] = await Promise.all([params, searchParams, getLocale()])
     const raw = search.page
-    const page =
-        typeof raw === 'string' && /^[1-9]\d*$/.test(raw) && Number(raw) <= 2_147_483_647
-            ? Number(raw)
-            : 1
-    const status = selectedStatus(search.status)
+    const page = managementPage(raw)
+    const status = Object.keys(search).some((key) => key.startsWith('status['))
+        ? null
+        : selectedStatus(search.status)
+
+    if (status === null) {
+        return (
+            <InvalidFilter
+                locale={locale}
+                scope={scope}
+                resetPath={participantHref(scope, locale, eventId, 1, 'confirmed')}
+            />
+        )
+    }
+
     const returnPath = participantHref(scope, locale, eventId, page, status)
 
     if (
@@ -62,11 +80,11 @@ async function Participants({ params, scope, searchParams }: Props) {
     }
     return (
         <CabinetRouteShell
-            recheckAccessOnRestore
             locale={locale}
             ownerUserId={result.ownerUserId}
             title={getMessages(locale).management.participants}
             returnPath={returnPath}
+            recheckAccessOnRestore
         >
             <QuerySnapshot
                 queryKey={participantKeys.managementParticipants(
@@ -79,8 +97,44 @@ async function Participants({ params, scope, searchParams }: Props) {
                 )}
                 data={data}
             >
-                <ManagementParticipantsReader {...{ scope, locale, eventId, page, status }} />
+                <ManagementParticipantsReader
+                    bitrixAdminUrl={serverEnvironment.BITRIX_ADMIN_URL}
+                    {...{ scope, locale, eventId, page, status }}
+                />
             </QuerySnapshot>
         </CabinetRouteShell>
+    )
+}
+
+async function InvalidFilter({
+    locale,
+    resetPath,
+    scope,
+}: {
+    locale: Locale
+    resetPath: string
+    scope: Scope
+}) {
+    const labels = getMessages(locale).management
+    const session = await getParticipantSession()
+
+    if (session === null || session.response?.status === 401) {
+        redirect(cabinetAuthHref(locale, resetPath, true))
+    }
+
+    if (!session.data) {
+        return <p role="alert">{labels.participantsFailed}</p>
+    }
+
+    if (!session.data.user.roles.includes(scope === 'admin' ? 'ROLE_ADMIN' : 'ROLE_ORGANIZER')) {
+        return <p role="alert">{labels.forbidden}</p>
+    }
+    return (
+        <section>
+            <p role="alert">{labels.invalidStatus}</p>
+            <Link prefetch={false} href={resetPath}>
+                {labels.reset}
+            </Link>
+        </section>
     )
 }

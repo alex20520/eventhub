@@ -4,6 +4,7 @@ import type { Locale } from '#/i18n/messages'
 import type { ParticipantsSnapshot, Scope } from '#/modules/management/participant-query'
 
 import { zManagementParticipants } from '@repo/api/schemas'
+import { Button } from '@repo/core/button'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 
@@ -13,13 +14,18 @@ import { participantGet } from '#/modules/participant-session/participant-get'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 
+import { ManagementCapacityWarning } from './management-capacity-warning'
+import { ManagementParticipantTable } from './management-participant-table'
+
 export function ManagementParticipantsReader({
+    bitrixAdminUrl,
     eventId,
     locale,
     page,
     scope,
     status,
 }: {
+    bitrixAdminUrl?: string
     eventId: string
     locale: Locale
     page: number
@@ -66,44 +72,66 @@ export function ManagementParticipantsReader({
         },
     })
     const { data } = query
+    const selected = status.split(',')
     return (
         <div className="grid gap-4" aria-busy={query.isFetching}>
-            {query.isError && <p role="alert">{labels.participantsFailed}</p>}
+            {query.isPending && <p role="status">{labels.participantsLoading}</p>}
+            {query.isError && (
+                <p role="alert">
+                    {typeof data === 'object'
+                        ? labels.participantsStale
+                        : labels.participantsFailed}
+                </p>
+            )}
             {data === 'missing' && <p role="alert">{labels.missingEvent}</p>}
             {data === 'forbidden' && <p role="alert">{labels.forbidden}</p>}
             {typeof data === 'object' && (
                 <>
                     <h2>{data.event.title}</h2>
-                    {data.event.warning && (
-                        <p>
-                            {labels.conflict} ({data.event.occupiedSeats} / {data.event.capacity})
-                        </p>
-                    )}
-                    <nav aria-label={labels.statusLabel} className="flex flex-wrap gap-3">
-                        {([...statuses, 'all'] as const).map((value) => (
-                            <Link
-                                key={value}
-                                aria-current={status === value ? 'page' : undefined}
-                                prefetch={false}
-                                href={href(1, value)}
-                            >
-                                {value === 'all' ? labels.all : labels.statuses[value]}
+                    <ManagementCapacityWarning event={data.event} {...{ locale, bitrixAdminUrl }} />
+                    <nav aria-label={labels.statusLabel} className={`
+                        flex flex-wrap gap-3
+                        [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center
+                    `}>
+                        {statuses.map((value) => {
+                            const active = selected.includes(value)
+                            const next = statuses.filter((item) =>
+                                item === value ? !active : selected.includes(item),
+                            )
+                            return (
+                                <Link
+                                    key={value}
+                                    aria-current={active ? 'true' : undefined}
+                                    className={active ? 'font-bold underline' : undefined}
+                                    prefetch={false}
+                                    href={href(1, next.join(',') || 'all')}
+                                >
+                                    {labels.statuses[value]}
+                                </Link>
+                            )
+                        })}
+                        <Link
+                            prefetch={false}
+                            aria-current={status === 'all' ? 'true' : undefined}
+                            href={href(1, 'all')}
+                        >
+                            {labels.all}
+                        </Link>
+                        {status !== 'confirmed' && (
+                            <Link prefetch={false} href={href(1, 'confirmed')}>
+                                {labels.reset}
                             </Link>
-                        ))}
+                        )}
                     </nav>
                     {data.items.length > 0 ? (
-                        <ul>
-                            {data.items.map((seat) => (
-                                <li key={seat.registrationId}>
-                                    {seat.participantName} · {seat.participantEmail} ·{' '}
-                                    {labels.statuses[seat.status]}
-                                </li>
-                            ))}
-                        </ul>
+                        <ManagementParticipantTable {...{ data, locale, scope, page, status }} />
                     ) : (
                         <p>{labels.emptyParticipants}</p>
                     )}
-                    <nav aria-label={labels.pagination} className="flex gap-4">
+                    <nav aria-label={labels.pagination} className={`
+                            flex gap-4
+                            [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center
+                        `}>
                         {page > 1 && (
                             <Link
                                 prefetch={false}
@@ -120,7 +148,9 @@ export function ManagementParticipantsReader({
                     </nav>
                 </>
             )}
-            <button
+            <Button
+                variant="outline"
+                className="justify-self-start"
                 type="button"
                 disabled={query.isFetching}
                 onClick={() => {
@@ -128,7 +158,7 @@ export function ManagementParticipantsReader({
                 }}
             >
                 {labels.refreshParticipants}
-            </button>
+            </Button>
         </div>
     )
 }
