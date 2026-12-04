@@ -2,98 +2,67 @@
 
 import type { ComponentProps } from 'react'
 
+import { SessionLoading } from '#/modules/participant-session/session-loading'
+import { focusManager } from '@tanstack/react-query'
 import { Button } from '@repo/core/button'
 import { useRouter } from 'next/navigation'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
 
 export function CabinetSessionBoundary({
     snapshotId,
+    retryServerReadOnFocus,
     ...props
-}: ComponentProps<typeof ParticipantSessionBoundary> & { snapshotId: string }) {
+}: ComponentProps<typeof ParticipantSessionBoundary> & {
+    snapshotId: string
+    retryServerReadOnFocus?: boolean
+}) {
     const router = useRouter()
-    const attached = useRef(false)
-    const restoredActivity = useRef(false)
+    const [activation, setActivation] = useState(0)
     const [suspendedSnapshot, setSuspendedSnapshot] = useState<string | null>(null)
 
     useLayoutEffect(() => {
-        let refreshing = false
+        // Activity сохраняет state. Новый ключ при возврате запускает проверку владельца до показа карточек.
+        return () => setActivation((previous) => previous + 1)
+    }, [])
 
-        const suspend = () => {
-            // Скрываем персональное дерево до снимка bfcache, а не после его показа.
+    useLayoutEffect(() => {
+        function hide() {
             flushSync(() => setSuspendedSnapshot(snapshotId))
         }
-
-        const restore = () => {
-            if (refreshing) {
-                return
-            }
-
-            refreshing = true
-            router.refresh()
-        }
-
-        const show = (event: PageTransitionEvent) => {
-            if (!event.persisted) {
-                return
-            }
-
-            suspend()
-            restore()
-        }
-
-        const focus = () => {
-            suspend()
-            restore()
-        }
-
-        const visibility = () => {
-            if (document.visibilityState === 'hidden') {
-                suspend()
-            } else {
-                focus()
+        function show(event: PageTransitionEvent) {
+            if (event.persisted) {
+                hide()
+                router.refresh()
             }
         }
-
-        if (restoredActivity.current) {
-            restoredActivity.current = false
-            // Next Activity сохраняет состояние при навигации назад и повторно запускает effects.
-            setSuspendedSnapshot(snapshotId)
-            restore()
-        }
-
-        attached.current = true
-        globalThis.addEventListener('pagehide', suspend)
-        globalThis.addEventListener('pageshow', show)
-        globalThis.addEventListener('focus', focus)
-        document.addEventListener('visibilitychange', visibility)
-
+        window.addEventListener('pagehide', hide)
+        window.addEventListener('pageshow', show)
         return () => {
-            attached.current = false
-            // StrictMode сразу подключает effects снова; Activity возвращается в другом такте.
-            queueMicrotask(() => {
-                if (!attached.current) {
-                    restoredActivity.current = true
-                }
-            })
-            globalThis.removeEventListener('pagehide', suspend)
-            globalThis.removeEventListener('pageshow', show)
-            globalThis.removeEventListener('focus', focus)
-            document.removeEventListener('visibilitychange', visibility)
+            window.removeEventListener('pagehide', hide)
+            window.removeEventListener('pageshow', show)
         }
     }, [router, snapshotId])
+
+    useEffect(() => {
+        if (!retryServerReadOnFocus) return
+        // Серверный экран ошибки можно перечитать, даже когда reader ещё не смонтирован.
+        return focusManager.subscribe((visible) => {
+            if (visible) router.refresh()
+        })
+    }, [retryServerReadOnFocus, router])
 
     if (suspendedSnapshot === snapshotId) {
         return (
             <div className="grid gap-4">
-                {props.loadingFallback ?? <p role="status">{props.labels.checkingSession}</p>}
+                {props.loadingFallback ?? <SessionLoading label={props.labels.checkingSession} />}
                 <Button type="button" variant="outline" onClick={() => router.refresh()}>
                     {props.labels.refreshSession}
                 </Button>
             </div>
         )
     }
-    return <ParticipantSessionBoundary snapshotId={snapshotId} {...props} />
+    return <ParticipantSessionBoundary key={activation} snapshotId={snapshotId} {...props} />
 }

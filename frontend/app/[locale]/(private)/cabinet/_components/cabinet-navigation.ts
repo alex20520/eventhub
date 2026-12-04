@@ -1,11 +1,11 @@
 import type { MyRegistrationsResponse } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
+import type { CabinetPeriod } from '#/modules/cabinet/list'
 
 import { localizedPath } from '#/i18n/paths'
 import { navigation } from '#/navigation/routes'
 
-type CabinetPeriod = 'current' | 'past'
 type SearchParams = Record<string, string | string[] | undefined>
 
 const maxPage = 2_147_483_647
@@ -23,7 +23,7 @@ export function readCabinetNavigation(locale: Locale, search: SearchParams) {
         query.set('period', rawPeriod)
     }
 
-    if (validPage) {
+    if (validPage && rawPeriod !== 'cancelled') {
         query.set('page', rawPage)
     }
 

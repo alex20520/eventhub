@@ -11,7 +11,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CABINET_PAGE_SIZE } from '#/constants/cabinet'
 import { getParticipantCabinet } from '#/server/cabinet-adapter'
 import { participantSessionCookie } from '#/server/participant-session'
+import { cancelRegistrationAction } from '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions'
+import { GET as readEvents } from '@/api/participant/cabinet-events/route'
+import { GET as readEventRegistration } from '@/api/participant/event-registrations/[groupId]/route'
 import { GET as readOwnEvent } from '@/api/participant/events/[eventId]/registration/route'
+import { GET as readCheckout } from '@/api/participant/registration-groups/[groupId]/checkout/route'
 import { GET as readPaymentStatus } from '@/api/participant/registration-groups/[groupId]/payment-status/route'
 import { GET as readGroup } from '@/api/participant/registration-groups/[groupId]/route'
 import { POST as cancel } from '@/api/participant/registrations/[registrationId]/cancellation/route'
@@ -27,7 +31,11 @@ vi.mock('#/env/server', () => ({
 }))
 vi.mock('next/headers', () => ({
     cookies: async () => ({ get: () => ({ value: 'server-component-token' }) }),
-    headers: async () => new Headers({ 'x-eventhub-client-ip': '203.0.113.42' }),
+    headers: async () =>
+        new Headers({
+            Origin: 'https://events.example.test',
+            'x-eventhub-client-ip': '203.0.113.42',
+        }),
 }))
 
 const token = 'private-cabinet-token'
@@ -166,9 +174,29 @@ const operations = [
         method: 'GET',
         path: '/events/event-42/registration',
         upstream: '/me/events/event-42/registration',
-        body: { registration: { registrationId, status: 'confirmed', holdExpiresAt: null } },
+        body: {
+            registration: { registrationId, groupId, status: 'confirmed', holdExpiresAt: null },
+        },
         invoke: async (request: NextRequest) =>
             readOwnEvent(request, { params: Promise.resolve({ eventId: 'event-42' }) }),
+    },
+    {
+        name: 'единая заявка, своё место',
+        method: 'GET',
+        path: `/event-registrations/${groupId}?locale=en`,
+        upstream: `/en/me/event-registrations/${groupId}`,
+        body: { registration: place },
+        invoke: async (request: NextRequest) =>
+            readEventRegistration(request, { params: Promise.resolve({ groupId }) }),
+    },
+    {
+        name: 'единая заявка, группа автора',
+        method: 'GET',
+        path: `/event-registrations/${groupId}?locale=en`,
+        upstream: `/en/me/event-registrations/${groupId}`,
+        body: group,
+        invoke: async (request: NextRequest) =>
+            readEventRegistration(request, { params: Promise.resolve({ groupId }) }),
     },
     {
         name: 'состояние оплаты группы',
@@ -237,12 +265,120 @@ function apiError(
 describe('Серверный адаптер кабинета', () => {
     afterEach(() => vi.restoreAllMocks())
 
+    it('checkout отклоняет несовпадающего владельца до чтения состава и оплаты', async () => {
+        mockBackend(Response.json(group))
+        const request = makeRequest()
+        request.headers.set('X-Participant-Owner-Id', otherOwnerUserId)
+        const result = await readCheckout(request, { params: Promise.resolve({ groupId }) })
+        expect(result.status).toBe(409)
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([sessionUrl])
+    })
+
+    it('серверная отмена использует сессию из cookie и переданный ключ повтора', async () => {
+        mockBackend(Response.json(cancelled))
+        const result = await cancelRegistrationAction(registrationId, idempotencyKey, ownerUserId)
+        expect(result.status).toBe(200)
+        expect(result).toMatchObject({ kind: 'accepted', data: cancelled })
+        const headers = new Headers(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.headers)
+        expect(headers.get('Authorization')).toBe('Bearer server-component-token')
+        expect(headers.get('Idempotency-Key')).toBe(idempotencyKey)
+    })
+
+    it('серверная отмена проверяет владельца до мутации', async () => {
+        mockBackend(Response.json(cancelled))
+        const result = await cancelRegistrationAction(
+            registrationId,
+            idempotencyKey,
+            otherOwnerUserId,
+        )
+        expect(result.status).toBe(409)
+        expect(result).toMatchObject({
+            kind: 'rejected',
+            error: { code: 'session_context_changed' },
+        })
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([sessionUrl])
+    })
+
+    it('передаёт страницу и период API и сохраняет серверные карточки, группы и счётчики', async () => {
+        const data = {
+            items: [place],
+            groups: { [groupId]: [place, { ...place, registrationId: otherOwnerUserId }] },
+            pagination: { page: 2, pageSize: CABINET_PAGE_SIZE, totalItems: 25 },
+            counts: { current: 25, past: 3, cancelled: 25 },
+            profile: { name: 'Участник', email: identity.user.email },
+        }
+        mockBackend(Response.json(data, { headers: { Date: 'Tue, 01 Jan 2030 12:00:00 GMT' } }))
+        const request = new NextRequest(
+            'http://internal-next:3000/api/participant/cabinet-events?locale=ru&period=cancelled&page=2',
+            {
+                headers: {
+                    Cookie: `${participantSessionCookie}=${token}`,
+                    'X-Participant-Owner-Id': ownerUserId,
+                },
+            },
+        )
+        const result = await readEvents(request)
+        expect(result.status).toBe(200)
+        expect(result.headers.get('cache-control')).toBe('no-store')
+        await expect(result.json()).resolves.toStrictEqual(data)
+        const requestCall = vi.mocked(fetch).mock.calls.at(-1)
+        expect(requestCall?.[0]).toBe(
+            `http://backend.example.test/api/v1/ru/me/cabinet-events?period=cancelled&page=2&page_size=${CABINET_PAGE_SIZE}`,
+        )
+        expect(new Headers(requestCall?.[1]?.headers).get('Authorization')).toBe(`Bearer ${token}`)
+        expect(requestCall?.[1]?.cache).toBe('no-store')
+    })
+
+    it('отклоняет чужой owner до запроса страницы карточек', async () => {
+        mockBackend(Response.json(list))
+        const request = new NextRequest(
+            'http://internal-next:3000/api/participant/cabinet-events?locale=ru',
+            {
+                headers: {
+                    Cookie: `${participantSessionCookie}=${token}`,
+                    'X-Participant-Owner-Id': otherOwnerUserId,
+                },
+            },
+        )
+        const result = await readEvents(request)
+        expect(result.status).toBe(409)
+        expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        'locale=de',
+        'locale=ru&period=all',
+        'locale=ru&period=current&period=past',
+        'locale=ru&page=0',
+        'locale=ru&page=01',
+        'locale=ru&page=1e2',
+        'locale=ru&page=2147483648',
+        'locale=ru&page=1&page=2',
+    ])('отклоняет неверный запрос карточек %s до API', async (query) => {
+        const request = makeRequest({ ...operations[0]!, path: `/cabinet-events?${query}` })
+        const result = await readEvents(request)
+        expect(result.status).toBe(422)
+        expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it('отклоняет устаревший ответ со списком мест без серверных групп и счётчиков', async () => {
+        mockBackend(Response.json(list))
+        const result = await readEvents(
+            makeRequest({ ...operations[0]!, path: '/cabinet-events?locale=ru' }),
+        )
+        expect(result.status).toBe(502)
+        await expect(result.json()).resolves.toStrictEqual({
+            error: { code: 'cabinet_unavailable' },
+        })
+    })
+
     it('передаёт серверное время для отсчёта срока брони', async () => {
         mockBackend(
             Response.json(
                 {
                     registration: {
                         registrationId,
+                        groupId,
                         status: 'pending_payment',
                         holdExpiresAt: '2030-01-01T12:01:00Z',
                     },
@@ -277,7 +413,10 @@ describe('Серверный адаптер кабинета', () => {
     it.each(operations)(
         'возвращает $name через публичный SDK без credential и общего кэша',
         async (operation) => {
-            mockBackend(Response.json({ ...operation.body, token, credential: token }))
+            const body = operation.upstream.includes('/event-registrations/')
+                ? operation.body
+                : { ...operation.body, token, credential: token }
+            mockBackend(Response.json(body))
 
             const response = await operation.invoke(makeRequest(operation))
 
@@ -314,6 +453,20 @@ describe('Серверный адаптер кабинета', () => {
             expect(calls[1]?.[1]?.body).toBeUndefined()
         },
     )
+
+    it.each([
+        { registration: place, group },
+        { registration: place, token, credential: token },
+        { group: group.group, registration: place },
+    ])('не пропускает смешанную или дополненную секретами оболочку единой заявки', async (body) => {
+        mockBackend(Response.json(body))
+        const operation = operations.find((item) => item.name === 'единая заявка, своё место')!
+        const response = await operation.invoke(makeRequest(operation))
+        expect(response.status).toBe(502)
+        await expect(response.json()).resolves.toStrictEqual({
+            error: { code: 'cabinet_unavailable' },
+        })
+    })
 
     it('поддерживает прямое серверное чтение с новым контекстом общей сессии', async () => {
         mockBackend(Response.json(list))

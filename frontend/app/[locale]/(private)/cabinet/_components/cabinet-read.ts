@@ -2,6 +2,7 @@ import type { Locale } from '#/i18n/messages'
 
 import { zErrorResponse } from '@repo/api/schemas'
 import { redirect } from 'next/navigation'
+import { connection } from 'next/server'
 
 import { localizedPath } from '#/i18n/paths'
 import { authReturnPath } from '#/modules/participant-session/auth-return'
@@ -32,6 +33,7 @@ export async function readCabinetRoute<T>(
     | { data: T; ownerUserId: string; status: 'ready' }
     | { ownerUserId: string | undefined; status: 'failed' | 'unavailable' }
 > {
+    await connection()
     let unauthorized: boolean
     let ownerUserId: string | undefined
 

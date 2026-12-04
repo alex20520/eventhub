@@ -1,31 +1,29 @@
 'use client'
 
 import type { MyRegistrationGroupResponse, MyRegistrationResponse } from '@repo/api'
+import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
 
-import {
-    zErrorResponse,
-    zMyRegistrationGroupResponse,
-    zMyRegistrationResponse,
-} from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
-import { QueryClient, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { Spinner } from '@repo/core/spinner'
+import { useQuery } from '@tanstack/react-query'
 
 import { getMessages } from '#/i18n/messages'
+import { readCabinetDetail } from '#/modules/cabinet/read-cabinet-detail'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
+import { CabinetPlaceHeader } from '@/[locale]/(private)/cabinet/_components/cabinet-place-record'
 import { useCabinetActionBoundary } from '@/[locale]/(private)/cabinet/_components/use-cabinet-action-boundary'
 
 type DetailData = MyRegistrationGroupResponse | MyRegistrationResponse
 
-type DetailProps = (
-    | { initialData?: MyRegistrationGroupResponse; kind: 'group' }
-    | { initialData?: MyRegistrationResponse; kind: 'place' }
-) & {
+interface DetailProps {
+    kind: 'event' | 'group' | 'place'
     locale: Locale
+    paymentReturn?: boolean
     resourceId: string
 }
 
@@ -40,115 +38,164 @@ export function CabinetDetailReader(props: DetailProps) {
     )
 }
 
-function CabinetDetailReading({ initialData, kind, locale, resourceId }: DetailProps) {
-    const labels = getMessages(locale).cabinet
-    const { ownerUserId, runProtected } = useParticipantSession()
-    const [client] = useState(() => new QueryClient())
-    const detailLabels = kind === 'place' ? labels.place : labels.groupDetails
-    const collection = kind === 'place' ? 'registrations' : 'registration-groups'
-    const missingCode = kind === 'place' ? 'registration_not_found' : 'registration_group_not_found'
-    const query = useQuery<DetailData | null>(
-        {
-            queryKey: ['cabinet-detail', ownerUserId, kind, locale, resourceId],
-            initialData,
-            initialDataUpdatedAt: 0,
-            enabled: false,
-            retry: false,
-            gcTime: 0,
-            queryFn: async ({ signal }) => {
-                const search = new URLSearchParams({ locale })
-                const response = await runProtected(ownerUserId, async () =>
-                    fetch(
-                        `/api/participant/${collection}/${encodeURIComponent(resourceId)}?${search}`,
-                        {
-                            method: 'GET',
-                            credentials: 'same-origin',
-                            cache: 'no-store',
-                            headers: { 'x-participant-owner-id': ownerUserId },
-                            signal,
-                        },
-                    ),
-                )
+function useDetailQuery({ kind, locale, paymentReturn, resourceId }: DetailProps) {
+    const session = useParticipantSession()
+    const { ownerUserId } = session
+    return useQuery<DetailData | null>({
+        queryKey: participantKeys.detail(ownerUserId, kind, locale, resourceId),
+        gcTime: 0,
+        staleTime: 0,
+        retry: false,
+        refetchOnMount: (resource) => resource.state.isInvalidated,
+        refetchOnReconnect: false,
+        refetchOnWindowFocus: (resource) =>
+            kind !== 'place' || (resource.state.data != null && resource.state.status !== 'error'),
+        refetchInterval: ({ state }) => {
+            const snapshot = state.data
 
-                if (response?.status === 404) {
-                    const error = zErrorResponse.safeParse(await response.json())
+            if (!snapshot) {
+                return false
+            }
 
-                    if (error.success && error.data.error.code === missingCode) {
-                        return null
-                    }
-                }
-
-                if (response?.status !== 200) {
-                    throw new Error('cabinet_detail_read_failed')
-                }
-
-                return parseDetail(await response.json(), kind, resourceId)
-            },
+            const pending =
+                isPaymentProcessing(snapshot, paymentReturn) ||
+                hasPendingFinancialResult(detailSeats(snapshot))
+            return pending ? 3000 : false
         },
-        client,
-    )
+        queryFn: async ({ signal }) =>
+            readCabinetDetail(session, { kind, locale, resourceId, signal }),
+    })
+}
 
-    useEffect(() => () => client.clear(), [client])
-
+function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: DetailProps) {
+    const labels = getMessages(locale).cabinet
+    const query = useDetailQuery({ kind, locale, paymentReturn, resourceId })
     const { data } = query
+    const detailLabels = data != null && 'registration' in data ? labels.place : labels.groupDetails
     const seats = detailSeats(data)
+
+    const checking = isPaymentProcessing(data, paymentReturn)
 
     function refreshDetail() {
         query.refetch().catch(() => undefined)
     }
 
     useCabinetActionBoundary(seats, refreshDetail)
-    const hasData = data !== undefined && data !== null
+    const hasData = data != null
     const failed = query.isError || query.data === undefined
     const announcement =
         query.dataUpdatedAt > 0 && !query.isError && !query.isFetching ? detailLabels.updated : ''
 
+    const allCancelled = seats.length > 0 && seats.every((seat) => seat.status === 'cancelled')
+    const refreshButton = !allCancelled && (
+        <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            loading={query.isFetching}
+            focusableWhenDisabled
+            onClick={refreshDetail}
+        >
+            {query.isFetching ? detailLabels.refreshing : detailLabels.refresh}
+        </Button>
+    )
+
+    const paymentText = getMessages(locale).paymentResult
+    const paymentNotice = checking && (
+        <div role="status" className="flex items-center gap-3">
+            <Spinner className="size-6 rounded-full bg-warning-soft text-warning" />
+            <strong className="text-sm">{paymentText.waitingConfirmation}</strong>
+        </div>
+    )
+
     return (
         <div className="grid gap-6" aria-busy={query.isFetching}>
+            {kind !== 'group' && !hasData ? <CabinetPlaceHeader locale={locale} /> : null}
             {failed ? <p role="alert">{hasData ? labels.refreshFailed : labels.failed}</p> : null}
             {query.data === null ? <p role="status">{labels.unavailable}</p> : null}
-            {hasData ? (
-                'registration' in data ? (
-                    <CabinetPlace
-                        item={data.registration}
-                        locale={locale}
-                        onAccepted={refreshDetail}
-                    />
-                ) : (
-                    <CabinetGroup group={data.group} locale={locale} onAccepted={refreshDetail} />
-                )
-            ) : null}
+            <CabinetDetailContent
+                paymentNotice={paymentNotice}
+                data={data}
+                locale={locale}
+                refreshButton={refreshButton}
+                onAccepted={refreshDetail}
+            />
             <p role="status" className="sr-only">
                 {announcement}
             </p>
-            <Button
-                type="button"
-                variant="outline"
-                className="justify-self-start"
-                loading={query.isFetching}
-                focusableWhenDisabled
-                onClick={() => {
-                    query.refetch().catch(() => undefined)
-                }}
-            >
-                {query.isFetching ? detailLabels.refreshing : detailLabels.refresh}
-            </Button>
+            {(!hasData || (data != null && 'registration' in data)) && refreshButton}
         </div>
     )
 }
 
-function parseDetail(body: unknown, kind: DetailProps['kind'], resourceId: string): DetailData {
-    const data =
-        kind === 'place'
-            ? zMyRegistrationResponse.parse(body)
-            : zMyRegistrationGroupResponse.parse(body)
-    const id = 'registration' in data ? data.registration.registrationId : data.group.groupId
-
-    if (id !== resourceId) {
-        throw new Error('cabinet_detail_read_failed')
+function CabinetDetailContent({
+    data,
+    locale,
+    onAccepted,
+    paymentNotice,
+    refreshButton,
+}: {
+    data: DetailData | null | undefined
+    locale: Locale
+    paymentNotice: ReactNode
+    refreshButton: ReactNode
+    onAccepted: () => void
+}) {
+    if (data == null) {
+        return null
     }
 
-    return data
+    return 'registration' in data ? (
+        <CabinetPlace
+            paymentNotice={paymentNotice}
+            item={data.registration}
+            locale={locale}
+            onAccepted={onAccepted}
+        />
+    ) : (
+        <CabinetGroup
+            paymentNotice={paymentNotice}
+            group={data.group}
+            locale={locale}
+            refreshButton={refreshButton}
+            onAccepted={onAccepted}
+        />
+    )
+}
+
+function isDetailAuthor(data: DetailData | null | undefined) {
+    if (data == null) {
+        return false
+    }
+
+    return 'group' in data ? data.group.isGroupAuthor : data.registration.isGroupAuthor
+}
+
+function isPaymentProcessing(data: DetailData | null | undefined, paymentReturn?: boolean) {
+    const seats = detailSeats(data)
+    const payments = seats.flatMap((seat) => seat.payment ?? [])
+
+    if (paymentReturn && isDetailAuthor(data) && payments.length === 0) {
+        return seats.some((seat) => seat.status === 'pending_payment')
+    }
+    return payments.some(
+        (payment) =>
+            payment.accountedAt === null &&
+            (['created', 'pending', 'succeeded', 'uncertain'].includes(payment.status) ||
+                payment.signedSuccessReceivedAt !== null),
+    )
+}
+
+function hasPendingFinancialResult(seats: ReturnType<typeof detailSeats>) {
+    return seats.some(
+        (seat) =>
+            seat.financial?.status === 'refund_pending' ||
+            seat.financial?.status === 'awaiting_reconciliation' ||
+            seat.payment?.some(
+                (payment) =>
+                    payment.reviewStatus === 'open' || payment.reviewStatus === 'refund_pending',
+            ) === true,
+    )
 }
 
 function detailSeats(data: DetailData | null | undefined) {

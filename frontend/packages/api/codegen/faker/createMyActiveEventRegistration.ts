@@ -17,10 +17,12 @@ export function fakeMyActiveEventRegistration(
                 'pending_payment',
             ] as Array<NonNullable<MyActiveEventRegistration>['status']>),
             holdExpiresAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
+            groupId: (options.faker ?? defaultFaker).string.uuid(),
         },
         ...(options.faker ?? defaultFaker).helpers.arrayElement([
             {
                 registrationId: (options.faker ?? defaultFaker).string.uuid(),
+                groupId: (options.faker ?? defaultFaker).string.uuid(),
                 status: (options.faker ?? defaultFaker).helpers.arrayElement(['confirmed'] as Array<
                     (NonNullable<
                         Extract<NonNullable<MyActiveEventRegistration>, { status: 'confirmed' }>
@@ -31,6 +33,7 @@ export function fakeMyActiveEventRegistration(
             },
             {
                 registrationId: (options.faker ?? defaultFaker).string.uuid(),
+                groupId: (options.faker ?? defaultFaker).string.uuid(),
                 status: (options.faker ?? defaultFaker).helpers.arrayElement([
                     'pending_payment',
                 ] as Array<

@@ -1,36 +1,38 @@
-import type {
-    CancellationFinancial,
-    CancellationPayment,
-    MyRegistrationGroupSeat,
-    MyRegistrationItem,
-} from '@repo/api'
+import type { CancellationPayment, MyRegistrationGroupSeat, MyRegistrationItem } from '@repo/api'
 import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
-import type { RegistrationState } from '#/modules/registration/registration-status'
 
-import { Badge } from '@repo/core/badge'
 import { Card } from '@repo/core/card'
 
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
-import { registrationLabel, registrationTones } from '#/modules/registration/registration-status'
+import { financialStatusLabel, seatStates } from '#/modules/registration/registration-status'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
-import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
-import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
 import { CabinetCancellationSnapshot } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-snapshot'
-import { CabinetEvent } from '@/[locale]/(private)/cabinet/_components/cabinet-event'
-import { CabinetGroupLink } from '@/[locale]/(private)/cabinet/_components/cabinet-group-link'
+import { CabinetPlaceRecord } from '@/[locale]/(private)/cabinet/_components/cabinet-place-record'
 
-const seatStates: Record<MyRegistrationItem['status'], RegistrationState> = {
-    pending_payment: 'pendingPayment',
-    confirmed: 'confirmed',
-    expired: 'expired',
-    cancelled: 'cancelled',
-}
-
-function StatePanel({ children, title }: { children: ReactNode; title: string }) {
+function StatePanel({
+    children,
+    compact = false,
+    title,
+}: {
+    children: ReactNode
+    compact?: boolean
+    title: string
+}) {
+    if (compact) {
+        return (
+            <dl className={`
+                grid gap-1
+                sm:grid-cols-2
+            `}>
+                <dt className="text-muted-foreground">{title}</dt>
+                <dd className="grid gap-1">{children}</dd>
+            </dl>
+        )
+    }
     return (
         <section aria-label={title} className="min-w-0">
             <Card className="h-full gap-3 p-5 wrap-anywhere">
@@ -42,9 +44,11 @@ function StatePanel({ children, title }: { children: ReactNode; title: string })
 }
 
 function PlacePayment({
+    compact = false,
     item,
     locale,
 }: {
+    compact?: boolean
     item: MyRegistrationGroupSeat | MyRegistrationItem
     locale: Locale
 }) {
@@ -64,13 +68,16 @@ function PlacePayment({
         BigInt(item.amountMinor) === 0n ? text.paymentNotRequired : text.paymentUnknown
 
     return (
-        <StatePanel title={labels.status.payment}>
+        <StatePanel compact={compact} title={labels.status.payment}>
             {payments.length === 0 ? (
                 <p>{emptyLabel}</p>
             ) : (
                 <ul className="grid gap-3">
                     {payments.map((payment) => (
-                        <li key={payment.paymentId} className="grid gap-2">
+                        <li
+                            key={payment.paymentId}
+                            className={compact ? 'flex flex-wrap gap-x-2 gap-y-1' : 'grid gap-2'}
+                        >
                             <p>{statuses[payment.status]}</p>
                             <p className="text-sm text-muted-foreground">
                                 {eventPrice(payment, locale)}
@@ -84,7 +91,7 @@ function PlacePayment({
                     ))}
                 </ul>
             )}
-            {payments.length > 0 ? (
+            {!compact && payments.length > 0 ? (
                 <p className="text-sm text-muted-foreground">{text.paymentShare}</p>
             ) : null}
             {reconciling ? (
@@ -95,22 +102,16 @@ function PlacePayment({
 }
 
 function PlaceRefund({
+    compact = false,
     item,
     locale,
 }: {
+    compact?: boolean
     item: MyRegistrationGroupSeat | MyRegistrationItem
     locale: Locale
 }) {
     const labels = getMessages(locale)
     const text = labels.cabinet.place
-    const statuses: Record<CancellationFinancial['status'], string> = {
-        not_required: text.refundNotRequired,
-        awaiting_reconciliation: text.reconciliation,
-        no_refund: labels.status.states.paymentNoRefund,
-        refund_pending: labels.status.states.paymentRefundPending,
-        refunded: labels.status.states.paymentRefunded,
-        refund_failed: text.refundFailed,
-    }
     const refunds = item.refund ?? []
     const operationStatuses = {
         reserved: labels.status.states.paymentRefundPending,
@@ -118,21 +119,27 @@ function PlaceRefund({
         succeeded: labels.status.states.paymentRefunded,
         failed: text.refundFailed,
     }
-    const financialLabel = item.financial === null ? undefined : statuses[item.financial.status]
+    const financialLabel =
+        item.financial === null ? undefined : financialStatusLabel(item.financial.status, labels)
     const showFinancialLabel =
         financialLabel !== undefined &&
         (refunds.length === 0 ||
             refunds.some((refund) => operationStatuses[refund.status] !== financialLabel))
 
     return (
-        <StatePanel title={text.refund}>
+        <StatePanel compact={compact} title={text.refund}>
             {showFinancialLabel ? <p>{financialLabel}</p> : null}
             {refunds.length === 0 && item.financial === null ? <p>{text.refundUnknown}</p> : null}
             {refunds.length > 0 ? (
                 <>
                     <ul className="grid gap-3">
                         {refunds.map((refund) => (
-                            <li key={refund.refundId} className="grid gap-2">
+                            <li
+                                key={refund.refundId}
+                                className={
+                                    compact ? 'flex flex-wrap gap-x-2 gap-y-1' : 'grid gap-2'
+                                }
+                            >
                                 <p>{operationStatuses[refund.status]}</p>
                                 <p className="text-sm text-muted-foreground">
                                     {eventPrice(refund, locale)}
@@ -140,7 +147,9 @@ function PlaceRefund({
                             </li>
                         ))}
                     </ul>
-                    <p className="text-sm text-muted-foreground">{text.refundPayer}</p>
+                    {!compact && (
+                        <p className="text-sm text-muted-foreground">{text.refundPayer}</p>
+                    )}
                 </>
             ) : null}
         </StatePanel>
@@ -148,102 +157,90 @@ function PlaceRefund({
 }
 
 export function CabinetPlace({
+    paymentNotice,
     item,
     locale,
     onAccepted,
 }: {
+    paymentNotice?: ReactNode
     item: MyRegistrationItem
     locale: Locale
     onAccepted?: () => void
 }) {
+    const labels = getMessages(locale)
+    const hasMoney =
+        BigInt(item.amountMinor) > 0n ||
+        (item.payment?.length ?? 0) > 0 ||
+        (item.refund?.length ?? 0) > 0 ||
+        (item.financial !== null && item.financial.status !== 'not_required')
+
     return (
-        <div className="grid min-w-0 gap-6 wrap-anywhere">
-            <CabinetEvent item={item} locale={locale} />
-            {item.isGroupAuthor ? (
-                <CabinetGroupLink groupId={item.groupId} locale={locale} />
-            ) : null}
-            <CabinetSeatDetails item={item} locale={locale} timezone={item.event.timezone} />
-            <CabinetActions
-                actions={item.actions}
-                isGroupAuthor={item.isGroupAuthor}
-                locale={locale}
-            />
-            <CabinetCancellation
-                registrationId={item.registrationId}
-                locale={locale}
-                allowed={item.actions.cancel.allowed}
-                onAccepted={onAccepted}
-            />
-        </div>
+        <CabinetPlaceRecord
+            paymentNotice={paymentNotice}
+            item={item}
+            locale={locale}
+            financialDetails={
+                hasMoney ? (
+                    <>
+                        <section aria-label={labels.status.payment}>
+                            <PlacePayment item={item} locale={locale} compact />
+                            {(item.payment?.length ?? 0) > 0 ? (
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    {labels.cabinet.place.paymentShare}
+                                </p>
+                            ) : null}
+                        </section>
+                        <section aria-label={labels.cabinet.place.refund}>
+                            <PlaceRefund item={item} locale={locale} compact />
+                            {(item.refund?.length ?? 0) > 0 ? (
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    {labels.cabinet.place.refundPayer}
+                                </p>
+                            ) : null}
+                        </section>
+                    </>
+                ) : undefined
+            }
+            onAccepted={onAccepted}
+        />
     )
 }
 
-export function CabinetSeatDetails({
+export function SeatReservationDetails({
     item,
     locale,
     timezone,
 }: {
-    item: MyRegistrationGroupSeat | MyRegistrationItem
+    item: MyRegistrationGroupSeat
     locale: Locale
     timezone: string
 }) {
     const labels = getMessages(locale)
     const state = seatStates[item.status]
-    const holdUntil = item.holdExpiresAt === null ? null : new Date(item.holdExpiresAt)
-
+    const deadline = item.holdExpiresAt === null ? null : new Date(item.holdExpiresAt)
     return (
-        <div className="grid min-w-0 gap-6 wrap-anywhere">
-            <Card className="gap-4 p-5">
-                <dl className="grid gap-4">
-                    <div className="grid gap-1">
-                        <dt className="text-sm text-muted-foreground">
-                            {labels.cabinet.place.participant}
-                        </dt>
-                        <dd>{item.participant.name}</dd>
-                        <dd>{item.participant.email}</dd>
-                    </div>
-                    <div className="grid gap-1">
-                        <dt className="text-sm text-muted-foreground">
-                            {labels.cabinet.place.price}
-                        </dt>
-                        <dd>{eventPrice(item, locale)}</dd>
-                    </div>
-                </dl>
-            </Card>
-            <div className={`
-                grid gap-4
-                md:grid-cols-3
-            `}>
-                <StatePanel title={labels.status.place}>
-                    <Badge
-                        variant={registrationTones[state]}
-                        className="justify-self-start whitespace-normal"
-                    >
-                        {registrationLabel(state, labels.status.states)}
-                    </Badge>
-                    {item.cancellation !== null ? (
-                        <CabinetCancellationSnapshot
-                            cancellation={item.cancellation}
-                            locale={locale}
-                        />
-                    ) : null}
-                    {state === 'expired' ? (
-                        <p className="text-sm text-muted-foreground">
-                            {labels.status.details.expiredText}
-                        </p>
-                    ) : null}
-                    {holdUntil !== null && state === 'pendingPayment' ? (
-                        <p className="text-sm text-muted-foreground">
-                            {labels.status.details.holdUntil.replace(
-                                '{time}',
-                                `${formatDateTime(holdUntil, locale, timezone)} · ${formatTimezoneLabel(timezone, holdUntil, locale)}`,
-                            )}
-                        </p>
-                    ) : null}
-                </StatePanel>
-                <PlacePayment item={item} locale={locale} />
-                <PlaceRefund item={item} locale={locale} />
-            </div>
-        </div>
+        <>
+            {state === 'pendingPayment' && deadline !== null && (
+                <p className="text-sm text-muted-foreground">
+                    {labels.status.details.holdUntil.replace(
+                        '{time}',
+                        `${formatDateTime(deadline, locale, timezone)} · ${formatTimezoneLabel(timezone, deadline, locale)}`,
+                    )}
+                </p>
+            )}
+            {item.cancellation && (
+                <details className="text-sm">
+                    <summary className="cursor-pointer rounded-sm py-1 font-semibold">
+                        {labels.cabinet.cancellationSnapshot.detailsTitle}
+                    </summary>
+                    <CabinetCancellationSnapshot
+                        showHeading={false}
+                        cancellation={item.cancellation}
+                        locale={locale}
+                        compact
+                    />
+                </details>
+            )}
+        </>
     )
 }

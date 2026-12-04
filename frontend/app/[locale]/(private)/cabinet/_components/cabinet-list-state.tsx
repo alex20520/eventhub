@@ -55,12 +55,21 @@ export function CabinetListEmpty({
     period,
 }: {
     locale: Locale
-    period: 'current' | 'past'
+    period: 'cancelled' | 'current' | 'past'
 }) {
     const labels = getMessages(locale).cabinet
-    const isCurrent = period === 'current'
-    const title = isCurrent ? labels.emptyCurrentTitle : labels.emptyPastTitle
-    const description = isCurrent ? labels.emptyCurrentDescription : labels.emptyPastDescription
+    const titles = {
+        current: labels.emptyCurrentTitle,
+        past: labels.emptyPastTitle,
+        cancelled: labels.emptyCancelledTitle,
+    }
+    const descriptions = {
+        current: labels.emptyCurrentDescription,
+        past: labels.emptyPastDescription,
+        cancelled: labels.emptyCancelledDescription,
+    }
+    const title = titles[period]
+    const description = descriptions[period]
 
     return (
         <Card className={`

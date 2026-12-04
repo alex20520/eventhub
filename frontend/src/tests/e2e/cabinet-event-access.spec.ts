@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test'
 
 import { getMessages } from '#/i18n/messages'
 
-test.use({ baseURL: 'http://localhost:3101', timezoneId: 'America/Los_Angeles' })
+const baseURL = process.env.CABINET_PLACE_BASE_URL ?? 'http://localhost:3101'
 
-const registrationId = '019b1000-0000-7000-8000-000000000003'
+test.use({ baseURL, timezoneId: 'America/Los_Angeles' })
+
+const groupId = '019b1000-0000-7000-8000-000000000004'
 
 for (const locale of ['ru', 'en'] as const) {
     // oxlint-disable-next-line vitest/prefer-each -- Playwright не поддерживает test.each.
@@ -26,7 +28,7 @@ for (const locale of ['ru', 'en'] as const) {
                 {
                     name: 'eventhub-participant-session',
                     value: token,
-                    url: 'http://localhost:3101',
+                    url: baseURL,
                     httpOnly: true,
                     sameSite: 'Lax',
                 },
@@ -51,12 +53,13 @@ for (const locale of ['ru', 'en'] as const) {
                     exposedCredentials.push(request.url())
                 }
             })
-            await page.goto(`/${locale}/cabinet/registrations/${registrationId}`)
+            await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
             const main = page.getByRole('main')
             await expect(main.getByText(labels.event.unpublished, { exact: true })).toBeVisible()
             await expect(main.getByText('Asia/Kamchatka', { exact: true })).toBeVisible()
-            await expect(main.locator('time')).toHaveCount(1)
-            await expect(main.locator('time')).toContainText('11:30')
+            const details = main.getByRole('region', { name: labels.cabinet.placeRecord.details })
+            await expect(details).toContainText('11:30')
+            await expect(details).toContainText('UTC+12')
             await expect(
                 main.getByText(labels.cabinet.eventDetails.endsAt, { exact: true }),
             ).toHaveCount(0)

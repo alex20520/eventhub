@@ -4,6 +4,8 @@ import type { NextRequest } from 'next/server'
 import {
     zCancelRegistrationHeaderIdempotencyKey,
     zErrorResponse,
+    zListCabinetEventsQueryPage,
+    zListCabinetEventsQueryPeriod,
     zListMyRegistrationsPathLocale,
     zListMyRegistrationsQueryPage,
     zListMyRegistrationsQueryPeriod,
@@ -12,6 +14,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 import { CabinetSessionError, getParticipantCabinet } from '#/server/cabinet-adapter'
+import { readCheckoutSnapshot } from '#/server/checkout-snapshot'
 import {
     errorResponse,
     isSameOrigin,
@@ -117,13 +120,14 @@ function cabinetResponse(result: CabinetResult) {
     return response
 }
 
-async function handleCabinetRequest(
-    request: NextRequest,
+async function runCabinetOperation(
+    expectedOwner: unknown,
     operation: (
         cabinet: Awaited<ReturnType<typeof getParticipantCabinet>>,
     ) => Promise<CabinetResult>,
+    store?: NextRequest['cookies'],
 ) {
-    const owner = z.uuid().safeParse(request.headers.get(participantOwnerPreconditionHeader))
+    const owner = z.uuid().safeParse(expectedOwner)
 
     if (!owner.success) {
         return errorResponse(428, 'participant_owner_precondition_required')
@@ -131,7 +135,7 @@ async function handleCabinetRequest(
 
     try {
         const cabinet = await getParticipantCabinet({
-            store: request.cookies,
+            store,
             ownerUserId: owner.data,
         })
         return cabinetResponse(await operation(cabinet))
@@ -142,6 +146,17 @@ async function handleCabinetRequest(
 
         return errorResponse(502, 'cabinet_unavailable')
     }
+}
+
+async function handleCabinetRequest(
+    request: NextRequest,
+    operation: Parameters<typeof runCabinetOperation>[1],
+) {
+    return runCabinetOperation(
+        request.headers.get(participantOwnerPreconditionHeader),
+        operation,
+        request.cookies,
+    )
 }
 
 function readLocale(request: NextRequest) {
@@ -174,6 +189,32 @@ export async function handleListCabinetRegistrations(request: NextRequest) {
 
     return handleCabinetRequest(request, async (cabinet) =>
         cabinet.listRegistrations(locale.data, { period: period.data, page: page.data }),
+    )
+}
+
+export async function handleListCabinetEvents(request: NextRequest) {
+    const locale = readLocale(request)
+    const periods = request.nextUrl.searchParams.getAll('period')
+    const pages = request.nextUrl.searchParams.getAll('page')
+    const period = zListCabinetEventsQueryPeriod.safeParse(periods[0])
+    const rawPage = pages[0]
+    const decimalPage = rawPage === undefined || /^[1-9]\d*$/.test(rawPage)
+    const page = zListCabinetEventsQueryPage.safeParse(
+        rawPage === undefined ? undefined : Number(rawPage),
+    )
+
+    if (
+        !locale.success ||
+        !period.success ||
+        !decimalPage ||
+        !page.success ||
+        periods.length > 1 ||
+        pages.length > 1
+    ) {
+        return errorResponse(422, 'invalid_cabinet_request')
+    }
+    return handleCabinetRequest(request, async (cabinet) =>
+        cabinet.listEvents(locale.data, { period: period.data, page: page.data }),
     )
 }
 
@@ -211,6 +252,18 @@ export async function handleGetGroupPaymentStatus(request: NextRequest, groupId:
     return handleCabinetRequest(request, async (cabinet) => cabinet.getGroupPaymentStatus(groupId))
 }
 
+export async function handleGetCabinetEventRegistration(request: NextRequest, groupId: string) {
+    const locale = readLocale(request)
+
+    if (!locale.success) {
+        return errorResponse(422, 'invalid_cabinet_request')
+    }
+
+    return handleCabinetRequest(request, async (cabinet) =>
+        cabinet.getEventRegistration(locale.data, groupId),
+    )
+}
+
 export async function handleCancelCabinetRegistration(
     request: NextRequest,
     registrationId: string,
@@ -218,15 +271,6 @@ export async function handleCancelCabinetRegistration(
     if (!isSameOrigin(request)) {
         return errorResponse(403, 'invalid_origin')
     }
-
-    const rawKey = request.headers.get('idempotency-key')
-    const key = zCancelRegistrationHeaderIdempotencyKey.safeParse(rawKey ?? undefined)
-
-    if (!key.success || key.data === undefined || key.data.trim() === '') {
-        return errorResponse(422, 'invalid_cancellation_request')
-    }
-
-    const idempotencyKey = key.data
 
     try {
         const body = await request.text()
@@ -238,7 +282,46 @@ export async function handleCancelCabinetRegistration(
         return errorResponse(422, 'invalid_cancellation_request')
     }
 
+    return cancelCabinetPlace(
+        registrationId,
+        request.headers.get('idempotency-key') ?? undefined,
+        request.headers.get(participantOwnerPreconditionHeader),
+        request.cookies,
+    )
+}
+
+export async function cancelCabinetPlace(
+    registrationId: string,
+    rawKey: unknown,
+    expectedOwner: unknown,
+    store?: NextRequest['cookies'],
+) {
+    if (typeof registrationId !== 'string') {
+        return errorResponse(422, 'invalid_cancellation_request')
+    }
+
+    const key = zCancelRegistrationHeaderIdempotencyKey.safeParse(rawKey)
+
+    if (!key.success || key.data === undefined || key.data.trim() === '') {
+        return errorResponse(422, 'invalid_cancellation_request')
+    }
+
+    const idempotencyKey = key.data
+
+    return runCabinetOperation(
+        expectedOwner,
+        async (cabinet) => cabinet.cancelRegistration(registrationId, idempotencyKey),
+        store,
+    )
+}
+
+export async function handleGetCheckoutSnapshot(request: NextRequest, groupId: string) {
+    const locale = readLocale(request)
+    if (!locale.success) {
+        return errorResponse(422, 'invalid_cabinet_request')
+    }
+
     return handleCabinetRequest(request, async (cabinet) =>
-        cabinet.cancelRegistration(registrationId, idempotencyKey),
+        readCheckoutSnapshot(cabinet, locale.data, groupId),
     )
 }

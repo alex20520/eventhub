@@ -128,7 +128,7 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
         }
     })
 
-    it('показывает весь серверный состав автору без собственного места и отдельные ссылки', async () => {
+    it('показывает весь серверный состав автору в таблице', async () => {
         const fetchMock = vi.fn()
         vi.stubGlobal('fetch', fetchMock)
         const data = group([
@@ -138,29 +138,22 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
             seat(7, { status: 'cancelled' }),
         ])
         const screen = await render(<CabinetGroup group={data} locale={locale} />)
-        await expect
-            .element(screen.getByRole('link', { name: labels.paymentResult.open }))
-            .toHaveAttribute('href', `/${locale}/registration-groups/${data.groupId}/result`)
         const statuses = [
             labels.status.states.placeConfirmed,
             labels.status.states.bookingPending,
             labels.status.states.bookingExpired,
             labels.status.states.bookingCancelled,
         ]
-        expect(screen.getByRole('listitem').elements()).toHaveLength(4)
+        expect(screen.container.querySelectorAll('tbody')).toHaveLength(4)
 
         for (const [index, place] of data.seats.entries()) {
-            const article = screen.getByRole('article', {
+            const article = screen.getByRole('rowgroup', {
                 name: place.participant.name,
                 exact: true,
             })
             await expect.element(article).toMatchTextContent(place.participant.email)
-            await expect
-                .element(article.getByRole('region', { name: labels.status.place, exact: true }))
-                .toMatchTextContent(statuses[index]!)
-            await expect
-                .element(article.getByRole('link'))
-                .toHaveAttribute('href', `/${locale}/cabinet/registrations/${place.registrationId}`)
+            await expect.element(article).toMatchTextContent(statuses[index]!)
+            expect(article.getByRole('link').elements()).toHaveLength(0)
         }
 
         expect(fetchMock).not.toHaveBeenCalled()
@@ -168,7 +161,7 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
         expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
     })
 
-    it('сохраняет отдельные денежные результаты и серверную сумму при частичной отмене', async () => {
+    it('суммирует доли одного платежа и сохраняет частичный возврат отдельно от стоимости оставшихся мест', async () => {
         const paid = {
             paymentId: '019b1000-0000-7000-8000-000000000010',
             status: 'succeeded',
@@ -198,27 +191,71 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
         })
         const data = group([first, second], { amountMinor: 12_500, currency: 'RUB' })
         const screen = await render(<CabinetGroup group={data} locale={locale} />)
-        const firstArticle = screen.getByRole('article', { name: first.participant.name })
-        const secondArticle = screen.getByRole('article', { name: second.participant.name })
+        const firstArticle = screen.getByRole('rowgroup', { name: first.participant.name })
+        const secondArticle = screen.getByRole('rowgroup', { name: second.participant.name })
+        await expect.element(firstArticle).toMatchTextContent(labels.status.states.placeConfirmed)
         await expect
-            .element(firstArticle.getByRole('region', { name: labels.status.payment }))
-            .toMatchTextContent(labels.status.states.paymentPaid)
-        await expect
-            .element(firstArticle.getByRole('region', { name: labels.cabinet.place.refund }))
-            .toMatchTextContent(labels.cabinet.place.refundUnknown)
-        await expect
-            .element(secondArticle.getByRole('region', { name: labels.status.place }))
+            .element(secondArticle)
             .toMatchTextContent(labels.status.states.bookingCancelled)
-        await expect
-            .element(secondArticle.getByRole('region', { name: labels.cabinet.place.refund }))
-            .toMatchTextContent(labels.cabinet.place.refundFailed)
-        const total = screen.container.querySelector('dl dd')
+        const details = screen.getByRole('region', { name: labels.cabinet.placeRecord.details })
+        const total = details.element().querySelector('dl > div:last-child dd')
         expect(total?.textContent).toBe(eventPrice(data, locale))
+        const finances = screen.getByRole('region', { name: labels.cabinet.paymentsAndRefunds })
+        const fields = [...finances.element().querySelectorAll('dl > div')]
+        expect(
+            fields.map((field) => [
+                field.querySelector('dt')?.textContent,
+                field.querySelector('dd')?.textContent,
+            ]),
+        ).toStrictEqual([
+            [
+                labels.status.states.paymentPaid,
+                eventPrice({ amountMinor: 25_000, currency: 'RUB' }, locale),
+            ],
+            [labels.cabinet.place.refundFailed, eventPrice(second.refund![0]!, locale)],
+        ])
+        expect(
+            finances.getByText(labels.status.states.paymentPaid, { exact: true }).elements(),
+        ).toHaveLength(1)
+    })
+
+    it('суммирует доли одного платежа выше MAX_SAFE_INTEGER без округления и повторных строк', async () => {
+        const amountMinor = '9007199254740993'
+        const payment = {
+            paymentId: '019b1000-0000-7000-8000-000000000010',
+            status: 'succeeded',
+            amountMinor,
+            currency: 'RUB',
+            capturedAt: '2099-12-01T10:00:00Z',
+            accountedAt: '2099-12-01T10:00:00Z',
+            signedSuccessReceivedAt: '2099-12-01T10:00:00Z',
+            reviewStatus: 'not_required',
+        } as const
+        const first = seat(3, { amountMinor, currency: 'RUB', payment: [payment] })
+        const second = seat(5, { amountMinor, currency: 'RUB', payment: [payment] })
+        const screen = await render(
+            <CabinetGroup
+                group={group([first, second], {
+                    amountMinor: '18014398509481986',
+                    currency: 'RUB',
+                })}
+                locale={locale}
+            />,
+        )
+        const finances = screen.getByRole('region', { name: labels.cabinet.paymentsAndRefunds })
+        const fields = finances.element().querySelectorAll('dl > div')
+        expect(fields).toHaveLength(1)
+        expect(fields[0]?.querySelector('dt')?.textContent).toBe(labels.status.states.paymentPaid)
+        expect(fields[0]?.querySelector('dd')?.textContent).toBe(
+            locale === 'ru'
+                ? '180\u00A0143\u00A0985\u00A0094\u00A0819,86\u00A0₽'
+                : 'RUB\u00A0180,143,985,094,819.86',
+        )
     })
 
     describe.each(['список', 'детали'] as const)('Ссылка «Вся заявка»: %s', (view) => {
         it.each([0, 12_500])(
-            'остаётся у автора без pay.allowed, стоимость %i',
+            'ссылка автора в списке ведёт на экран, детали не ссылаются на себя, стоимость %i',
             async (amountMinor) => {
                 const fetchMock = vi.fn()
                 vi.stubGlobal('fetch', fetchMock)
@@ -230,16 +267,22 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
                         <CabinetPlace item={place} locale={locale} />
                     ),
                 )
-                await expect
-                    .element(
-                        screen.getByRole('link', { name: labels.cabinet.wholeGroup, exact: true }),
-                    )
-                    .toHaveAttribute('href', `/${locale}/cabinet/registration-groups/${groupId}`)
+                const link = screen.getByRole('link', {
+                    name: labels.cabinet.paymentsAndRefunds,
+                    exact: true,
+                })
+
+                expect(
+                    link.elements().map((element) => element.getAttribute('href')),
+                ).toStrictEqual(
+                    view === 'список' ? [`/${locale}/cabinet/event-registrations/${groupId}`] : [],
+                )
+
                 expect(fetchMock).not.toHaveBeenCalled()
             },
         )
 
-        it('скрыта у коллеги даже при наличии groupId и pay.allowed', async () => {
+        it('ссылка коллеги ведёт на его проекцию, авторская оплата скрыта даже при pay.allowed', async () => {
             const place = item({
                 isGroupAuthor: false,
                 actions: {
@@ -263,7 +306,15 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
                     <CabinetPlace item={place} locale={locale} />
                 ),
             )
-            expect(screen.container.querySelector('a[href*="registration-groups"]')).toBeNull()
+            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+            const link = screen.getByRole('link', {
+                name: labels.cabinet.registration,
+                exact: true,
+            })
+
+            expect(link.elements().map((element) => element.getAttribute('href'))).toStrictEqual(
+                view === 'список' ? [`/${locale}/cabinet/event-registrations/${groupId}`] : [],
+            )
         })
     })
 })

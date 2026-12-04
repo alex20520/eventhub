@@ -6,8 +6,6 @@ import { getMessages } from '#/i18n/messages'
 
 test.use({ baseURL: 'http://localhost:3101' })
 
-const registrationId = '019b1000-0000-7000-8000-000000000003'
-const colleagueId = '019b1000-0000-7000-8000-000000000005'
 const groupId = '019b1000-0000-7000-8000-000000000004'
 
 async function setSession(context: BrowserContext, token: string) {
@@ -39,7 +37,7 @@ function groupScenarios(locale: 'en' | 'ru') {
                 mutations.push(`${request.method()} ${url.pathname}`)
             }
 
-            if (url.pathname.includes('registration-groups')) {
+            if (url.pathname.includes('event-registrations')) {
                 groupReads.push(url.pathname)
             }
         })
@@ -54,30 +52,26 @@ function groupScenarios(locale: 'en' | 'ru') {
         await page.goto(`/${locale}/cabinet`)
         const wholeGroupLink = page
             .getByRole('main')
-            .getByRole('link', { name: labels.cabinet.wholeGroup, exact: true })
+            .getByRole('link', { name: labels.cabinet.paymentsAndRefunds, exact: true })
         await expect(wholeGroupLink).toBeVisible()
         expect(groupReads).toEqual([])
         await wholeGroupLink.click()
-        await expect(page).toHaveURL(`/${locale}/cabinet/registration-groups/${groupId}`)
+        await expect(page).toHaveURL(`/${locale}/cabinet/event-registrations/${groupId}`)
         const main = page.getByRole('main')
         await expect(
             main
-                .getByRole('list', { name: labels.cabinet.groupDetails.participants })
-                .getByRole('listitem'),
+                .getByRole('table', { name: labels.cabinet.groupDetails.participants })
+                .locator('tbody'),
         ).toHaveCount(2)
-        await expect(main.getByRole('article', { name: 'Colleague Alpha' })).toContainText(
+        await expect(main.getByRole('rowgroup', { name: 'Colleague Alpha' })).toContainText(
             'colleague-a@example.test',
         )
-        await expect(main.getByRole('article', { name: 'Colleague Beta' })).toContainText(
+        await expect(main.getByRole('rowgroup', { name: 'Colleague Beta' })).toContainText(
             'colleague-b@example.test',
         )
         await expect(
-            main.getByRole('region', { name: labels.status.payment, exact: true }),
-        ).toHaveText([
-            `${labels.status.payment}${labels.cabinet.place.paymentNotRequired}`,
-            `${labels.status.payment}${labels.cabinet.place.paymentNotRequired}`,
-        ])
-        await expect(main.getByText('cabinet@example.test', { exact: true })).toHaveCount(0)
+            main.getByRole('table').getByText('cabinet@example.test', { exact: true }),
+        ).toHaveCount(0)
         await expect(main.locator('a[href*="checkout"]')).toHaveCount(0)
         await page.screenshot({
             path: testInfo.outputPath(`cabinet-group-free-${locale}.png`),
@@ -85,21 +79,20 @@ function groupScenarios(locale: 'en' | 'ru') {
         })
 
         await setSession(context, 'cabinet-group-paid')
-        const response = await page.goto(`/${locale}/cabinet/registration-groups/${groupId}`)
-        const first = main.getByRole('article', { name: 'Colleague Alpha' })
-        const second = main.getByRole('article', { name: 'Colleague Beta' })
+        const response = await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
+        const first = main.getByRole('rowgroup', { name: 'Colleague Alpha' })
+        const second = main.getByRole('rowgroup', { name: 'Colleague Beta' })
+        await expect(first).toContainText(labels.status.states.placeConfirmed)
+        await expect(second).toContainText(labels.status.states.bookingCancelled)
+        const finances = main.getByRole('region', { name: labels.cabinet.paymentsAndRefunds })
+        await expect(finances).toContainText(labels.status.states.paymentPaid)
+        await expect(finances).toContainText(labels.cabinet.place.refundFailed)
         await expect(
-            first.getByRole('region', { name: labels.status.place, exact: true }),
-        ).toContainText(labels.status.states.placeConfirmed)
+            finances.getByText(labels.status.states.paymentPaid, { exact: true }),
+        ).toHaveCount(1)
         await expect(
-            first.getByRole('region', { name: labels.status.payment, exact: true }),
-        ).toContainText(labels.status.states.paymentPaid)
-        await expect(
-            second.getByRole('region', { name: labels.status.place, exact: true }),
-        ).toContainText(labels.status.states.bookingCancelled)
-        await expect(
-            second.getByRole('region', { name: labels.cabinet.place.refund, exact: true }),
-        ).toContainText(labels.cabinet.place.refundFailed)
+            main.getByRole('region', { name: labels.cabinet.placeRecord.details }),
+        ).toContainText(groupId)
         await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
         expect(response?.headers()['cache-control']).toContain('no-store')
         expect(
@@ -111,21 +104,16 @@ function groupScenarios(locale: 'en' | 'ru') {
             path: testInfo.outputPath(`cabinet-group-paid-${locale}.png`),
             fullPage: true,
         })
-        await second
-            .getByRole('link', { name: `${labels.cabinet.viewDetails}: Colleague Beta` })
-            .click()
-        await expect(page).toHaveURL(`/${locale}/cabinet/registrations/${colleagueId}`)
+        await page.reload()
+        await expect(page).toHaveURL(`/${locale}/cabinet/event-registrations/${groupId}`)
         await expect(
             main.getByText('colleague-b@example.test', { exact: true }).filter({ visible: true }),
         ).toBeVisible()
-        await expect(
-            main.getByRole('link', { name: labels.cabinet.wholeGroup, exact: true }),
-        ).toHaveAttribute('href', `/${locale}/cabinet/registration-groups/${groupId}`)
         expect(groupReads.length).toBeGreaterThan(0)
         expect(mutations).toEqual([])
     })
 
-    test(`коллега не получает ссылку и при прямом URL видит одинаковый отказ: ${locale}`, async ({
+    test(`коллега получает своё место, приватная полная группа и чужой ID недоступны: ${locale}`, async ({
         context,
         page,
     }) => {
@@ -136,7 +124,7 @@ function groupScenarios(locale: 'en' | 'ru') {
                 groupReads.push(request.url())
             }
         })
-        await page.goto(`/${locale}/cabinet/registrations/${registrationId}`)
+        await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
         const main = page.getByRole('main')
         await expect(main.getByText('cabinet@example.test', { exact: true })).toBeVisible()
         await expect(
@@ -144,11 +132,19 @@ function groupScenarios(locale: 'en' | 'ru') {
         ).toHaveCount(0)
         expect(groupReads).toEqual([])
 
-        for (const id of [groupId, '019b1000-0000-7000-8000-000000000099']) {
-            const response = await page.goto(`/${locale}/cabinet/registration-groups/${id}`)
-            await expect(main.getByRole('status')).toHaveText(labels.cabinet.unavailable)
-            await expect(main.getByRole('article')).toHaveCount(0)
-            await expect(main.getByRole('link', { name: labels.cabinet.back })).toBeVisible()
+        const privateGroup = await page.request.get(
+            `/api/participant/registration-groups/${groupId}?locale=${locale}`,
+            { headers: { 'x-participant-owner-id': '019b1000-0000-7000-8000-000000000001' } },
+        )
+        expect(privateGroup.status()).toBe(404)
+
+        for (const id of ['019b1000-0000-7000-8000-000000000099', 'invalid-id']) {
+            const response = await page.goto(`/${locale}/cabinet/event-registrations/${id}`)
+            await expect(main.getByText(labels.cabinet.unavailable, { exact: true })).toBeVisible()
+            await expect(main.getByRole('table')).toHaveCount(0)
+            await expect(
+                main.getByRole('link', { name: labels.cabinet.title, exact: true }),
+            ).toBeVisible()
             expect(await response?.text()).not.toMatch(
                 /SECRET|foreign@example.test|colleague-[ab]@example.test/,
             )

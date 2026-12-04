@@ -1,5 +1,7 @@
 import type { CancelRegistrationResponse, MyRegistrationItem } from '@repo/api'
 
+import type { ParticipantSessionAccess } from '#/modules/participant-session/session-context'
+
 import { zCancelRegistrationResponse, zMyRegistrationResponse } from '@repo/api/schemas'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -8,6 +10,11 @@ import {
     participantOperationContextKey,
 } from '#/modules/participant-session/operation-context'
 import { createCabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-recovery'
+
+vi.mock(
+    '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions',
+    async () => import('#/tests/mocks/cancel-registration-action'),
+)
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
@@ -98,6 +105,8 @@ function setup() {
     const newKey = vi.fn(() => key)
     let time = Date.parse('2026-12-03T10:00:00Z')
     const session = {
+        runAction: (async (_owner, operation) =>
+            operation()) as ParticipantSessionAccess['runAction'],
         ownerUserId,
         runProtected: vi.fn(async (_owner: string, action: () => Promise<Response>) => action()),
     }
@@ -166,7 +175,7 @@ describe('Восстановление отмены конкретного ме�
         expect(test.newKey).not.toHaveBeenCalled()
         const sending = operation.handleConfirm()
         await Promise.all([operation.handleConfirm(), operation.retry(), operation.refresh()])
-        expect(test.fetchMock).toHaveBeenCalledTimes(1)
+        await vi.waitFor(() => expect(test.fetchMock).toHaveBeenCalledTimes(1))
         expect(operation.getSnapshot().state.status).toBe('submitting')
         response.resolve(Response.json(result()))
         await sending
@@ -532,7 +541,6 @@ describe('Восстановление отмены конкретного ме�
         await operation.retry()
         expect(test.fetchMock.mock.calls.map(([, options]) => options?.method)).toStrictEqual([
             'POST',
-            'GET',
         ])
     })
 
@@ -545,6 +553,7 @@ describe('Восстановление отмены конкретного ме�
         await operation.initialize()
         await operation.handleConfirm()
         expect(operation.getSnapshot().state.status).toBe('accepted')
+        await operation.refresh()
         expect(operation.getSnapshot().refreshStatus).toBe('failed')
         expect(test.values.has(cancellationOperationContextKey)).toBe(false)
     })

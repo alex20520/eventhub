@@ -6,11 +6,13 @@ export const myActiveEventRegistrationSchema = z
     .discriminatedUnion('status', [
         z.strictObject({
             registrationId: z.uuid(),
+            groupId: z.uuid(),
             status: z.enum(['confirmed']),
             holdExpiresAt: z.iso.datetime({ offset: true }).nullable(),
         }),
         z.strictObject({
             registrationId: z.uuid(),
+            groupId: z.uuid(),
             status: z.enum(['pending_payment']),
             holdExpiresAt: z.iso.datetime({ offset: true }),
         }),
@@ -20,5 +22,6 @@ export const myActiveEventRegistrationSchema = z
             registrationId: z.uuid(),
             status: z.enum(['confirmed', 'pending_payment']),
             holdExpiresAt: z.iso.datetime({ offset: true }).nullable(),
+            groupId: z.uuid(),
         }),
     )

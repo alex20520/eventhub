@@ -19,8 +19,11 @@ export async function CabinetRouteShell({
     loadingFallback,
     locale,
     ownerUserId,
+    retryServerReadOnFocus = false,
     returnPath,
     showNavigation = true,
+    showSignOut,
+    showTitle = true,
     title,
 }: {
     children: ReactNode
@@ -28,8 +31,11 @@ export async function CabinetRouteShell({
     loadingFallback?: ReactNode
     locale: Locale
     ownerUserId: string | undefined
+    retryServerReadOnFocus?: boolean
     returnPath: string
     showNavigation?: boolean
+    showSignOut?: boolean
+    showTitle?: boolean
     title: string
 }) {
     await connection()
@@ -37,15 +43,17 @@ export async function CabinetRouteShell({
     return (
         <CabinetSessionBoundary
             key={returnPath}
+            retryServerReadOnFocus={retryServerReadOnFocus}
             snapshotId={crypto.randomUUID()}
             authHref={cabinetAuthHref(locale, returnPath)}
             expectedOwnerUserId={ownerUserId}
             labels={labels.auth}
             loadingFallback={loadingFallback}
             returnPath={returnPath}
+            showSignOut={showSignOut}
         >
             <section className="grid gap-6">
-                {header ?? <h1 className="font-display text-3xl">{title}</h1>}
+                {header ?? (showTitle ? <h1 className="font-display text-3xl">{title}</h1> : null)}
                 {children}
                 {showNavigation ? (
                     <nav aria-label={labels.cabinet.navigation} className="flex flex-wrap gap-4">

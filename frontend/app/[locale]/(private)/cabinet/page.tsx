@@ -1,8 +1,10 @@
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
+import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { CabinetListHeader } from '@/[locale]/(private)/cabinet/_components/cabinet-list-header'
 import { CabinetListReader } from '@/[locale]/(private)/cabinet/_components/cabinet-list-reader'
 import { CabinetListSkeleton } from '@/[locale]/(private)/cabinet/_components/cabinet-list-state'
@@ -35,7 +37,7 @@ async function CabinetListRoute({ searchParams }: CabinetPageProps) {
     }
 
     const result = await readCabinetRoute(locale, returnPath, async (cabinet) =>
-        cabinet.listRegistrations(locale, {
+        cabinet.listEvents(locale, {
             period,
             page,
         }),
@@ -46,16 +48,22 @@ async function CabinetListRoute({ searchParams }: CabinetPageProps) {
             ownerUserId={result.ownerUserId}
             returnPath={returnPath}
             title={labels.title}
-            header={<CabinetListHeader locale={locale} />}
+            header={
+                <CabinetListHeader
+                    locale={locale}
+                    profile={result.status === 'ready' ? result.data.profile : undefined}
+                />
+            }
             loadingFallback={<CabinetListSkeleton locale={locale} />}
             showNavigation={false}
+            showSignOut={false}
         >
-            <CabinetListReader
-                initialData={result.status === 'ready' ? result.data : undefined}
-                locale={locale}
-                period={period}
-                page={page}
-            />
+            <QuerySnapshot
+                queryKey={participantKeys.list(result.ownerUserId ?? '', locale, period, page)}
+                data={result.status === 'ready' ? result.data : undefined}
+            >
+                <CabinetListReader locale={locale} period={period} page={page} />
+            </QuerySnapshot>
         </CabinetRouteShell>
     )
 }

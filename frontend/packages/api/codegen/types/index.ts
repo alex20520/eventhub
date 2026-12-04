@@ -1,3 +1,7 @@
+export type { CabinetEventCounts } from './CabinetEventCounts'
+export type { CabinetEventsInputDTO } from './CabinetEventsInputDTO'
+export type { CabinetEventsResponse } from './CabinetEventsResponse'
+export type { CabinetProfile } from './CabinetProfile'
 export type {
     CancelRegistrationHeaders,
     CancelRegistrationOptions,
@@ -110,6 +114,15 @@ export type {
     GetMyActiveEventRegistrationStatus401Headers,
 } from './GetMyActiveEventRegistration'
 export type {
+    GetMyEventRegistrationOptions,
+    GetMyEventRegistrationPath,
+    GetMyEventRegistrationResponse,
+    GetMyEventRegistrationResponses,
+    GetMyEventRegistrationStatus200,
+    GetMyEventRegistrationStatus401,
+    GetMyEventRegistrationStatus404,
+} from './GetMyEventRegistration'
+export type {
     GetMyRegistrationOptions,
     GetMyRegistrationPath,
     GetMyRegistrationResponse,
@@ -149,6 +162,19 @@ export type { GroupPaymentStatusResponse } from './GroupPaymentStatusResponse'
 export type { GroupPaymentStatusSeat } from './GroupPaymentStatusSeat'
 export type { IdentityError } from './IdentityError'
 export type { LegacyEventNotFound } from './LegacyEventNotFound'
+export type {
+    ListCabinetEventsOptions,
+    ListCabinetEventsPath,
+    ListCabinetEventsQuery,
+    ListCabinetEventsResponse,
+    ListCabinetEventsResponses,
+    ListCabinetEventsStatus200,
+    ListCabinetEventsStatus200Headers,
+    ListCabinetEventsStatus401,
+    ListCabinetEventsStatus401Headers,
+    ListCabinetEventsStatus422,
+    ListCabinetEventsStatus422Headers,
+} from './ListCabinetEvents'
 export type {
     ListEventsOptions,
     ListEventsPath,
@@ -209,6 +235,7 @@ export type {
     RevokeSessionStatus204,
     RevokeSessionStatus401,
 } from './RevokeSession'
+export { CabinetEventsInputDTOPeriodEnum } from './CabinetEventsInputDTO'
 export {
     CancellationConsequenceReasonEnum,
     CancellationConsequenceStatusEnum,
@@ -224,6 +251,7 @@ export {
 export { CancellationRefundReasonEnum, CancellationRefundStatusEnum } from './CancellationRefund'
 export { EventAvailabilityReasonEnum } from './EventAvailability'
 export { GetEventLocale } from './GetEvent'
+export { GetMyEventRegistrationLocale } from './GetMyEventRegistration'
 export { GetMyRegistrationLocale } from './GetMyRegistration'
 export { GetMyRegistrationGroupLocale } from './GetMyRegistrationGroup'
 export { GroupPaymentResponseStatusEnum } from './GroupPaymentResponse'
@@ -235,6 +263,7 @@ export {
     GroupPaymentStatusSeatEffectiveStatusEnum,
     GroupPaymentStatusSeatStatusEnum,
 } from './GroupPaymentStatusSeat'
+export { ListCabinetEventsLocale, ListCabinetEventsPeriod } from './ListCabinetEvents'
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
 export { MyActiveEventRegistrationStatusEnum3 } from './MyActiveEventRegistration'

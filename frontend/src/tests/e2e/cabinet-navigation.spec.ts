@@ -29,8 +29,8 @@ test('клавиатурная пагинация и смена языка со�
     await expect(page).toHaveURL('/en/cabinet?period=past&page=3')
     await expect(main.getByRole('heading', { name: 'en: past, page 3' })).toBeVisible()
     await expect(
-        main.getByRole('link', { name: getMessages('en').cabinet.viewPast }),
-    ).toHaveAttribute('aria-current', 'page')
+        main.getByRole('tab', { name: getMessages('en').cabinet.periods.past }),
+    ).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('button', { name: 'RU, Русский' }).click()
     await expect(page).toHaveURL('/ru/cabinet?period=past&page=3')
     await expect(main.getByRole('heading', { name: 'ru: past, page 3' })).toBeVisible()
@@ -46,42 +46,38 @@ for (const locale of ['ru', 'en'] as const) {
         const initial = `/${locale}/cabinet?period=past&page=2`
         const main = page.getByRole('main')
         await page.goto(initial)
-        await expect(
-            main.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 2` }),
-        ).toBeVisible()
+        await expect(main.getByRole('heading', { name: `${locale}: past, page 2` })).toBeVisible()
         await page.reload()
-        await expect(
-            main.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 2` }),
-        ).toBeVisible()
+        await expect(main.getByRole('heading', { name: `${locale}: past, page 2` })).toBeVisible()
 
         await main.getByRole('link', { name: labels.nextPage }).click()
         await expect(page).toHaveURL(`/${locale}/cabinet?period=past&page=3`)
-        await expect(
-            main.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 3` }),
-        ).toBeVisible()
+        await expect(main.getByRole('heading', { name: `${locale}: past, page 3` })).toBeVisible()
         await expect(main.getByRole('link', { name: labels.nextPage })).toHaveCount(0)
         await main.getByRole('link', { name: labels.previousPage }).click()
         await expect(page).toHaveURL(initial)
 
-        await main.getByRole('link', { name: labels.viewCurrent }).click()
+        await main.getByRole('tab', { name: labels.periods.current }).click()
         await expect(page).toHaveURL(`/${locale}/cabinet?period=current`)
         await expect(
-            main.getByRole('link', { name: `${labels.viewDetails}: ${locale}: current, page 1` }),
+            main.getByRole('heading', { name: `${locale}: current, page 1` }),
         ).toBeVisible()
         await page.goBack()
         await expect(page).toHaveURL(initial)
         await main
-            .getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 2` })
+            .getByRole('listitem')
+            .filter({
+                has: page.getByRole('heading', { name: `${locale}: past, page 2`, exact: true }),
+            })
+            .getByRole('link', { name: labels.paymentsAndRefunds, exact: true })
             .click()
-        await expect(page).toHaveURL(new RegExp(`/${locale}/cabinet/registrations/`))
+        await expect(page).toHaveURL(new RegExp(`/${locale}/cabinet/event-registrations/`))
         await expect(
             main.getByText(locale === 'ru' ? 'Событие кабинета' : 'Cabinet event'),
         ).toBeVisible()
         await page.goBack()
         await expect(page).toHaveURL(initial)
-        await expect(
-            main.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 2` }),
-        ).toBeVisible()
+        await expect(main.getByRole('heading', { name: `${locale}: past, page 2` })).toBeVisible()
         await main
             .getByRole('link', { name: `${labels.openEvent}: ${locale}: past, page 2` })
             .click()
@@ -99,21 +95,17 @@ for (const locale of ['ru', 'en'] as const) {
     }) => {
         await page.goto(`/${locale}/cabinet?period=past&page=2147483648&page_size=100`)
         await expect(page).toHaveURL(`/${locale}/cabinet?period=past`)
-        await expect(
-            page.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 1` }),
-        ).toBeVisible()
+        await expect(page.getByRole('heading', { name: `${locale}: past, page 1` })).toBeVisible()
 
         await page.goto(`/${locale}/cabinet?period=past&period=current&page=2`)
         await expect(page).toHaveURL(`/${locale}/cabinet?page=2`)
         await expect(
-            page.getByRole('link', { name: `${labels.viewDetails}: ${locale}: current, page 2` }),
+            page.getByRole('heading', { name: `${locale}: current, page 2` }),
         ).toBeVisible()
 
         await page.goto(`/${locale}/cabinet?period=past&page=2&page=3`)
         await expect(page).toHaveURL(`/${locale}/cabinet?period=past`)
-        await expect(
-            page.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 1` }),
-        ).toBeVisible()
+        await expect(page.getByRole('heading', { name: `${locale}: past, page 1` })).toBeVisible()
     })
 
     test(`оставляет пустую страницу с ненулевым totalItems до явного перехода: ${locale}`, async ({
@@ -126,8 +118,6 @@ for (const locale of ['ru', 'en'] as const) {
         await expect(page.getByText(labels.emptyPastTitle)).toHaveCount(0)
         await page.getByRole('link', { name: labels.firstPage }).click()
         await expect(page).toHaveURL(`/${locale}/cabinet?period=past`)
-        await expect(
-            page.getByRole('link', { name: `${labels.viewDetails}: ${locale}: past, page 1` }),
-        ).toBeVisible()
+        await expect(page.getByRole('heading', { name: `${locale}: past, page 1` })).toBeVisible()
     })
 }

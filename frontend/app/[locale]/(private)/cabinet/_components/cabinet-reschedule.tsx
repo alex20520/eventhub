@@ -2,6 +2,9 @@ import type { MyRegistrationEvent } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { CalendarDaysIcon } from 'lucide-react'
+
+import { Notice } from '#/components/eventhub/notice'
 import { getMessages } from '#/i18n/messages'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
@@ -9,9 +12,11 @@ import { formatTimezoneLabel } from '#/utils/timezone'
 export function CabinetReschedule({
     event,
     locale,
+    summary = false,
 }: {
     event: MyRegistrationEvent
     locale: Locale
+    summary?: boolean
 }) {
     const move = event.lastReschedule
 
@@ -20,6 +25,25 @@ export function CabinetReschedule({
     }
 
     const text = getMessages(locale).cabinet.reschedule
+
+    if (summary) {
+        const labels = getMessages(locale).cabinet.list
+        const date = new Date(move.newStartsAt)
+        return (
+            <section aria-label={text.title}>
+                <Notice variant="warning" icon={CalendarDaysIcon} title={labels.rescheduledTitle}>
+                    <p>
+                        {event.title} · {labels.newStart}:{' '}
+                        <time dateTime={move.newStartsAt}>
+                            {formatDateTime(date, locale, move.newTimezone)}
+                        </time>{' '}
+                        · {formatTimezoneLabel(move.newTimezone, date, locale)}.{' '}
+                        {labels.rescheduledConditions}
+                    </p>
+                </Notice>
+            </section>
+        )
+    }
 
     return (
         <section aria-label={text.title} className={`

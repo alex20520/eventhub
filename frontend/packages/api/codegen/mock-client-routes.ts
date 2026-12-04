@@ -9,9 +9,11 @@ import {
     fakeGetEventResponse200,
     fakeGetGroupPaymentStatusResponse200,
     fakeGetMyActiveEventRegistrationResponse200,
+    fakeGetMyEventRegistrationResponse200,
     fakeGetMyRegistrationGroupResponse200,
     fakeGetMyRegistrationResponse200,
     fakeGetSessionResponse200,
+    fakeListCabinetEventsResponse200,
     fakeListEventsResponse200,
     fakeListMyRegistrationsResponse200,
 } from './mocks'
@@ -83,6 +85,13 @@ export const mockRoutes = [
     },
     {
         method: 'GET',
+        pattern: /^\/api\/v1\/[^/]+\/me\/cabinet-events$/,
+        operationId: 'listCabinetEvents',
+        tag: 'Registrations',
+        create: fakeListCabinetEventsResponse200,
+    },
+    {
+        method: 'GET',
         pattern: /^\/api\/v1\/[^/]+\/me\/registrations$/,
         operationId: 'listMyRegistrations',
         tag: 'Registrations',
@@ -101,6 +110,13 @@ export const mockRoutes = [
         operationId: 'getMyRegistration',
         tag: 'Registrations',
         create: fakeGetMyRegistrationResponse200,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/[^/]+\/me\/event-registrations\/[^/]+$/,
+        operationId: 'getMyEventRegistration',
+        tag: 'Registrations',
+        create: fakeGetMyEventRegistrationResponse200,
     },
     {
         method: 'GET',

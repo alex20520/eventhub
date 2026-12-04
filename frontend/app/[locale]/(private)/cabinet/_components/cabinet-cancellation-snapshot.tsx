@@ -6,24 +6,34 @@ import { getMessages } from '#/i18n/messages'
 import { formatDateTime } from '#/utils/date'
 
 export function CabinetCancellationSnapshot({
+    compact = false,
+    showHeading = true,
     cancellation,
     locale,
 }: {
+    compact?: boolean
+    showHeading?: boolean
     cancellation: RegistrationCancellation
     locale: Locale
 }) {
     const text = getMessages(locale).cabinet.cancellationSnapshot
     const dates = [
-        { label: text.cancelledAt, value: cancellation.cancelledAt },
-        { label: text.eventStart, value: cancellation.startsAtAtCancellation },
+        { label: compact ? text.dateLabel : text.cancelledAt, value: cancellation.cancelledAt },
+        {
+            label: compact ? text.startLabel : text.eventStart,
+            value: cancellation.startsAtAtCancellation,
+        },
     ]
 
+    const title = compact ? text.detailsTitle : text.title
+    const row = compact ? 'grid gap-1 sm:grid-cols-2' : 'grid gap-1'
+
     return (
-        <section aria-label={text.title} className="grid gap-3 text-sm">
-            <h4 className="font-semibold">{text.title}</h4>
-            <dl className="grid gap-3">
+        <section aria-label={title} className="grid gap-3 text-sm">
+            {showHeading && <h4 className="font-semibold">{title}</h4>}
+            <dl className={showHeading ? 'grid gap-3' : 'mt-3 grid gap-3'}>
                 {dates.map(({ label, value }) => (
-                    <div key={label} className="grid gap-1">
+                    <div key={label} className={row}>
                         <dt className="text-muted-foreground">{label}</dt>
                         <dd>
                             <time dateTime={value}>
@@ -33,12 +43,14 @@ export function CabinetCancellationSnapshot({
                         </dd>
                     </div>
                 ))}
-                <div className="grid gap-1">
-                    <dt className="text-muted-foreground">{text.window}</dt>
-                    <dd>{text.windows[cancellation.refundWindow]}</dd>
-                </div>
+                {!compact && (
+                    <div className={row}>
+                        <dt className="text-muted-foreground">{text.window}</dt>
+                        <dd>{text.windows[cancellation.refundWindow]}</dd>
+                    </div>
+                )}
             </dl>
-            <p className="text-muted-foreground">{text.explanation}</p>
+            {!compact && <p className="text-muted-foreground">{text.explanation}</p>}
         </section>
     )
 }

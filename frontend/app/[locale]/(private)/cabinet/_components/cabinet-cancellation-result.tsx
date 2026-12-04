@@ -4,9 +4,7 @@ import type { useCabinetCancellation } from '@/[locale]/(private)/cabinet/_compo
 import { Button } from '@repo/core/button'
 
 import { getMessages } from '#/i18n/messages'
-import { eventPrice } from '#/modules/events/price'
 import { cancellationAnnouncement } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-announcement'
-import { CabinetCancellationSnapshot } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-snapshot'
 import { CabinetEvent } from '@/[locale]/(private)/cabinet/_components/cabinet-event'
 
 function rejectionReason(code: string, reason: string | undefined, locale: Locale) {
@@ -40,6 +38,10 @@ export function CabinetCancellationResult({
         return null
     }
 
+    if (state.status === 'accepted') {
+        return null
+    }
+
     const denial =
         state.status === 'rejected' ? rejectionReason(state.code, state.reason, locale) : null
 
@@ -48,28 +50,6 @@ export function CabinetCancellationResult({
             <p role="status" aria-label={text.announcement} aria-live="polite" aria-atomic="true">
                 {cancellationAnnouncement(state.status, locale)}
             </p>
-            {state.status === 'accepted' ? (
-                <>
-                    <CabinetCancellationSnapshot
-                        cancellation={state.result.cancellation}
-                        locale={locale}
-                    />
-                    <section
-                        aria-label={text.financial}
-                        className="grid gap-2 rounded-lg border border-border p-3"
-                    >
-                        <h3 className="font-medium">{text.financial}</h3>
-                        <p>{text.outcomes[state.result.financial.status]}</p>
-                        {state.result.financial.refunds.map((refund) => (
-                            <div key={refund.refundId} className="grid gap-1">
-                                <p>{text.refundStatuses[refund.status]}</p>
-                                <p>{eventPrice(refund, locale)}</p>
-                            </div>
-                        ))}
-                        <p>{labels.place.refundPayer}</p>
-                    </section>
-                </>
-            ) : null}
             {state.status === 'rejected' ? (
                 <div role="alert" className="grid gap-2">
                     <p>{denial}</p>

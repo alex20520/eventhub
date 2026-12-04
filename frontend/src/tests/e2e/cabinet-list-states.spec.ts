@@ -30,10 +30,16 @@ test('после успешного повторного чтения кнопк
     await page.goto('/ru/cabinet')
     const main = page.getByRole('main')
     await expect(main.getByRole('alert')).toHaveText(labels.failed)
-    await page.route('**/api/participant/registrations?*', async (route) => {
+    await page.route('**/api/participant/cabinet-events?*', async (route) => {
         expect(route.request().method()).toBe('GET')
         await route.fulfill({
-            json: { items: [], pagination: { page: 1, pageSize: 20, totalItems: 0 } },
+            json: {
+                items: [],
+                groups: {},
+                counts: { current: 0, past: 0, cancelled: 0 },
+                profile: { email: 'cabinet@example.test', name: null },
+                pagination: { page: 1, pageSize: 20, totalItems: 0 },
+            },
         })
     })
     await main.getByRole('button', { name: labels.retryRead }).click()
@@ -66,13 +72,11 @@ for (const locale of ['ru', 'en'] as const) {
                         : labels.cabinet.emptyPastDescription
                     await expect(main.getByRole('heading', { name: title })).toBeVisible()
                     await expect(main.getByText(description, { exact: true })).toBeVisible()
-                    const other = main.getByRole('link', {
-                        name: isCurrent ? labels.cabinet.viewPast : labels.cabinet.viewCurrent,
+                    const other = main.getByRole('tab', {
+                        name: isCurrent
+                            ? labels.cabinet.periods.past
+                            : labels.cabinet.periods.current,
                     })
-                    await expect(other).toHaveAttribute(
-                        'href',
-                        `/${locale}/cabinet?period=${isCurrent ? 'past' : 'current'}`,
-                    )
                     await expect(main.getByRole('alert')).toHaveCount(0)
                     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
                         'content',
@@ -80,12 +84,14 @@ for (const locale of ['ru', 'en'] as const) {
                     )
                     await expect(page).toHaveTitle(`${labels.cabinet.title} · EventHub`)
                     await expectNoOverflow(page)
-                    const active = main.getByRole('link', {
-                        name: isCurrent ? labels.cabinet.viewCurrent : labels.cabinet.viewPast,
+                    const active = main.getByRole('tab', {
+                        name: isCurrent
+                            ? labels.cabinet.periods.current
+                            : labels.cabinet.periods.past,
                     })
-                    await expect(active).toHaveAttribute('aria-current', 'page')
+                    await expect(active).toHaveAttribute('aria-selected', 'true')
                     await active.focus()
-                    await page.keyboard.press(isCurrent ? 'Tab' : 'Shift+Tab')
+                    await page.keyboard.press(isCurrent ? 'ArrowRight' : 'ArrowLeft')
                     await expect(other).toBeFocused()
                     await page.screenshot({
                         path: testInfo.outputPath('empty.png'),

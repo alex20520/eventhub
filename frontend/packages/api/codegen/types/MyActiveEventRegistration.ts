@@ -16,6 +16,12 @@ export type MyActiveEventRegistration = (
            * @type string
            */
           registrationId: string
+          /**
+           * Format: `uuid`
+           *
+           * @type string
+           */
+          groupId: string
           status: 'confirmed'
           /**
            * Format: `date-time`
@@ -31,6 +37,12 @@ export type MyActiveEventRegistration = (
            * @type string
            */
           registrationId: string
+          /**
+           * Format: `uuid`
+           *
+           * @type string
+           */
+          groupId: string
           status: 'pending_payment'
           /**
            * Format: `date-time`
@@ -53,4 +65,10 @@ export type MyActiveEventRegistration = (
      * @type string
      */
     holdExpiresAt: string | null
+    /**
+     * Format: `uuid`
+     *
+     * @type string
+     */
+    groupId: string
 }

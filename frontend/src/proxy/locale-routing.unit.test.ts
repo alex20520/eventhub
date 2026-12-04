@@ -30,10 +30,9 @@ describe('выбор локализованного адреса', () => {
     it.each([
         '/events/one/registration?from=home',
         '/cabinet?period=past&page=2',
-        '/cabinet/registrations/seat-42',
-        '/cabinet/registration-groups/group-42',
-        '/registration-groups/group-42/checkout',
-        '/registration-groups/group-42/result?success=true',
+        '/cabinet/event-registrations/group-42',
+        '/event-registrations/group-42/checkout',
+        '/event-registrations/group-42/result?success=true',
     ])('сохраняет путь %s при добавлении локали', async (path) => {
         const response = await route(
             new NextRequest(`https://eventhub.test${path}`, {

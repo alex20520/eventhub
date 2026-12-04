@@ -4,16 +4,18 @@ import { expect, test } from '@playwright/test'
 
 import { getMessages } from '#/i18n/messages'
 
-test.use({ baseURL: 'http://localhost:3101' })
+const baseURL = process.env.CABINET_PLACE_BASE_URL ?? 'http://localhost:3101'
 
-const registrationId = '019b1000-0000-7000-8000-000000000003'
+test.use({ baseURL })
+
+const groupId = '019b1000-0000-7000-8000-000000000004'
 
 async function setSession(context: BrowserContext, token: string) {
     await context.addCookies([
         {
             name: 'eventhub-participant-session',
             value: token,
-            url: 'http://localhost:3101',
+            url: baseURL,
             httpOnly: true,
             sameSite: 'Lax',
         },
@@ -21,6 +23,61 @@ async function setSession(context: BrowserContext, token: string) {
 }
 
 function placeScenarios(locale: 'en' | 'ru') {
+    test(`отмена из шапки открывает диалог и возвращает фокус: ${locale}`, async ({
+        context,
+        page,
+    }) => {
+        const labels = getMessages(locale).cabinet
+        let fastRefresh = false
+        let serverRefreshCompleted = false
+        page.on('console', (message) => {
+            if (message.text().includes('[Fast Refresh]')) {
+                fastRefresh = true
+            }
+        })
+        page.on('requestfinished', (request) => {
+            if (new URL(request.url()).searchParams.has('_rsc')) {
+                serverRefreshCompleted = true
+            }
+        })
+        await setSession(context, 'cabinet-place-free')
+        await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
+
+        const trigger = page
+            .getByRole('main')
+            .locator('header')
+            .getByRole('button', { name: labels.cancellationPreview.open, exact: true })
+        await expect(trigger).toBeVisible()
+
+        // Холодная dev-сборка может завершать замену RSC после загрузки документа.
+        if (
+            fastRefresh &&
+            (process.env.PLAYWRIGHT_SERVER_MODE ??
+                (process.env.CI === 'true' ? 'standalone' : 'development')) === 'development'
+        ) {
+            await expect.poll(() => serverRefreshCompleted).toBe(true)
+            await page.evaluate(
+                async () =>
+                    new Promise<void>((resolve) => {
+                        requestAnimationFrame(() => {
+                            requestAnimationFrame(() => resolve())
+                        })
+                    }),
+            )
+        }
+
+        await trigger.click()
+        const dialog = page.getByRole('dialog', { name: labels.cancellationPreview.title })
+        await expect(dialog).toBeVisible()
+        await expect(dialog).toContainText('Cabinet participant', { timeout: 15_000 })
+        await dialog
+            .getByRole('button', { name: labels.cancellationPreview.keep, exact: true })
+            .last()
+            .click()
+        await expect(dialog).toHaveCount(0)
+        await expect(trigger).toBeFocused()
+    })
+
     test(`показывает состояния места и перечитывает только его детали: ${locale}`, async ({
         context,
         page,
@@ -40,7 +97,10 @@ function placeScenarios(locale: 'en' | 'ru') {
         page.on('request', (request) => {
             const path = new URL(request.url()).pathname
 
-            if (path.startsWith('/api/participant/')) {
+            if (
+                path.startsWith('/api/participant/') ||
+                path === `/${locale}/cabinet/event-registrations/${groupId}`
+            ) {
                 if (request.method() === 'GET') {
                     reads.push(path)
                 } else {
@@ -48,7 +108,7 @@ function placeScenarios(locale: 'en' | 'ru') {
                 }
             }
         })
-        await page.goto(`/${locale}/cabinet/registrations/${registrationId}`)
+        await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
         const main = page.getByRole('main')
         const place = main.getByRole('region', { name: labels.status.place, exact: true })
         const payment = main.getByRole('region', { name: labels.status.payment, exact: true })
@@ -59,6 +119,21 @@ function placeScenarios(locale: 'en' | 'ru') {
             locale === 'ru' ? 'dark' : 'light',
         )
         await expect(payment).toContainText(labels.cabinet.place.paymentNotRequired)
+        await expect(main.getByRole('heading', { level: 1 })).toHaveText(
+            locale === 'ru' ? 'Событие кабинета' : 'Cabinet event',
+        )
+        await expect(
+            main.getByRole('heading', { name: labels.cabinet.placeRecord.details }),
+        ).toBeVisible()
+        const history = main.getByRole('region', { name: labels.cabinet.placeRecord.history })
+        await expect(history).toHaveCount(0)
+        await expect(
+            main.getByRole('region', { name: labels.cabinet.placeRecord.details }),
+        ).toContainText(groupId)
+        await expect(refund).toHaveCount(0)
+        await expect(
+            main.getByRole('link', { name: labels.cabinet.title, exact: true }),
+        ).toHaveAttribute('href', `/${locale}/cabinet`)
         await expect(main.getByText('cabinet@example.test', { exact: true })).toBeVisible()
         await expect(main.locator('a[href*="registration-groups"]')).toHaveCount(0)
         await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
@@ -88,9 +163,7 @@ function placeScenarios(locale: 'en' | 'ru') {
 
         for (const [token, seatLabel, paymentLabel] of cases) {
             await setSession(context, token)
-            await main
-                .getByRole('button', { name: labels.cabinet.place.refresh, exact: true })
-                .click()
+            await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
             await expect(place).toContainText(seatLabel)
             await expect(payment).toContainText(paymentLabel)
         }
@@ -99,15 +172,20 @@ function placeScenarios(locale: 'en' | 'ru') {
         await expect(refund).toContainText(labels.cabinet.place.refundPayer)
         await expect(
             main.getByRole('button', { name: labels.cabinet.place.refresh, exact: true }),
-        ).toBeFocused()
+        ).toHaveCount(0)
         expect(
             await page.evaluate(
                 () => document.documentElement.scrollWidth <= globalThis.innerWidth,
             ),
         ).toBe(true)
-        expect(reads.filter((path) => path.includes('/registrations/'))).toEqual(
-            Array.from({ length: 4 }, () => `/api/participant/registrations/${registrationId}`),
-        )
+        expect(
+            reads.filter((path) => path.includes('/event-registrations/')).length,
+        ).toBeGreaterThanOrEqual(4)
+        expect(
+            reads
+                .filter((path) => path.includes('/event-registrations/'))
+                .every((path) => path.endsWith(groupId)),
+        ).toBe(true)
         expect(reads.some((path) => path.includes('registration-groups'))).toBe(false)
         expect(mutations).toEqual([])
         await page.evaluate(() => globalThis.scrollTo(0, 0))

@@ -1,3 +1,7 @@
+export { cabinetEventCountsSchema } from './cabinetEventCountsSchema'
+export { cabinetEventsInputDTOSchema } from './cabinetEventsInputDTOSchema'
+export { cabinetEventsResponseSchema } from './cabinetEventsResponseSchema'
+export { cabinetProfileSchema } from './cabinetProfileSchema'
 export { cancelRegistrationResponseSchema } from './cancelRegistrationResponseSchema'
 export {
     cancelRegistrationErrorSchema,
@@ -112,6 +116,16 @@ export {
     getMyActiveEventRegistrationStatus401Schema,
 } from './getMyActiveEventRegistrationSchema'
 export {
+    getMyEventRegistrationErrorSchema,
+    getMyEventRegistrationPathGroupIdSchema,
+    getMyEventRegistrationPathLocaleSchema,
+    getMyEventRegistrationPathSchema,
+    getMyEventRegistrationResponseSchema,
+    getMyEventRegistrationStatus200Schema,
+    getMyEventRegistrationStatus401Schema,
+    getMyEventRegistrationStatus404Schema,
+} from './getMyEventRegistrationSchema'
+export {
     getMyRegistrationGroupErrorSchema,
     getMyRegistrationGroupPathGroupIdSchema,
     getMyRegistrationGroupPathLocaleSchema,
@@ -152,6 +166,22 @@ export { groupPaymentStatusResponseSchema } from './groupPaymentStatusResponseSc
 export { groupPaymentStatusSeatSchema } from './groupPaymentStatusSeatSchema'
 export { identityErrorSchema } from './identityErrorSchema'
 export { legacyEventNotFoundSchema } from './legacyEventNotFoundSchema'
+export {
+    listCabinetEventsErrorSchema,
+    listCabinetEventsPathLocaleSchema,
+    listCabinetEventsPathSchema,
+    listCabinetEventsQueryPageSchema,
+    listCabinetEventsQueryPageSizeSchema,
+    listCabinetEventsQueryPeriodSchema,
+    listCabinetEventsQuerySchema,
+    listCabinetEventsResponseSchema,
+    listCabinetEventsStatus200HeadersSchema,
+    listCabinetEventsStatus200Schema,
+    listCabinetEventsStatus401HeadersSchema,
+    listCabinetEventsStatus401Schema,
+    listCabinetEventsStatus422HeadersSchema,
+    listCabinetEventsStatus422Schema,
+} from './listCabinetEventsSchema'
 export {
     listEventsErrorSchema,
     listEventsPathLocaleSchema,

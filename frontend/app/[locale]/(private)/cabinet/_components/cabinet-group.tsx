@@ -1,94 +1,83 @@
 import type { MyRegistrationGroup } from '@repo/api'
+import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
 
-import { buttonVariants } from '@repo/core/button'
-import { Card } from '@repo/core/card'
-import Link from 'next/link'
-
+import {
+    RegistrationRecordDetails,
+    RegistrationRecordHeader,
+} from '#/components/eventhub/registration-record'
 import { getMessages } from '#/i18n/messages'
-import { localizedPath } from '#/i18n/paths'
+import { cabinetEventFields } from '#/modules/cabinet/event-fields'
 import { eventPrice } from '#/modules/events/price'
 import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
-import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
-import { CabinetSeatDetails } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
+import { CabinetPlaceBack } from '@/[locale]/(private)/cabinet/_components/cabinet-place-record'
 import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
+import { ParticipantsTable } from '@/[locale]/(private)/cabinet/_components/participants-table'
+
+import { GroupFinances } from './group-finances'
 
 export function CabinetGroup({
+    paymentNotice,
     group,
     locale,
     onAccepted,
+    refreshButton,
 }: {
+    paymentNotice?: ReactNode
     group: MyRegistrationGroup
     locale: Locale
+    refreshButton?: ReactNode
     onAccepted?: () => void
 }) {
     const labels = getMessages(locale).cabinet
 
+    const payable = group.isGroupAuthor
+        ? group.seats.find((seat) => seat.actions.pay?.allowed)
+        : undefined
+    const count = group.seats.length
+    const plural = new Intl.PluralRules(locale).select(count)
+    const representative = labels.groupDetails.representativeParticipants
+    const countLabel =
+        plural === 'one' || plural === 'few' ? representative[plural] : representative.other
+    const identity = countLabel.replace('{count}', String(count))
+    const fields = [
+        { label: getMessages(locale).registration.groupId, value: group.groupId },
+        ...cabinetEventFields(group.event, locale),
+        { label: labels.groupDetails.total, value: eventPrice(group, locale) },
+    ]
+
     return (
         <div className="grid min-w-0 gap-6 wrap-anywhere">
-            <Card className="gap-4 p-5">
-                <h2 className="font-display text-2xl">{group.event.title}</h2>
-                <dl>
-                    <dt className="text-sm text-muted-foreground">{labels.groupDetails.total}</dt>
-                    <dd>{eventPrice(group, locale)}</dd>
-                </dl>
+            <RegistrationRecordHeader
+                title={group.event.title}
+                back={<CabinetPlaceBack locale={locale} />}
+                identity={identity}
+                action={
+                    payable !== undefined ? (
+                        <CabinetActions
+                            actions={payable.actions}
+                            locale={locale}
+                            isGroupAuthor
+                            paymentOnly
+                            showAmount
+                        />
+                    ) : undefined
+                }
+            />
+            {paymentNotice}
+            <RegistrationRecordDetails title={labels.placeRecord.details} fields={fields}>
                 <CabinetReschedule event={group.event} locale={locale} />
-            </Card>
-            {group.isGroupAuthor ? (
-                <Link
-                    href={localizedPath(
-                        `/registration-groups/${encodeURIComponent(group.groupId)}/result`,
-                        locale,
-                    )}
-                    prefetch={false}
-                    className={buttonVariants({
-                        variant: 'outline',
-                        className: 'justify-self-start whitespace-normal',
-                    })}
-                >
-                    {getMessages(locale).paymentResult.open}
-                </Link>
-            ) : null}
-            <ul aria-label={labels.groupDetails.participants} className="grid min-w-0 gap-8">
-                {group.seats.map((seat) => (
-                    <li key={seat.registrationId} className="min-w-0">
-                        <article aria-label={seat.participant.name} className="grid min-w-0 gap-4">
-                            <Link
-                                href={localizedPath(
-                                    `/cabinet/registrations/${encodeURIComponent(seat.registrationId)}`,
-                                    locale,
-                                )}
-                                prefetch={false}
-                                aria-label={`${labels.viewDetails}: ${seat.participant.name}`}
-                                className={buttonVariants({
-                                    variant: 'outline',
-                                    className: 'justify-self-start whitespace-normal',
-                                })}
-                            >
-                                {labels.viewDetails}
-                            </Link>
-                            <CabinetSeatDetails
-                                item={seat}
-                                locale={locale}
-                                timezone={group.event.timezone}
-                            />
-                            <CabinetActions
-                                actions={seat.actions}
-                                isGroupAuthor={group.isGroupAuthor}
-                                locale={locale}
-                            />
-
-                            <CabinetCancellation
-                                allowed={seat.actions.cancel.allowed}
-                                registrationId={seat.registrationId}
-                                locale={locale}
-                                onAccepted={onAccepted}
-                            />
-                        </article>
-                    </li>
-                ))}
-            </ul>
+                {!group.event.published ? <p>{getMessages(locale).event.unpublished}</p> : null}
+            </RegistrationRecordDetails>
+            {refreshButton}
+            <ParticipantsTable
+                seats={group.seats}
+                timezone={group.event.timezone}
+                locale={locale}
+                onAccepted={onAccepted}
+            />
+            <GroupFinances group={group} locale={locale} />
         </div>
     )
 }

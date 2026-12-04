@@ -2,6 +2,10 @@
 
 import type { FactoryOptions } from '../factory-options'
 export {
+    fakeCabinetEventCounts,
+    fakeCabinetEventsInputDto,
+    fakeCabinetEventsResponse,
+    fakeCabinetProfile,
     fakeCancelRegistrationHeaders,
     fakeCancelRegistrationPath,
     fakeCancelRegistrationResponse2,
@@ -63,6 +67,10 @@ export {
     fakeGetMyActiveEventRegistrationPath,
     fakeGetMyActiveEventRegistrationStatus200,
     fakeGetMyActiveEventRegistrationStatus401,
+    fakeGetMyEventRegistrationPath,
+    fakeGetMyEventRegistrationStatus200,
+    fakeGetMyEventRegistrationStatus401,
+    fakeGetMyEventRegistrationStatus404,
     fakeGetMyRegistrationGroupPath,
     fakeGetMyRegistrationGroupStatus200,
     fakeGetMyRegistrationGroupStatus401,
@@ -81,6 +89,11 @@ export {
     fakeGroupPaymentStatusSeat,
     fakeIdentityError,
     fakeLegacyEventNotFound,
+    fakeListCabinetEventsPath,
+    fakeListCabinetEventsQuery,
+    fakeListCabinetEventsStatus200,
+    fakeListCabinetEventsStatus401,
+    fakeListCabinetEventsStatus422,
     fakeListEventsPath,
     fakeListEventsQuery,
     fakeListEventsStatus200,
@@ -199,6 +212,13 @@ export { fakeCancelRegistrationStatus401 as fakeCancelRegistrationResponse401 } 
 export { fakeCancelRegistrationStatus404 as fakeCancelRegistrationResponse404 } from './faker'
 export { fakeCancelRegistrationStatus409 as fakeCancelRegistrationResponse409 } from './faker'
 export { fakeCancelRegistrationStatus422 as fakeCancelRegistrationResponse422 } from './faker'
+import { fakeListCabinetEventsPath, fakeListCabinetEventsQuery } from './faker'
+export function fakeListCabinetEventsRequest(options: FactoryOptions = {}) {
+    return { path: fakeListCabinetEventsPath(options), query: fakeListCabinetEventsQuery(options) }
+}
+export { fakeListCabinetEventsStatus200 as fakeListCabinetEventsResponse200 } from './faker'
+export { fakeListCabinetEventsStatus401 as fakeListCabinetEventsResponse401 } from './faker'
+export { fakeListCabinetEventsStatus422 as fakeListCabinetEventsResponse422 } from './faker'
 import { fakeListMyRegistrationsPath, fakeListMyRegistrationsQuery } from './faker'
 export function fakeListMyRegistrationsRequest(options: FactoryOptions = {}) {
     return {
@@ -216,6 +236,13 @@ export function fakeGetMyRegistrationRequest(options: FactoryOptions = {}) {
 export { fakeGetMyRegistrationStatus200 as fakeGetMyRegistrationResponse200 } from './faker'
 export { fakeGetMyRegistrationStatus401 as fakeGetMyRegistrationResponse401 } from './faker'
 export { fakeGetMyRegistrationStatus404 as fakeGetMyRegistrationResponse404 } from './faker'
+import { fakeGetMyEventRegistrationPath } from './faker'
+export function fakeGetMyEventRegistrationRequest(options: FactoryOptions = {}) {
+    return { path: fakeGetMyEventRegistrationPath(options) }
+}
+export { fakeGetMyEventRegistrationStatus200 as fakeGetMyEventRegistrationResponse200 } from './faker'
+export { fakeGetMyEventRegistrationStatus401 as fakeGetMyEventRegistrationResponse401 } from './faker'
+export { fakeGetMyEventRegistrationStatus404 as fakeGetMyEventRegistrationResponse404 } from './faker'
 import { fakeGetMyRegistrationGroupPath } from './faker'
 export function fakeGetMyRegistrationGroupRequest(options: FactoryOptions = {}) {
     return { path: fakeGetMyRegistrationGroupPath(options) }

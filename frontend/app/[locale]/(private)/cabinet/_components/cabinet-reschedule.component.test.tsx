@@ -2,16 +2,17 @@ import type { MyRegistrationItem, MyRegistrationReschedule } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
-import { zMyRegistrationResponse, zMyRegistrationsResponse } from '@repo/api/schemas'
+import { zCabinetEventsResponse, zMyRegistrationResponse } from '@repo/api/schemas'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 
 import { getMessages } from '#/i18n/messages'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
+import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
 import { CabinetList } from '@/[locale]/(private)/cabinet/_components/cabinet-list'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
-import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
@@ -78,8 +79,15 @@ function seat(
 }
 
 function list(items: MyRegistrationItem[], locale: Locale, period: 'current' | 'past') {
-    const data = zMyRegistrationsResponse.parse({
+    const data = zCabinetEventsResponse.parse({
         items,
+        groups: {},
+        counts: {
+            current: period === 'current' ? items.length : 0,
+            past: period === 'past' ? items.length : 0,
+            cancelled: 0,
+        },
+        profile: { email: 'reschedule@example.test', name: null },
         pagination: { page: 1, pageSize: 20, totalItems: items.length },
     })
 
@@ -88,15 +96,18 @@ function list(items: MyRegistrationItem[], locale: Locale, period: 'current' | '
 
 function interactivePlace(item: MyRegistrationItem, locale: Locale) {
     return (
-        <ParticipantSessionContext
-            value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-        >
-            <CabinetDetailReader
-                kind="place"
-                initialData={{ registration: item }}
-                locale={locale}
-                resourceId={registrationId}
-            />
+        <ParticipantSessionContext value={testSession(ownerUserId)}>
+            <TestQuerySnapshot
+                queryKey={participantKeys.detail(ownerUserId, 'place', locale, registrationId)}
+                data={{ registration: item }}
+            >
+                <CabinetDetailReader
+                    kind="place"
+
+                    locale={locale}
+                    resourceId={registrationId}
+                />
+            </TestQuerySnapshot>
         </ParticipantSessionContext>
     )
 }
@@ -110,7 +121,21 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
     const labels = getMessages(locale)
     const text = labels.cabinet.reschedule
 
-    it.each(['place', 'list', 'group'] as const)(
+    it('показывает краткий Notice списка с актуальным началом и поясом', async () => {
+        const screen = await render(list([seat()], locale, 'current'))
+        const notice = screen.getByRole('region', { name: text.title, exact: true })
+        await expect.element(notice.getByText(labels.cabinet.list.rescheduledTitle)).toBeVisible()
+        await expect.element(notice).toMatchTextContent('12:30')
+        await expect.element(notice).toMatchTextContent('UTC+3')
+        const times = screen.container
+            .querySelector(`section[aria-label="${text.title}"]`)
+            ?.querySelectorAll('time')
+        expect(Array.from(times ?? [], (time) => time.getAttribute('datetime'))).toStrictEqual([
+            firstMove.newStartsAt,
+        ])
+    })
+
+    it.each(['place', 'group'] as const)(
         'показывает перенос при первом визите в %s без прежних данных браузера',
         async (view) => {
             const item = seat()
@@ -126,7 +151,6 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
             }
             const views = {
                 place: <CabinetPlace item={item} locale={locale} />,
-                list: list([item], locale, 'current'),
                 group: <CabinetGroup group={group} locale={locale} />,
             }
             const screen = await render(views[view])
@@ -157,19 +181,28 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
         const fetchMock = vi.fn().mockResolvedValue(Response.json({ registration: fresh }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(interactivePlace(seat(), locale))
-        await screen
-            .getByRole('button', { name: labels.cabinet.place.refresh, exact: true })
-            .click()
+        globalThis.dispatchEvent(new Event('focus'))
         const notice = screen.getByRole('region', { name: text.title, exact: true })
         await expect.element(notice).toMatchTextContent('Asia/Kamchatka')
         await expect.element(notice).toMatchTextContent('UTC+12')
         await expect.element(notice).not.toMatchTextContent('America/New_York')
-        const times = screen.container.querySelectorAll('time')
+        const times = screen
+            .getByRole('region', { name: labels.cabinet.placeRecord.details, exact: true })
+            .element()
+            .querySelectorAll('time')
         expect(Array.from(times, (time) => time.getAttribute('datetime'))).toStrictEqual([
-            nextMove.newStartsAt,
             nextMove.oldStartsAt,
             nextMove.newStartsAt,
         ])
+        const fields = [...screen.container.querySelectorAll('dl > div')]
+        const start = fields
+            .find(
+                (field) =>
+                    field.querySelector('dt')?.textContent === labels.cabinet.eventDetails.startsAt,
+            )
+            ?.querySelector('dd')
+        expect(start?.textContent).toContain(locale === 'ru' ? '00:30' : '12:30 AM')
+        expect(start?.textContent).toContain('UTC+12')
         await expect
             .element(screen.getByRole('link', { name: labels.cabinet.openEvent }))
             .toHaveAttribute('href', `/${locale}/events/moved-event`)
@@ -196,14 +229,29 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
         await expect.element(screen.getByText('Asia/Tokyo', { exact: true })).toBeVisible()
     })
 
-    it('обновляет current/past только по ответам API и сохраняет адрес места', async () => {
+    it('обновляет current/past только по ответам API и сохраняет ссылки события и заявки', async () => {
         const item = seat()
-        const href = `/${locale}/cabinet/registrations/${registrationId}`
-        const name = `${labels.cabinet.viewDetails}: ${item.event.title}, ${item.participant.name}`
+        const links = [
+            {
+                href: `/${locale}/events/${item.eventId}`,
+                name: `${labels.cabinet.openEvent}: ${item.event.title}, ${item.participant.name}`,
+            },
+            {
+                href: `/${locale}/cabinet/event-registrations/${item.groupId}`,
+                name: labels.cabinet.paymentsAndRefunds,
+            },
+        ]
         const screen = await render(list([item], locale, 'current'))
-        await expect
-            .element(screen.getByRole('link', { name, exact: true }))
-            .toHaveAttribute('href', href)
+
+        const expectLinks = async () => {
+            for (const { href, name } of links) {
+                await expect
+                    .element(screen.getByRole('link', { name, exact: true }))
+                    .toHaveAttribute('href', href)
+            }
+        }
+
+        await expectLinks()
         await screen.rerender(list([], locale, 'current'))
         await expect
             .element(screen.getByText(labels.cabinet.emptyCurrentTitle, { exact: true }))
@@ -212,20 +260,21 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
             .element(screen.getByRole('region', { name: text.title, exact: true }))
             .not.toBeInTheDocument()
         await screen.rerender(list([seat(nextMove)], locale, 'past'))
-        await expect
-            .element(screen.getByRole('link', { name, exact: true }))
-            .toHaveAttribute('href', href)
+        await expectLinks()
         await expect
             .element(screen.getByRole('region', { name: text.title, exact: true }))
-            .toMatchTextContent('Asia/Kamchatka')
+            .toMatchTextContent('UTC+12')
+        expect(
+            screen.container
+                .querySelector(`section[aria-label="${text.title}"] time`)
+                ?.getAttribute('datetime'),
+        ).toBe(nextMove.newStartsAt)
         await screen.rerender(list([], locale, 'past'))
         await expect
             .element(screen.getByText(labels.cabinet.emptyPastTitle, { exact: true }))
             .toBeVisible()
         await screen.rerender(list([item], locale, 'current'))
-        await expect
-            .element(screen.getByRole('link', { name, exact: true }))
-            .toHaveAttribute('href', href)
+        await expectLinks()
         await screen.rerender(<CabinetPlace item={item} locale={locale} />)
         await expect
             .element(screen.getByText(item.participant.email, { exact: true }))
@@ -273,9 +322,7 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
         const before = screen.container.querySelector(
             `section[aria-label="${snapshotName}"]`,
         )?.textContent
-        await screen
-            .getByRole('button', { name: labels.cabinet.place.refresh, exact: true })
-            .click()
+        globalThis.dispatchEvent(new Event('focus'))
         await expect
             .element(screen.getByRole('region', { name: text.title, exact: true }))
             .toBeVisible()

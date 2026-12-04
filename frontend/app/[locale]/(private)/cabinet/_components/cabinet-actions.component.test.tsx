@@ -4,11 +4,13 @@ import type { Locale } from '#/i18n/messages'
 
 import { zMyRegistrationGroupResponse, zMyRegistrationResponse } from '@repo/api/schemas'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 import { page as browserPage, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
+import { eventPrice } from '#/modules/events/price'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
 import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
 import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
@@ -96,23 +98,31 @@ function interactive(kind: 'group' | 'place', item: MyRegistrationItem, locale: 
     const data = dataFor(kind, item)
 
     return (
-        <ParticipantSessionContext
-            value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-        >
+        <ParticipantSessionContext value={testSession(ownerUserId)}>
             {'registration' in data ? (
-                <CabinetDetailReader
-                    kind="place"
-                    initialData={data}
-                    locale={locale}
-                    resourceId={registrationId}
-                />
+                <TestQuerySnapshot
+                    queryKey={participantKeys.detail(ownerUserId, 'place', locale, registrationId)}
+                    data={data}
+                >
+                    <CabinetDetailReader
+                        kind="place"
+
+                        locale={locale}
+                        resourceId={registrationId}
+                    />
+                </TestQuerySnapshot>
             ) : (
-                <CabinetDetailReader
-                    kind="group"
-                    initialData={data}
-                    locale={locale}
-                    resourceId={groupId}
-                />
+                <TestQuerySnapshot
+                    queryKey={participantKeys.detail(ownerUserId, 'group', locale, groupId)}
+                    data={data}
+                >
+                    <CabinetDetailReader
+                        kind="group"
+
+                        locale={locale}
+                        resourceId={groupId}
+                    />
+                </TestQuerySnapshot>
             )}
         </ParticipantSessionContext>
     )
@@ -130,20 +140,31 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
     it.each(['place', 'group'] as const)(
         'открывает checkout исходной группы из %s без команды',
         async (kind) => {
-            const fetchMock = vi.fn()
+            const fetchMock = vi
+                .fn<typeof fetch>()
+                .mockResolvedValue(Response.json(dataFor(kind, seat())))
             vi.stubGlobal('fetch', fetchMock)
             const screen = await render(interactive(kind, seat(), locale))
-            const link = screen.getByRole('link', { name: payLabel, exact: true }).first()
+            const link = screen
+                .getByRole('link', {
+                    name: `${payLabel} · ${eventPrice(pay(), locale)}`,
+                    exact: true,
+                })
+                .first()
             await expect
                 .element(link)
-                .toHaveAttribute('href', `/${locale}/registration-groups/${groupId}/checkout`)
+                .toHaveAttribute('href', `/${locale}/event-registrations/${groupId}/checkout`)
             const element = link.element()
+            expect(
+                screen.getByRole('link', { name: payLabel, exact: false }).elements(),
+            ).toHaveLength(1)
+            expect(element.closest('header')).not.toBeNull()
             element.focus()
             await expect.element(link).toHaveFocus()
             expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
             element.addEventListener('click', (event) => event.preventDefault(), { once: true })
             await userEvent.keyboard('{Enter}')
-            expect(fetchMock).not.toHaveBeenCalled()
+            expect(fetchMock.mock.calls.every((call) => call[1]?.method === 'GET')).toBe(true)
         },
     )
 
@@ -155,9 +176,43 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
         'awaiting_reconciliation',
     ] as const)('объясняет недоступную оплату по серверной причине %s', async (reason) => {
         const item = seat({ actions: { ...seat().actions, pay: pay({ allowed: false, reason }) } })
+
+        if (reason === 'free') {
+            item.amountMinor = 0
+            item.currency = null
+        } else if (reason === 'hold_expired') {
+            item.status = 'expired'
+        } else if (reason === 'no_pending_seats') {
+            item.status = 'confirmed'
+        } else if (reason === 'payment_already_accounted') {
+            item.status = 'confirmed'
+            item.payment = [
+                {
+                    paymentId: ownerUserId,
+                    status: 'succeeded',
+                    amountMinor: item.amountMinor,
+                    currency: 'RUB',
+                    capturedAt: '2026-12-01T10:00:00Z',
+                    accountedAt: '2026-12-01T10:00:00Z',
+                    signedSuccessReceivedAt: '2026-12-01T10:00:00Z',
+                    reviewStatus: 'not_required',
+                },
+            ]
+        }
+
         const screen = await render(<CabinetPlace item={item} locale={locale} />)
-        await expect.element(screen.getByText(labels.actions.payReasons[reason])).toBeVisible()
-        expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+        const messages = getMessages(locale)
+        const expected = {
+            free: messages.booking.free,
+            hold_expired: messages.status.states.bookingExpired,
+            no_pending_seats: messages.status.states.placeConfirmed,
+            payment_already_accounted: messages.status.states.paymentPaid,
+            awaiting_reconciliation: labels.actions.payReasons.awaiting_reconciliation,
+        }[reason]
+        await expect.element(screen.getByText(expected, { exact: false }).first()).toBeVisible()
+        await expect
+            .element(screen.getByRole('link', { name: payLabel, exact: false }))
+            .not.toBeInTheDocument()
     })
 
     it.each([null, pay()])(
@@ -168,10 +223,14 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
                 actions: { ...seat().actions, pay: payment },
             })
             const screen = await render(<CabinetPlace item={item} locale={locale} />)
-            await expect.element(screen.getByText(labels.actions.payerOnly)).toBeVisible()
+            await expect
+                .element(screen.getByRole('region', { name: labels.placeRecord.details }))
+                .toMatchTextContent(labels.placeRecord.payerAuthor)
             expect(screen.container.querySelector('a[href*="registration-groups"]')).toBeNull()
             expect(screen.container.textContent).not.toContain('payment-status')
-            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+            await expect
+                .element(screen.getByRole('link', { name: payLabel, exact: false }))
+                .not.toBeInTheDocument()
         },
     )
 
@@ -191,6 +250,43 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
             expect(screen.container.querySelector('button')).toBeNull()
         },
     )
+
+    it('сохраняет причину cutoff у подтверждённого места без повторной кнопки оплаты', async () => {
+        const item = seat({
+            status: 'confirmed',
+            actions: {
+                cancel: { ...seat().actions.cancel, allowed: false, reason: 'cancellation_closed' },
+                pay: null,
+            },
+        })
+        const screen = await render(<CabinetPlace item={item} locale={locale} />)
+        await expect
+            .element(screen.getByText(labels.actions.cancelReasons.cancellation_closed))
+            .toBeVisible()
+        expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+        expect(
+            screen.getByRole('button', { name: labels.cancellationPreview.open }).elements(),
+        ).toHaveLength(0)
+    })
+
+    it('объясняет истечение статусом и не возвращает общую фразу о недоступной отмене', async () => {
+        const item = seat({
+            status: 'expired',
+            actions: {
+                cancel: { ...seat().actions.cancel, allowed: false, reason: 'expired' },
+                pay: pay({ allowed: false, reason: 'hold_expired' }),
+            },
+        })
+        const screen = await render(<CabinetPlace item={item} locale={locale} />)
+        await expect
+            .element(
+                screen.getByText(getMessages(locale).status.states.bookingExpired, { exact: true }),
+            )
+            .toBeVisible()
+        expect(screen.container.textContent).not.toContain(labels.actions.cancelReasons.unavailable)
+        expect(screen.container.textContent).not.toContain(labels.actions.cancelReasons.expired)
+        expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+    })
 
     it('при неизвестной причине сохраняет безопасное объяснение без действия', async () => {
         const screen = await render(
@@ -232,9 +328,20 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
             await vi.advanceTimersByTimeAsync(1000)
             vi.useRealTimers()
             await expect
-                .element(screen.getByText(labels.actions.payReasons.hold_expired).first())
+                .element(
+                    screen
+                        .getByText(
+                            kind === 'place'
+                                ? labels.actions.payReasons.hold_expired
+                                : getMessages(locale).status.states.bookingPending,
+                            { exact: true },
+                        )
+                        .first(),
+                )
                 .toBeVisible()
-            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+            await expect
+                .element(screen.getByRole('link', { name: payLabel, exact: false }))
+                .not.toBeInTheDocument()
             expect(fetchMock).toHaveBeenCalledTimes(1)
             expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'GET', cache: 'no-store' })
         })
@@ -284,8 +391,7 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
                 await expect
                     .element(
                         screen
-                            .getByRole('region', {
-                                name: getMessages(locale).status.place,
+                            .getByText(getMessages(locale).status.states.bookingPending, {
                                 exact: true,
                             })
                             .first(),
@@ -328,19 +434,44 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
             const fetchMock = vi.fn().mockResolvedValue(Response.json(dataFor(kind, updated)))
             vi.stubGlobal('fetch', fetchMock)
             const screen = await render(interactive(kind, item, locale))
-            await screen
-                .getByRole('button', {
-                    name: kind === 'place' ? labels.place.refresh : labels.groupDetails.refresh,
-                })
-                .click()
+
+            if (kind === 'place') {
+                globalThis.dispatchEvent(new Event('focus'))
+            } else {
+                screen
+                    .getByRole('button', { name: labels.groupDetails.refresh })
+                    .element()
+                    .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            }
+
             await expect
-                .element(screen.getByText(labels.actions.payReasons.hold_expired).first())
+                .element(
+                    screen
+                        .getByText(
+                            kind === 'place'
+                                ? labels.actions.payReasons.hold_expired
+                                : getMessages(locale).status.states.bookingPending,
+                            { exact: true },
+                        )
+                        .first(),
+                )
                 .toBeVisible()
             await expect
-                .element(screen.getByText(labels.actions.cancelReasons.expired).first())
+                .element(
+                    screen
+                        .getByText(
+                            kind === 'place'
+                                ? labels.actions.cancelReasons.expired
+                                : getMessages(locale).status.states.bookingPending,
+                            { exact: true },
+                        )
+                        .first(),
+                )
                 .toBeVisible()
             expect(fetchMock).toHaveBeenCalledTimes(1)
-            expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
+            await expect
+                .element(screen.getByRole('link', { name: payLabel, exact: false }))
+                .not.toBeInTheDocument()
         })
 
         it('при сбое на прошедшей границе сохраняет данные и не запускает цикл', async () => {

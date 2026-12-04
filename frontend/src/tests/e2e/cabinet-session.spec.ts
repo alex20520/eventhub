@@ -5,16 +5,20 @@ import { expect, test } from '@playwright/test'
 import { getMessages } from '#/i18n/messages'
 import { participantOperationContextKey } from '#/modules/participant-session/operation-context'
 
-test.use({ baseURL: 'http://localhost:3101' })
+const baseURL = process.env.CATALOG_TEST_URL ?? 'http://localhost:3101'
+test.use({ baseURL })
+
+declare global {
+    interface Window {
+        cabinetBackProbe?: { leaked: boolean; frames: number }
+    }
+}
 
 const labels = getMessages('en').auth
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
-const paths = [
-    '/en/cabinet',
-    `/en/cabinet/registrations/${registrationId}`,
-    '/en/cabinet/registration-groups/019b1000-0000-7000-8000-000000000004',
-] as const
+const groupId = '019b1000-0000-7000-8000-000000000004'
+const paths = ['/en/cabinet', `/en/cabinet/event-registrations/${groupId}`] as const
 const pending = {
     ownerUserId,
     registrationId,
@@ -27,7 +31,7 @@ async function setSession(context: BrowserContext, token = 'cabinet-owner') {
         {
             name: 'eventhub-participant-session',
             value: token,
-            url: 'http://localhost:3101',
+            url: baseURL,
             httpOnly: true,
             sameSite: 'Lax',
         },
@@ -101,9 +105,22 @@ test.describe('изоляция сессии кабинета', () => {
         page,
     }) => {
         await setSession(context)
-        await page.route('**/api/participant/session', async (route) =>
-            route.fulfill({ json: { user: { id: '019b1000-0000-7000-8000-000000000002' } } }),
-        )
+        let mismatchSession = true
+        await page.route('**/api/participant/session', async (route) => {
+            if (!mismatchSession) {
+                await route.continue()
+                return
+            }
+
+            await route.fulfill({
+                json: {
+                    user: {
+                        id: '019b1000-0000-7000-8000-000000000002',
+                        email: 'cabinet-b@example.test',
+                    },
+                },
+            })
+        })
         let refreshes = 0
         page.on('request', (request) => {
             if (request.headers().rsc === '1' && new URL(request.url()).pathname === paths[0]) {
@@ -118,9 +135,18 @@ test.describe('изоляция сессии кабинета', () => {
         await expect(title(page)).toHaveCount(0)
         expect(refreshes).toBe(1)
 
-        await page.unroute('**/api/participant/session')
+        let navigations = 0
+        page.on('request', (request) => {
+            if (!request.isNavigationRequest() || new URL(request.url()).pathname !== paths[0]) {
+                return
+            }
+
+            mismatchSession = false
+            navigations += 1
+        })
         await page.getByRole('main').getByRole('button', { name: labels.refreshSession }).click()
         await expect(title(page)).toBeVisible()
+        expect(navigations).toBe(1)
     })
 
     test('поздний серверный GET после общего выхода не возвращает данные и контекст', async ({
@@ -140,20 +166,24 @@ test.describe('изоляция сессии кабинета', () => {
         const responseReady = new Promise<void>((resolve) => {
             captured = resolve
         })
-        await page.route(`**/en/cabinet/registrations/${registrationId}**`, async (route) => {
+        await page.route(`**/en/cabinet/event-registrations/${groupId}**`, async (route) => {
             const response = await route.fetch()
             captured()
             await hold
             await route.fulfill({ response })
         })
-        await title(page).click()
+        await page
+            .getByRole('main')
+            .getByRole('link', { name: getMessages('en').cabinet.paymentsAndRefunds, exact: true })
+            .click()
         await responseReady
-        await page.getByRole('main').getByRole('button', { name: labels.signOut }).click()
+        await page.getByRole('button', { name: getMessages('en').shell.accountMenu }).click()
+        await page.getByRole('menuitem', { name: labels.signOut }).click()
         await expect(
             page.getByRole('main').getByRole('status').filter({ hasText: labels.signedOut }),
         ).toBeVisible()
         release()
-        await expect(page).toHaveURL(`/en/cabinet/registrations/${registrationId}`)
+        await expect(page).toHaveURL(`/en/cabinet/event-registrations/${groupId}`)
         await expect(
             page.getByRole('main').getByRole('status').filter({ hasText: labels.signedOut }),
         ).toBeVisible()
@@ -236,7 +266,37 @@ test.describe('изоляция сессии кабинета', () => {
             .click()
         await expect(page).toHaveURL('/en')
         await setSession(context, 'cabinet-owner-b')
-        await page.goBack()
+        let release!: () => void
+        const hold = new Promise<void>((resolve) => {
+            release = resolve
+        })
+        await page.route('**/api/participant/session', async (route) => {
+            await hold
+            await route.continue()
+        })
+        await page.evaluate(() => {
+            const probe = { leaked: false, frames: 0 }
+            window.cabinetBackProbe = probe
+            function inspect() {
+                if (location.pathname === '/en/cabinet') {
+                    probe.frames++
+                    if (document.querySelector('main')?.innerText.includes('Cabinet event')) {
+                        probe.leaked = true
+                    }
+                }
+                requestAnimationFrame(inspect)
+            }
+            requestAnimationFrame(inspect)
+        })
+        try {
+            await page.goBack({ waitUntil: 'commit' })
+            await expect
+                .poll(() => page.evaluate(() => window.cabinetBackProbe?.frames ?? 0))
+                .toBeGreaterThan(5)
+            expect(await page.evaluate(() => window.cabinetBackProbe?.leaked)).toBe(false)
+        } finally {
+            release()
+        }
         await expect(title(page, 'Cabinet event B')).toBeVisible()
         await expect(title(page)).toHaveCount(0)
 
@@ -259,17 +319,15 @@ test.describe('изоляция сессии кабинета', () => {
         const hold = new Promise<void>((resolve) => {
             release = resolve
         })
-        await page.route('**/en/cabinet**', async (route) => {
-            if (route.request().headers().rsc === '1') {
-                resourceReads += 1
-                await hold
-            }
+        await page.route('**/api/participant/cabinet-events?**', async (route) => {
+            resourceReads += 1
+            await hold
 
             await route.continue()
         })
         await page.evaluate(() => dispatchEvent(new Event('focus')))
-        await expect(title(page)).toHaveCount(0)
         await expect.poll(() => resourceReads).toBe(1)
+        await expect(title(page)).toBeVisible()
         release()
         await expect(title(page)).toBeVisible()
     })

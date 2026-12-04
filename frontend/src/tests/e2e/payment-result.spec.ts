@@ -10,20 +10,21 @@ import {
     paymentOperationContextKey,
 } from '#/modules/participant-session/operation-context'
 
-// Явная фикстура API проверяет маршрут Next.js с общей сессией и generated SDK.
-test.use({ baseURL: 'http://localhost:3101' })
+const baseURL = process.env.PAYMENT_RESULT_BASE_URL ?? 'http://localhost:3101'
+test.use({ baseURL })
 test.setTimeout(90_000)
 
 const groupId = '019b1000-0000-7000-8000-000000000004'
-const registrationId = '019b1000-0000-7000-8000-000000000003'
-const resource = `/api/participant/registration-groups/${groupId}/payment-status`
+const resource = `/api/participant/event-registrations/${groupId}`
+const resultPath = (locale: Locale) => `/${locale}/event-registrations/${groupId}/result`
+const cabinetPath = (locale: Locale) => `/${locale}/cabinet/event-registrations/${groupId}`
 
 async function setSession(context: BrowserContext, token = 'cabinet-owner') {
     await context.addCookies([
         {
             name: 'eventhub-participant-session',
             value: token,
-            url: 'http://localhost:3101',
+            url: baseURL,
             httpOnly: true,
             sameSite: 'Lax',
         },
@@ -32,6 +33,7 @@ async function setSession(context: BrowserContext, token = 'cabinet-owner') {
 
 function capture(page: Page) {
     const reads: Request[] = []
+    const statuses: Request[] = []
     const commands: Request[] = []
     page.on('request', (request) => {
         const path = new URL(request.url()).pathname
@@ -40,48 +42,92 @@ function capture(page: Page) {
             reads.push(request)
         }
 
+        if (path === `/api/participant/registration-groups/${groupId}/payment-status`) {
+            statuses.push(request)
+        }
+
         if (request.method() === 'POST' && /\/registrations$|\/payments$/.test(path)) {
             commands.push(request)
         }
     })
-    return { reads, commands }
+    return { reads, statuses, commands }
 }
 
 async function expectResult(page: Page, locale: Locale, status: string) {
     const labels = getMessages(locale)
-    await expect(
-        page.getByRole('heading', { name: labels.paymentResult.title, exact: true }),
-    ).toBeVisible()
-    const seats = page.getByRole('region', { name: labels.registration.seatStatus })
-    await expect(seats).toContainText(registrationId, { timeout: 30_000 })
-    await expect(seats).toContainText(status)
+    await expect(page).toHaveURL((url) => url.pathname === cabinetPath(locale), { timeout: 30_000 })
+    const main = page.getByRole('main')
+    await expect(main.getByText('cabinet@example.test', { exact: true }).first()).toBeVisible()
+    await expect(main.getByText(status, { exact: true }).first()).toBeVisible()
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expect(
+        page.getByRole('link', { name: labels.paymentResult.open, exact: true }),
+    ).toHaveCount(0)
 }
 
-test('Назад в браузере перечитывает финальный результат заявки', async ({ context, page }) => {
+async function refresh(page: Page, locale: Locale) {
+    const response = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === resource,
+    )
+    await page
+        .getByRole('button', {
+            name: getMessages(locale).cabinet.groupDetails.refresh,
+            exact: true,
+        })
+        .click()
+    const result = await response
+    expect(result.status()).toBe(200)
+}
+
+test('Назад в браузере возвращает финальный результат в канонический кабинет', async ({
+    context,
+    page,
+}) => {
     await setSession(context)
     const requests = capture(page)
-    const target = `/ru/registration-groups/${groupId}/result`
-    await page.goto(target)
-    await expectResult(page, 'ru', getMessages('ru').registration.confirmed)
+    await page.goto(resultPath('ru'))
+    await expectResult(page, 'ru', getMessages('ru').status.states.placeConfirmed)
+    await refresh(page, 'ru')
     expect(requests.reads).toHaveLength(1)
     await page.goto('/api/health')
     await page.goBack()
-    await expect(page).toHaveURL(target)
-    await expectResult(page, 'ru', getMessages('ru').registration.confirmed)
-    await expect.poll(() => requests.reads.length).toBe(2)
+    await expectResult(page, 'ru', getMessages('ru').status.states.placeConfirmed)
+    await refresh(page, 'ru')
+    expect(requests.reads).toHaveLength(2)
     expect(requests.commands).toEqual([])
+    expect(requests.statuses).toEqual([])
 })
 
 // oxlint-disable-next-line vitest/prefer-each -- Playwright не предоставляет test.each.
 for (const locale of ['ru', 'en'] as const) {
-    test(`${locale}: вход по прямой ссылке без черновика и перезагрузка читают ту же бесплатную заявку`, async ({
+    test(`${locale}: вход после возврата сохраняет проверку ещё не применённой оплаты`, async ({
         page,
     }) => {
         const labels = getMessages(locale)
         const requests = capture(page)
-        const target = `/${locale}/registration-groups/${groupId}/result`
-        await page.goto(target)
+        await page.goto(`${resultPath(locale)}?success=true`)
+        await page
+            .getByRole('textbox', { name: labels.auth.email })
+            .fill('cabinet-result-pending@example.test')
+        await page.getByRole('button', { name: labels.auth.sendCode }).click()
+        await page.getByRole('textbox', { name: labels.auth.code }).fill('012345')
+        await page.getByRole('button', { name: labels.auth.verifyCode }).click()
+        await expectResult(page, locale, labels.status.states.bookingPending)
+        await expect(page).toHaveURL(`${cabinetPath(locale)}?paymentReturn=1`)
+        await expect(page.getByText(labels.paymentResult.waitingConfirmation, { exact: true })).toBeVisible()
+        await expect.poll(() => requests.reads.length, { timeout: 5000 }).toBe(1)
+        await expect(
+            page.getByText(labels.status.states.placeConfirmed, { exact: true }),
+        ).toHaveCount(0)
+        expect(requests.commands).toEqual([])
+    })
+
+    test(`${locale}: вход по прямой ссылке без черновика и перезагрузка показывают ту же бесплатную заявку`, async ({
+        page,
+    }) => {
+        const labels = getMessages(locale)
+        const requests = capture(page)
+        await page.goto(resultPath(locale))
         await expect(page.getByRole('textbox', { name: labels.auth.email })).toBeVisible({
             timeout: 30_000,
         })
@@ -96,17 +142,19 @@ for (const locale of ['ru', 'en'] as const) {
         await page.getByRole('button', { name: labels.auth.sendCode }).click()
         await page.getByRole('textbox', { name: labels.auth.code }).fill('012345')
         await page.getByRole('button', { name: labels.auth.verifyCode }).click()
-        await expectResult(page, locale, labels.registration.confirmed)
-        await expect(page).toHaveURL(target)
+        await expectResult(page, locale, labels.status.states.placeConfirmed)
+        await refresh(page, locale)
         expect(requests.reads).toHaveLength(1)
         expect(requests.reads[0]?.headers()['x-participant-owner-id']).toBe(
             '019b1000-0000-7000-8000-000000000001',
         )
         expect(requests.reads[0]?.headers().authorization).toBeUndefined()
         await page.reload()
-        await expectResult(page, locale, labels.registration.confirmed)
+        await expectResult(page, locale, labels.status.states.placeConfirmed)
+        await refresh(page, locale)
         expect(requests.reads).toHaveLength(2)
         expect(requests.commands).toEqual([])
+        expect(requests.statuses).toEqual([])
         await expect(page.getByRole('timer')).toHaveCount(0)
     })
 
@@ -117,65 +165,60 @@ for (const locale of ['ru', 'en'] as const) {
         await setSession(context, 'cabinet-result-pending')
         const labels = getMessages(locale)
         const requests = capture(page)
-        const target = `/${locale}/registration-groups/${groupId}/result?success=true&status=succeeded`
+        const target = `${resultPath(locale)}?success=true&status=succeeded`
         await page.route('https://gateway.example.test/**', async (route) =>
             route.fulfill({
                 contentType: 'text/html',
-                body: `<a href="http://localhost:3101${target.replaceAll('&', '&amp;')}">Return to EventHub</a>`,
+                body: `<a href="${baseURL}${target.replaceAll('&', '&amp;')}">Return to EventHub</a>`,
             }),
         )
         await page.goto('https://gateway.example.test/checkout')
         await page.getByRole('link', { name: 'Return to EventHub' }).click()
-        await expectResult(page, locale, labels.registration.pendingPayment)
-        await expect(page.getByText(labels.registration.confirmed, { exact: true })).toHaveCount(0)
-        expect(requests.reads).toHaveLength(1)
-        expect(new URL(requests.reads[0]!.url()).search).toBe('')
+        await expectResult(page, locale, labels.status.states.bookingPending)
+        await expect(page).toHaveURL(`${cabinetPath(locale)}?paymentReturn=1`)
+        await expect(page.getByText(labels.paymentResult.waitingConfirmation, { exact: true })).toBeVisible()
+        await expect(
+            page.getByText(labels.status.states.placeConfirmed, { exact: true }),
+        ).toHaveCount(0)
+        await refresh(page, locale)
+        expect(new URL(requests.reads[0]!.url()).search).toBe(`?locale=${locale}`)
         await page.reload()
-        await expectResult(page, locale, labels.registration.pendingPayment)
-        expect(requests.reads).toHaveLength(2)
+        await expectResult(page, locale, labels.status.states.bookingPending)
         expect(requests.commands).toEqual([])
+        expect(requests.statuses).toEqual([])
     })
 
-    test(`${locale}: кабинет открывает общий result той же группы без команд`, async ({
+    test(`${locale}: кабинет содержит эквивалентный результат той же группы без команд и отдельной страницы`, async ({
         context,
         page,
     }) => {
         await setSession(context)
         const requests = capture(page)
         const labels = getMessages(locale)
-        await page.goto(`/${locale}/cabinet/registration-groups/${groupId}`)
-        const link = page.getByRole('link', { name: labels.paymentResult.open, exact: true })
-        await expect(link).toHaveAttribute(
-            'href',
-            `/${locale}/registration-groups/${groupId}/result`,
-            { timeout: 30_000 },
-        )
-        expect(requests.reads).toHaveLength(0)
-        await link.click()
-        await expectResult(page, locale, labels.registration.confirmed)
+        await page.goto(cabinetPath(locale))
+        await expectResult(page, locale, labels.status.states.placeConfirmed)
+        await refresh(page, locale)
         expect(requests.reads).toHaveLength(1)
         expect(requests.commands).toEqual([])
+        expect(requests.statuses).toEqual([])
         await expect(
             page.getByRole('link', { name: labels.paymentResult.openCheckout }),
         ).toHaveCount(0)
-        await expect(
-            page
-                .getByRole('region', { name: labels.registration.seatStatus })
-                .getByText('Cabinet participant', { exact: true }),
-        ).toBeVisible()
     })
 }
 
-test('истёкшая заявка использует effectiveStatus API, даже если сохранённое место pending_payment', async ({
-    context,
-    page,
-}) => {
+test('истёкшая заявка использует статус серверной проекции кабинета', async ({ context, page }) => {
     await setSession(context, 'cabinet-result-expired')
     const requests = capture(page)
     const labels = getMessages('en')
-    await page.goto(`/en/registration-groups/${groupId}/result?success=true`)
-    await expectResult(page, 'en', labels.registration.reservationExpired)
-    await expect(page.getByText(labels.registration.pendingPayment, { exact: true })).toHaveCount(0)
+    await page.goto(`${resultPath('en')}?success=true`)
+    await expectResult(page, 'en', labels.status.states.bookingExpired)
+    await expect(page.getByText(labels.status.states.bookingPending, { exact: true })).toHaveCount(
+        0,
+    )
+    await expect(page.getByText(labels.status.states.placeConfirmed, { exact: true })).toHaveCount(
+        0,
+    )
     expect(requests.commands).toEqual([])
 })
 
@@ -186,70 +229,64 @@ test('чужая заявка после смены сессии и неизве
     await setSession(context)
     const requests = capture(page)
     const labels = getMessages('en')
-    await page.goto(`/en/registration-groups/${groupId}/result`)
-    await expectResult(page, 'en', labels.registration.confirmed)
-    await setSession(context, 'cabinet-owner-b')
-    const denied = page.waitForResponse((response) => response.url().endsWith(resource))
+    await page.goto(resultPath('en'))
+    await expectResult(page, 'en', labels.status.states.placeConfirmed)
+    await setSession(context, 'cabinet-result-owner-b')
     await page.reload()
-    await expect(page.getByText(labels.paymentResult.unavailable, { exact: true })).toBeVisible()
-    const response = await denied
-    expect(response.status()).toBe(404)
-    expect(response.headers()['cache-control']).toContain('no-store')
-    const refusal = await page.request.get(resource, {
+    await expect(page.getByText(labels.cabinet.unavailable, { exact: true })).toBeVisible()
+    const refusal = await page.request.get(`${resource}?locale=en`, {
         headers: { 'X-Participant-Owner-Id': '019b1000-0000-7000-8000-000000000002' },
     })
     expect(refusal.status()).toBe(404)
+    expect(refusal.headers()['cache-control']).toContain('no-store')
     expect(await refusal.text()).not.toMatch(/SECRET|foreign@example.test|918273645|redirectUrl/)
     const main = page.getByRole('main')
-    await expect(main).not.toContainText(registrationId)
+    await expect(main).not.toContainText('cabinet@example.test')
     await expect(main).not.toContainText('SECRET')
-    await expect(main.getByRole('link', { name: labels.paymentResult.openCheckout })).toHaveCount(0)
-    await page.goto('/en/registration-groups/019b1000-0000-7000-8000-000000000099/result')
-    await expect(page.getByText(labels.paymentResult.unavailable, { exact: true })).toBeVisible()
-    await expect(main).not.toContainText(registrationId)
+    await expect(main.locator('article')).toHaveCount(0)
+    await page.goto('/en/event-registrations/019b1000-0000-7000-8000-000000000099/result')
+    await expect(page.getByText(labels.cabinet.unavailable, { exact: true })).toBeVisible()
+    await expect(main.locator('article')).toHaveCount(0)
     expect(requests.commands).toEqual([])
 })
 
-test('401 при чтении требует повторного входа и повторно читает исходный groupId', async ({
+test('401 при чтении требует повторного входа и сохраняет исходный groupId', async ({
     context,
     page,
 }) => {
     await setSession(context, 'cabinet-result-read-expired')
     const requests = capture(page)
     const labels = getMessages('en')
-    const target = `/en/registration-groups/${groupId}/result`
-    await page.goto(target)
+    await page.goto(resultPath('en'))
     await expect(page.getByRole('textbox', { name: labels.auth.email })).toBeVisible({
         timeout: 30_000,
     })
-    await expect(page.getByRole('main')).not.toContainText(registrationId)
+    await expect(page.getByRole('main')).not.toContainText('cabinet@example.test')
     await page.getByRole('textbox', { name: labels.auth.email }).fill('cabinet@example.test')
     await page.getByRole('button', { name: labels.auth.sendCode }).click()
     await page.getByRole('textbox', { name: labels.auth.code }).fill('012345')
     await page.getByRole('button', { name: labels.auth.verifyCode }).click()
-    await expectResult(page, 'en', labels.registration.confirmed)
-    await expect(page).toHaveURL(target)
-    expect(requests.reads).toHaveLength(2)
+    await expectResult(page, 'en', labels.status.states.placeConfirmed)
     expect(requests.commands).toEqual([])
 })
 
-test('ответ другого ресурса не подменяет результат исходного groupId', async ({
+test('ответ другого ресурса не подменяет начальный серверный результат groupId', async ({
     context,
     page,
 }) => {
     await setSession(context, 'cabinet-result-mismatch')
-    const labels = getMessages('en')
-    await page.goto(`/en/registration-groups/${groupId}/result`)
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(labels.paymentResult.failed)
-    await expect(page.getByRole('main')).not.toContainText(registrationId)
+    await page.goto(resultPath('en'))
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+        getMessages('en').cabinet.failed,
+        { timeout: 30_000 },
+    )
+    await expect(page.getByRole('main')).not.toContainText('cabinet@example.test')
 })
 
 test('возврат без префикса локали сохраняет groupId и выбирает язык', async ({ context, page }) => {
     await setSession(context)
-    await context.addCookies([
-        { name: 'eventhub_locale', value: 'en', url: 'http://localhost:3101' },
-    ])
-    await page.goto(`/registration-groups/${groupId}/result?success=true`)
-    await expect(page).toHaveURL(`/en/registration-groups/${groupId}/result?success=true`)
-    await expectResult(page, 'en', getMessages('en').registration.confirmed)
+    await context.addCookies([{ name: 'eventhub_locale', value: 'en', url: baseURL }])
+    await page.goto(`/event-registrations/${groupId}/result?success=true`)
+    await expect(page).toHaveURL(`${cabinetPath('en')}?paymentReturn=1`)
+    await expectResult(page, 'en', getMessages('en').status.states.placeConfirmed)
 })

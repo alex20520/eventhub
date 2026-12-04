@@ -1,3 +1,7 @@
+export { fakeCabinetEventCounts } from './createCabinetEventCounts'
+export { fakeCabinetEventsInputDto } from './createCabinetEventsInputDTO'
+export { fakeCabinetEventsResponse } from './createCabinetEventsResponse'
+export { fakeCabinetProfile } from './createCabinetProfile'
 export {
     fakeCancelRegistrationHeaders,
     fakeCancelRegistrationPath,
@@ -81,6 +85,13 @@ export {
     fakeGetMyActiveEventRegistrationStatus401,
 } from './createGetMyActiveEventRegistration'
 export {
+    fakeGetMyEventRegistrationPath,
+    fakeGetMyEventRegistrationResponse,
+    fakeGetMyEventRegistrationStatus200,
+    fakeGetMyEventRegistrationStatus401,
+    fakeGetMyEventRegistrationStatus404,
+} from './createGetMyEventRegistration'
+export {
     fakeGetMyRegistrationPath,
     fakeGetMyRegistrationResponse,
     fakeGetMyRegistrationStatus200,
@@ -107,6 +118,14 @@ export { fakeGroupPaymentStatusResponse } from './createGroupPaymentStatusRespon
 export { fakeGroupPaymentStatusSeat } from './createGroupPaymentStatusSeat'
 export { fakeIdentityError } from './createIdentityError'
 export { fakeLegacyEventNotFound } from './createLegacyEventNotFound'
+export {
+    fakeListCabinetEventsPath,
+    fakeListCabinetEventsQuery,
+    fakeListCabinetEventsResponse,
+    fakeListCabinetEventsStatus200,
+    fakeListCabinetEventsStatus401,
+    fakeListCabinetEventsStatus422,
+} from './createListCabinetEvents'
 export {
     fakeListEventsPath,
     fakeListEventsQuery,

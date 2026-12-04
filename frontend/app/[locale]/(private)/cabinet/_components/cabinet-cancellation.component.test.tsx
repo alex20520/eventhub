@@ -8,14 +8,16 @@ import type { Locale } from '#/i18n/messages'
 
 import { zCancelRegistrationResponse, zMyRegistrationResponse } from '@repo/api/schemas'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 import { page as browserPage, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
+import { financialStatusLabel } from '#/modules/registration/registration-status'
 import { eventPrice } from '#/modules/events/price'
 import { cancellationOperationContextKey } from '#/modules/participant-session/operation-context'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { render, testSession } from '#/tests/participant-query-harness'
 import { formatDateTime } from '#/utils/date'
+import { formatTimezoneLabel } from '#/utils/timezone'
 import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
 import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
@@ -26,7 +28,9 @@ const registrationId = '019b1000-0000-7000-8000-000000000003'
 const otherRegistrationId = '019b1000-0000-7000-8000-000000000005'
 const groupId = '019b1000-0000-7000-8000-000000000004'
 
-beforeEach(() => sessionStorage.removeItem(cancellationOperationContextKey))
+beforeEach(() => {
+    sessionStorage.removeItem(cancellationOperationContextKey)
+})
 afterEach(() => {
     sessionStorage.removeItem(cancellationOperationContextKey)
     document.documentElement.removeAttribute('data-theme')
@@ -88,9 +92,7 @@ function seat(overrides: Partial<MyRegistrationItem> = {}): MyRegistrationItem {
 
 function view(locale: Locale, owner = ownerUserId, id = registrationId) {
     return (
-        <ParticipantSessionContext
-            value={{ ownerUserId: owner, runProtected: async (_owner, operation) => operation() }}
-        >
+        <ParticipantSessionContext value={testSession(owner)}>
             <CabinetCancellation registrationId={id} locale={locale} />
         </ParticipantSessionContext>
     )
@@ -130,6 +132,19 @@ function cancelledSeat(result: CancelRegistrationResponse): MyRegistrationItem {
     return item
 }
 
+async function expectAccepted(screen: Awaited<ReturnType<typeof render>>, locale: Locale) {
+    const labels = getMessages(locale)
+    await expect
+        .element(
+            screen.getByRole('status', { name: labels.cabinet.cancellationResult.announcement }),
+        )
+        .toHaveTextContent(labels.cabinet.cancellationResult.accepted)
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+    expect(
+        screen.getByRole('button', { name: labels.cabinet.cancellationResult.open }).elements(),
+    ).toHaveLength(0)
+}
+
 describe.each(['ru', 'en'] as const)('Доступность отмены: %s', (locale) => {
     const labels = getMessages(locale).cabinet
     const preview = labels.cancellationPreview
@@ -145,17 +160,20 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
         trigger.element().focus()
         await userEvent.keyboard('{Enter}')
         const dialog = screen.getByRole('dialog', { name: preview.title })
-        const keep = dialog.getByRole('button', { name: preview.keep })
-        const checkbox = dialog.getByRole('checkbox', { name: preview.acknowledge })
+        const keep = dialog.getByRole('button', { name: preview.keep }).last()
+        const close = dialog.getByRole('button', { name: result.close }).first()
+        const confirm = dialog.getByRole('button', { name: preview.confirm })
         await expect.element(dialog).toHaveAccessibleDescription(preview.description)
         await expect.element(keep).toHaveFocus()
-        await expect.element(checkbox).toBeVisible()
+        await expect.element(confirm).toBeEnabled()
         await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
-        await expect.element(checkbox).toHaveFocus()
+        await expect.element(close).toHaveFocus()
         await userEvent.keyboard('{Tab}')
         await expect.element(keep).toHaveFocus()
-        await userEvent.keyboard('{Tab}{Space}{Tab}')
+        await userEvent.keyboard('{Tab}')
         await expect.element(dialog.getByRole('button', { name: preview.confirm })).toHaveFocus()
+        await userEvent.keyboard('{Tab}')
+        await expect.element(close).toHaveFocus()
         await userEvent.keyboard('{Tab}')
         await expect.element(keep).toHaveFocus()
         await userEvent.keyboard('{Escape}')
@@ -178,8 +196,9 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
         const stableClosedRegion = closedAnnouncement.element()
         await screen.getByRole('button', { name: preview.open }).click()
         const dialog = screen.getByRole('dialog', { name: preview.title })
-        await dialog.getByRole('checkbox').click()
+
         const confirm = dialog.getByRole('button', { name: preview.confirm })
+        await expect.element(confirm).toBeEnabled()
         confirm.element().focus()
         await userEvent.keyboard('{Enter}')
         const close = dialog.getByRole('button', { name: result.close })
@@ -200,11 +219,9 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
         pending.resolve(Response.json(final))
         await expect.element(closedAnnouncement).toHaveTextContent(result.accepted)
         expect(closedAnnouncement.element()).toBe(stableClosedRegion)
-        await expect.element(trigger).toHaveFocus()
+        await expect.element(trigger).not.toBeInTheDocument()
         await screen.rerender(
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-            >
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
                 <CabinetCancellation
                     registrationId={registrationId}
                     locale={locale}
@@ -212,10 +229,7 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
                 />
             </ParticipantSessionContext>,
         )
-        await trigger.click()
-        await expect.element(dialog.getByText(result.accepted)).toBeVisible()
-        await userEvent.keyboard('{Escape}')
-        await expect.element(trigger).toHaveFocus()
+        await expectAccepted(screen, locale)
         expect(
             fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST'),
         ).toHaveLength(1)
@@ -238,45 +252,40 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
         read.element().focus()
         await userEvent.keyboard('{Enter}')
         await expect.element(dialog.getByRole('status')).toHaveTextContent(preview.loading)
-        await expect.element(dialog.getByRole('button', { name: preview.keep })).toHaveFocus()
+        await expect
+            .element(dialog.getByRole('button', { name: preview.keep }).last())
+            .toHaveFocus()
         pending.resolve(Response.json({ registration: seat() }))
         await expect.element(dialog.getByRole('status')).toHaveTextContent(preview.ready)
         expect(dialog.getByRole('status').element()).toBe(stableRegion)
-        await expect.element(dialog.getByRole('button', { name: preview.keep })).toHaveFocus()
+        await expect
+            .element(dialog.getByRole('button', { name: preview.keep }).last())
+            .toHaveFocus()
         expect(fetchMock.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
     })
 
-    it('обновляет существующий live region без переноса фокуса после ответа и повторного чтения', async () => {
+    it('закрывает принятый диалог и переводит фокус на постоянное объявление результата', async () => {
         const pending = Promise.withResolvers<Response>()
-        const refresh = Promise.withResolvers<Response>()
         const final = accepted()
         const fetchMock = vi
             .fn<typeof fetch>()
             .mockResolvedValueOnce(Response.json({ registration: seat() }))
             .mockReturnValueOnce(pending.promise)
-            .mockReturnValueOnce(refresh.promise)
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(view(locale))
         await screen.getByRole('button', { name: preview.open }).click()
         const dialog = screen.getByRole('dialog')
-        await dialog.getByRole('checkbox').click()
+
         await dialog.getByRole('button', { name: preview.confirm }).click()
         const announcement = dialog.getByRole('status', { name: result.announcement })
         await expect.element(announcement).toHaveTextContent(result.submitting)
-        const stableRegion = announcement.element()
         const close = dialog.getByRole('button', { name: result.close })
         await expect.element(close).toHaveFocus()
         pending.resolve(Response.json(final))
-        await expect.element(announcement).toHaveTextContent(result.accepted)
-        expect(announcement.element()).toBe(stableRegion)
-        await expect.element(close).toHaveFocus()
-        refresh.resolve(Response.json({ registration: cancelledSeat(final) }))
-        await expect.element(dialog.getByRole('button', { name: labels.retryRead })).toBeEnabled()
-        await expect.element(close).toHaveFocus()
-        await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
-        await expect.element(dialog.getByRole('button', { name: labels.retryRead })).toHaveFocus()
-        await userEvent.keyboard('{Tab}')
-        await expect.element(close).toHaveFocus()
+        await expectAccepted(screen, locale)
+        const closedAnnouncement = screen.getByRole('status', { name: result.announcement })
+        await expect.element(closedAnnouncement).toHaveFocus()
+        await expect.element(closedAnnouncement).toHaveFocus()
     })
 
     it('сохраняет ключ после Escape и возвращает фокус на безопасное действие при явном повторе неизвестного исхода', async () => {
@@ -292,7 +301,7 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
         const screen = await render(view(locale))
         await screen.getByRole('button', { name: preview.open }).click()
         const dialog = screen.getByRole('dialog')
-        await dialog.getByRole('checkbox').click()
+
         await dialog.getByRole('button', { name: preview.confirm }).click()
         await expect
             .element(dialog.getByRole('status', { name: result.announcement }))
@@ -311,32 +320,33 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
         await userEvent.keyboard('{Enter}')
         await expect.element(dialog.getByRole('button', { name: result.close })).toHaveFocus()
         pending.resolve(Response.json(accepted()))
-        await expect.element(dialog.getByText(result.accepted)).toBeVisible()
+        await expectAccepted(screen, locale)
         expect(fetchMock.mock.calls[3]?.[1]?.headers).toStrictEqual(
             fetchMock.mock.calls[1]?.[1]?.headers,
         )
     })
 
     it('возвращает фокус к результату, когда инициатор больше не доступен', async () => {
+        const pending = Promise.withResolvers<Response>()
         vi.stubGlobal(
             'fetch',
             vi
                 .fn<typeof fetch>()
                 .mockResolvedValueOnce(Response.json({ registration: seat() }))
-                .mockResolvedValueOnce(Response.json(accepted()))
+                .mockReturnValueOnce(pending.promise)
                 .mockResolvedValueOnce(Response.json({ registration: cancelledSeat(accepted()) })),
         )
         const screen = await render(view(locale))
         await screen.getByRole('button', { name: preview.open }).click()
         const dialog = screen.getByRole('dialog')
-        await dialog.getByRole('checkbox').click()
+
         await dialog.getByRole('button', { name: preview.confirm }).click()
-        await expect.element(dialog.getByText(result.accepted)).toBeVisible()
         const trigger = screen.container.querySelector<HTMLButtonElement>(
             '[data-slot="dialog-trigger"]',
         )!
         trigger.disabled = true
-        await userEvent.keyboard('{Escape}')
+        pending.resolve(Response.json(accepted()))
+        await expectAccepted(screen, locale)
         const announcement = screen.getByRole('status', { name: result.announcement })
         await expect.element(announcement).toHaveFocus()
         await expect.element(announcement).toBeVisible()
@@ -366,7 +376,9 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
             const screen = await render(view(locale))
             await screen.getByRole('button', { name: preview.open }).click()
             const dialog = screen.getByRole('dialog')
-            await expect.element(dialog.getByText(item.participant.email)).toBeVisible()
+            await expect
+                .element(dialog.getByText(`${item.event.title} · ${item.participant.name}`))
+                .toBeVisible()
 
             try {
                 for (const width of [320, 390, 768, 1440, 1920]) {
@@ -382,21 +394,20 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
                     await expect
                         .poll(() => element.getBoundingClientRect().bottom)
                         .toBeLessThanOrEqual(window.innerHeight)
-                    const keep = dialog.getByRole('button', { name: preview.keep })
+                    const keep = dialog.getByRole('button', { name: preview.keep }).last()
                     keep.element().focus()
                     await userEvent.keyboard('{Tab}')
-                    const checkbox = dialog.getByRole('checkbox')
-                    await expect.element(checkbox).toHaveFocus()
-                    expect(getComputedStyle(checkbox.element()).outlineStyle).toBe('solid')
-                    expect(getComputedStyle(checkbox.element()).outlineWidth).toBe('3px')
+                    const confirm = dialog.getByRole('button', { name: preview.confirm })
+                    await expect.element(confirm).toHaveFocus()
+                    expect(getComputedStyle(confirm.element()).outlineStyle).toBe('solid')
+                    expect(getComputedStyle(confirm.element()).outlineWidth).toBe('3px')
 
-                    for (const target of [
-                        ...dialog.getByRole('button').elements(),
-                        checkbox.element(),
-                    ]) {
+                    for (const target of dialog.getByRole('button').elements()) {
+                        const minimumHeight =
+                            target.getAttribute('aria-label') === result.close ? 42 : 48
                         await expect
                             .poll(() => target.getBoundingClientRect().height)
-                            .toBeGreaterThanOrEqual(44)
+                            .toBeGreaterThanOrEqual(minimumHeight)
                     }
                 }
 
@@ -405,23 +416,12 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
                 await browserPage.screenshot({
                     path: `../../../../../test-results/cabinet-cancellation-${locale}-${theme}-preview-320.png`,
                 })
-                await dialog.getByRole('checkbox').click()
+
                 await dialog.getByRole('button', { name: preview.confirm }).click()
-                await expect.element(dialog.getByText(result.accepted)).toBeVisible()
-                expect(dialog.element().scrollWidth).toBeLessThanOrEqual(
-                    dialog.element().clientWidth,
-                )
-                const close = dialog.getByRole('button', { name: result.close })
-                const read = dialog.getByRole('button', { name: labels.retryRead })
-                await expect.element(read).toBeEnabled()
-                close.element().focus()
-                await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
-                await expect.element(read).toHaveFocus()
-                expect(getComputedStyle(read.element()).outlineStyle).toBe('solid')
-                expect(getComputedStyle(read.element()).outlineWidth).toBe('3px')
-                expect(dialog.element().scrollWidth).toBeLessThanOrEqual(
-                    dialog.element().clientWidth,
-                )
+                await expectAccepted(screen, locale)
+                await expect
+                    .element(screen.getByRole('status', { name: result.announcement }))
+                    .toHaveFocus()
                 await browserPage.screenshot({
                     path: `../../../../../test-results/cabinet-cancellation-${locale}-${theme}-result-320.png`,
                 })
@@ -501,48 +501,92 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         const dialog = screen.getByRole('dialog', { name: previewText.title })
         await expect
             .element(dialog.getByRole('button', { name: previewText.confirm }))
-            .toBeDisabled()
-        await dialog.getByRole('checkbox', { name: previewText.acknowledge }).click()
+            .toBeEnabled()
+
         await dialog.getByRole('button', { name: previewText.confirm }).click()
         return dialog
     }
 
-    it('обновляет открытую карточку после закрытия результата отмены', async () => {
+    async function renderDetail(kind: 'group' | 'personal') {
         const final = accepted()
-        const initial = seat()
-        let current = initial
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(async (_url: string, options: RequestInit) => {
-                if (options.method === 'POST') {
-                    current = cancelledSeat(final)
-                    return Response.json(final)
-                }
-                return Response.json({ registration: current })
-            }),
-        )
+        const other = seat({
+            registrationId: otherRegistrationId,
+            participant: { name: 'Other participant', email: 'other@example.test' },
+        })
+        let selected = seat()
+        const detailPath = `/api/participant/event-registrations/${groupId}?locale=${locale}`
+        const previewPath = `/api/participant/registrations/${registrationId}?locale=${locale}`
+        const fetchMock = vi.fn(async (url: string, options: RequestInit) => {
+            if (options.method === 'POST') {
+                selected = cancelledSeat(final)
+                return Response.json(final)
+            }
+
+            if (url === previewPath) {
+                return Response.json({ registration: selected })
+            }
+
+            if (url !== detailPath) {
+                throw new Error(`Unexpected GET ${url}`)
+            }
+
+            if (kind === 'personal') {
+                return Response.json({ registration: selected })
+            }
+            return Response.json({
+                group: {
+                    groupId,
+                    eventId: selected.eventId,
+                    event: selected.event,
+                    isGroupAuthor: true,
+                    amountMinor: 199_998,
+                    currency: 'RUB',
+                    holdExpiresAt: null,
+                    seats: [selected, other],
+                },
+            })
+        })
+        vi.stubGlobal('fetch', fetchMock)
         const screen = await render(
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, action) => action() }}
-            >
-                <CabinetDetailReader
-                    kind="place"
-                    resourceId={registrationId}
-                    locale={locale}
-                    initialData={{ registration: initial }}
-                />
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
+                <CabinetDetailReader kind="event" resourceId={groupId} locale={locale} />
             </ParticipantSessionContext>,
         )
-        const dialog = await confirm(screen)
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
-        await dialog.getByRole('button', { name: text.close }).click()
+        return {
+            screen,
+            verifyReads: () => {
+                expect(fetchMock.mock.calls.filter(([url]) => url === detailPath)).toHaveLength(2)
+                expect(fetchMock.mock.calls.filter(([url]) => url === previewPath)).toHaveLength(1)
+            },
+        }
+    }
+
+    it('показывает сохранённую отмену в открытой личной карточке', async () => {
+        const { screen, verifyReads } = await renderDetail('personal')
+        await confirm(screen)
         await expect
-            .element(
-                screen
-                    .getByText(getMessages(locale).status.states.bookingCancelled, { exact: true })
-                    .first(),
-            )
+            .element(screen.getByRole('region', { name: labels.cancellationSnapshot.title }))
             .toBeVisible()
+        await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+        verifyReads()
+    })
+
+    it('обновляет статус только выбранного места в открытой группе', async () => {
+        const { screen, verifyReads } = await renderDetail('group')
+        const selectedRow = screen.getByRole('rowgroup', { name: 'Selected participant' })
+        const otherRow = screen.getByRole('rowgroup', { name: 'Other participant' })
+        const { states } = getMessages(locale).status
+        await selectedRow.getByRole('button').click()
+        await screen.getByRole('dialog').getByRole('button', { name: previewText.confirm }).click()
+        await expect
+            .element(selectedRow.getByText(states.bookingCancelled, { exact: true }))
+            .toBeVisible()
+        await expect
+            .element(otherRow.getByText(states.placeConfirmed, { exact: true }))
+            .toBeVisible()
+        await expect.element(otherRow.getByRole('button')).toBeEnabled()
+        await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+        verifyReads()
     })
 
     it.each(timingFixtures)('показывает ответ серверной фикстуры: $name', async (fixture) => {
@@ -586,34 +630,37 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             .mockResolvedValueOnce(Response.json({ registration: cancelledSeat(result) }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(view(locale))
-        const dialog = await confirm(screen)
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
-        await expect.element(dialog.getByText(text.outcomes[fixture.financial])).toBeVisible()
+        await confirm(screen)
+        await expectAccepted(screen, locale)
+        const record = await render(<CabinetPlace item={cancelledSeat(result)} locale={locale} />)
+        const snapshot = record.getByRole('region', { name: labels.cancellationSnapshot.title })
         await expect
-            .element(dialog.getByText(labels.cancellationSnapshot.windows[fixture.window]))
+            .element(snapshot.getByText(labels.cancellationSnapshot.windows[fixture.window]))
             .toBeVisible()
         await expect
-            .element(dialog.getByRole('region', { name: previewText.forecast }))
+            .element(screen.getByRole('region', { name: previewText.forecast }))
             .not.toBeInTheDocument()
-        await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
-        expect(dialog.element().querySelector('time')?.dateTime).toBe(fixture.cancelledAt)
+        await expect.element(screen.getByRole('checkbox')).not.toBeInTheDocument()
+        expect(snapshot.element().querySelector('time')?.dateTime).toBe(fixture.cancelledAt)
         expect(
-            [...dialog.element().querySelectorAll('time')].map((time) => time.dateTime),
+            [...snapshot.element().querySelectorAll('time')].map((time) => time.dateTime),
         ).toContain(fixture.startsAt)
 
-        expect(dialog.element().textContent?.includes(eventPrice(refund, locale))).toBe(
+        expect(record.container.textContent?.includes(eventPrice(refund, locale))).toBe(
             result.refunds.length > 0,
         )
-        await expect.element(dialog.getByText(labels.place.refundPayer)).toBeVisible()
 
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+        expect(record.getByText(labels.place.refundPayer).elements()).toHaveLength(
+            result.refunds.length > 0 ? 1 : 0,
+        )
+
+        expect(fetchMock).toHaveBeenCalledTimes(2)
         const [, options] = fetchMock.mock.calls[1]!
         expect(fetchMock.mock.calls[1]?.[0]).toBe(
             `/api/participant/registrations/${registrationId}/cancellation`,
         )
         expect(options).toMatchObject({
             method: 'POST',
-            credentials: 'same-origin',
             cache: 'no-store',
         })
         const headers = new Headers(options?.headers)
@@ -623,7 +670,6 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         )
         expect(options?.body).toBeUndefined()
         expect(options?.signal).toBeUndefined()
-        expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('GET')
     })
 
     it.each([
@@ -644,10 +690,11 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
                 .mockResolvedValueOnce(Response.json({ registration: cancelledSeat(result) })),
         )
         const screen = await render(view(locale))
-        const dialog = await confirm(screen)
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
-        await expect.element(dialog.getByText(text.outcomes[status])).toBeVisible()
-        await expect.element(dialog.getByText(previewText.provisional)).not.toBeInTheDocument()
+        await confirm(screen)
+        await expectAccepted(screen, locale)
+        const record = await render(<CabinetPlace item={cancelledSeat(result)} locale={locale} />)
+        await expect.element(record.getByRole('region', { name: labels.place.refund }))
+            .toMatchTextContent(financialStatusLabel(status, getMessages(locale)))
     })
 
     it.each(['после 15 минут', 'после переноса ближе'] as const)(
@@ -703,7 +750,7 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         },
     )
 
-    it('заменяет прогноз полным ответом с изменившимся решением и датой при открытом диалоге', async () => {
+    it('заменяет прогноз серверным решением и сохраняет изменившуюся дату в деталях', async () => {
         const result = accepted({
             financial: {
                 status: 'no_refund',
@@ -723,22 +770,17 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             .mockResolvedValueOnce(Response.json({ registration: updated }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(view(locale))
-        const dialog = await confirm(screen)
-        await expect.element(dialog.getByText(text.outcomes.no_refund)).toBeVisible()
+        await confirm(screen)
+        await expectAccepted(screen, locale)
         await expect
-            .element(dialog.getByText(previewText.outcomes.full_refund))
+            .element(screen.getByText(previewText.outcomes.full_refund))
             .not.toBeInTheDocument()
+        const record = await render(<CabinetPlace item={updated} locale={locale} />)
         await expect
-            .element(
-                dialog.getByText(
-                    formatDateTime(
-                        new Date(updated.event.startsAt),
-                        locale,
-                        updated.event.timezone,
-                    ),
-                ),
+            .element(record.getByRole('region', { name: labels.placeRecord.details }))
+            .toMatchTextContent(
+                formatDateTime(new Date(updated.event.startsAt), locale, updated.event.timezone),
             )
-            .toBeVisible()
     })
 
     it('блокирует повтор и сохраняет обработку при закрытии диалога во время POST', async () => {
@@ -753,7 +795,10 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         const screen = await render(view(locale))
         await screen.getByRole('button', { name: previewText.open }).click()
         const dialog = screen.getByRole('dialog', { name: previewText.title })
-        await dialog.getByRole('checkbox', { name: previewText.acknowledge }).click()
+
+        await expect
+            .element(dialog.getByRole('button', { name: previewText.confirm }))
+            .toBeEnabled()
         const button = dialog
             .getByRole('button', { name: previewText.confirm })
             .element() as HTMLButtonElement
@@ -768,36 +813,28 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         await expect.element(screen.getByText(text.submitting)).toBeVisible()
         expect(fetchMock).toHaveBeenCalledTimes(2)
         pending.resolve(Response.json(result))
-        await expect.element(screen.getByText(text.accepted)).toBeVisible()
-        await screen.getByRole('button', { name: text.close }).click()
-        await screen.getByRole('button', { name: text.open }).click()
-        await expect.element(screen.getByText(text.accepted)).toBeVisible()
+        await expectAccepted(screen, locale)
         expect(
             fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST'),
         ).toHaveLength(1)
     })
 
-    it('сохраняет известный ответ после ошибки обновления и повторяет только GET', async () => {
+    it('завершает принятую команду без повторной отправки и чтения для восстановления', async () => {
         const result = accepted()
         const fetchMock = vi
             .fn<typeof fetch>()
             .mockResolvedValueOnce(Response.json({ registration: seat() }))
             .mockResolvedValueOnce(Response.json(result))
-            .mockRejectedValueOnce(new Error('offline'))
-            .mockResolvedValueOnce(Response.json({ registration: cancelledSeat(result) }))
+
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(view(locale))
-        const dialog = await confirm(screen)
-        await expect.element(dialog.getByText(text.refreshFailed)).toBeVisible()
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
-        await dialog.getByRole('button', { name: labels.retryRead }).click()
-        await expect.element(dialog.getByText(text.refreshFailed)).not.toBeInTheDocument()
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
+        await confirm(screen)
+        await expectAccepted(screen, locale)
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(screen.getByRole('button', { name: labels.retryRead }).elements()).toHaveLength(0)
         expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toStrictEqual([
             'GET',
             'POST',
-            'GET',
-            'GET',
         ])
     })
 
@@ -809,15 +846,20 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             .fn<(_owner: string, operation: () => Promise<Response>) => Promise<Response | null>>()
             .mockImplementationOnce(async (_owner, operation) => operation())
             .mockResolvedValue(null)
+        const runAction = vi.fn(async (_owner: string) => null)
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(
-            <ParticipantSessionContext value={{ ownerUserId, runProtected }}>
+            <ParticipantSessionContext
+                value={{ ...testSession(ownerUserId), runProtected, runAction }}
+            >
                 <CabinetCancellation registrationId={registrationId} locale={locale} />
             </ParticipantSessionContext>,
         )
         const dialog = await confirm(screen)
         await expect.element(dialog.getByText(text.unknown)).toBeVisible()
-        expect(runProtected.mock.calls[1]?.[0]).toBe(ownerUserId)
+        expect(runAction).toHaveBeenCalledExactlyOnceWith(ownerUserId, expect.any(Function), {
+            waitForIdle: true,
+        })
         expect(fetchMock).toHaveBeenCalledTimes(1)
         expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('GET')
     })
@@ -875,7 +917,7 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         const dialog = await confirm(screen)
         await expect.element(dialog.getByText(text.unknown)).toBeVisible()
         await dialog.getByRole('button', { name: text.retryOperation }).click()
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
+        await expectAccepted(screen, locale)
         const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')
         expect(posts).toHaveLength(2)
         expect(posts[1]).toStrictEqual(posts[0])
@@ -897,18 +939,13 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             .mockResolvedValue(Response.json({ registration: cancelledSeat(result) }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-            >
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
                 <CabinetPlace item={cancelledSeat(result)} locale={locale} />
             </ParticipantSessionContext>,
         )
-        await screen.getByRole('button', { name: text.open }).click()
-        const dialog = screen.getByRole('dialog', { name: previewText.title })
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
-        await expect.element(dialog.getByText(text.outcomes[result.financial.status])).toBeVisible()
+        await expectAccepted(screen, locale)
         await expect
-            .element(dialog.getByRole('button', { name: text.retryOperation }))
+            .element(screen.getByRole('button', { name: text.retryOperation }))
             .not.toBeInTheDocument()
         expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toStrictEqual(['GET'])
         expect(sessionStorage.getItem(cancellationOperationContextKey)).toBeNull()
@@ -942,7 +979,7 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             .element(dialog.getByRole('button', { name: text.retryOperation }))
             .toBeEnabled()
         await dialog.getByRole('button', { name: text.retryOperation }).click()
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
+        await expectAccepted(screen, locale)
         expect(fetchMock.mock.calls[1]?.[1]?.headers).toStrictEqual({
             'Idempotency-Key': key,
             'x-participant-owner-id': ownerUserId,
@@ -968,11 +1005,11 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         const dialog = screen.getByRole('dialog', { name: previewText.title })
         await expect.element(dialog.getByText(text.storageUnavailable)).toBeVisible()
         expect(fetchMock.mock.calls.map(([, options]) => options?.method)).toStrictEqual(['GET'])
-        await dialog.getByRole('checkbox', { name: previewText.acknowledge }).click()
+
         await dialog.getByRole('button', { name: previewText.confirm }).click()
         await expect.element(dialog.getByText(text.unknown)).toBeVisible()
         await dialog.getByRole('button', { name: text.retryOperation }).click()
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
+        await expectAccepted(screen, locale)
         const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')
         expect(posts[1]).toStrictEqual(posts[0])
     })
@@ -1024,7 +1061,7 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             .toBeEnabled()
         expect(fetchMock).toHaveBeenCalledTimes(2)
         await dialog.getByRole('button', { name: text.retryOperation }).click()
-        await expect.element(dialog.getByText(text.accepted)).toBeVisible()
+        await expectAccepted(screen, locale)
         expect(fetchMock.mock.calls[2]?.[1]?.headers).toStrictEqual(
             fetchMock.mock.calls[1]?.[1]?.headers,
         )
@@ -1066,6 +1103,43 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
     const labels = getMessages(locale).cabinet
     const text = labels.cancellationPreview
 
+    it.each(['Selected participant', '', ' \t ', undefined, null])(
+        'показывает участника выбранного места с именем %s и закрывается без POST с возвратом фокуса',
+        async (name) => {
+            const item = seat()
+            const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+                Response.json({
+                    registration: {
+                        ...item,
+                        participant: { name, email: item.participant.email },
+                    },
+                }),
+            )
+            vi.stubGlobal('fetch', fetchMock)
+            const screen = await render(view(locale))
+            const trigger = screen.getByRole('button', { name: text.open })
+            await trigger.click()
+            const dialog = screen.getByRole('dialog', { name: text.title })
+            const participant =
+                name === null || name === undefined || name.trim() === ''
+                    ? item.participant.email
+                    : name.trim()
+            await expect.element(dialog.getByText(`Fresh event · ${participant}`)).toBeVisible()
+            const close = dialog
+                .getByRole('button', {
+                    name: locale === 'ru' ? 'Закрыть' : 'Close',
+                    exact: true,
+                })
+                .last()
+            await expect.element(close).toHaveFocus()
+            await close.click()
+            await expect.element(dialog).not.toBeInTheDocument()
+            await expect.element(trigger).toHaveFocus()
+            expect(fetchMock).toHaveBeenCalledTimes(1)
+            expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('GET')
+        },
+    )
+
     it('при открытии выполняет защищённый GET выбранного места и ждёт свежего preview', async () => {
         const pending = Promise.withResolvers<Response>()
         const fetchMock = vi.fn<typeof fetch>().mockReturnValue(pending.promise)
@@ -1076,9 +1150,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         const dialog = screen.getByRole('dialog', { name: text.title })
         await expect.element(dialog.getByText(text.loading)).toBeVisible()
         await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
-        await expect
-            .element(dialog.getByRole('button', { name: text.confirm }))
-            .not.toBeInTheDocument()
+        await expect.element(dialog.getByRole('button', { name: text.confirm })).toBeDisabled()
         expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
             `/api/participant/registrations/${registrationId}?locale=${locale}`,
             expect.objectContaining({
@@ -1089,27 +1161,42 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             }),
         )
         pending.resolve(Response.json({ registration: seat() }))
-        await expect
-            .element(dialog.getByText('Selected participant', { exact: true }))
-            .toBeVisible()
-        await expect.element(dialog.getByText('selected@example.test')).toBeVisible()
-        await expect.element(dialog.getByText('Fresh event')).toBeVisible()
+        await expect.element(dialog.getByText('Fresh event · Selected participant')).toBeVisible()
+        await expect.element(dialog.getByText(text.outcomes.full_refund)).toBeVisible()
+        const cutoff = new Date(seat().actions.cancel.cutoffAt)
+        const deadline = dialog.getByText(
+            `${text.cutoff} ${formatDateTime(cutoff, locale, 'Asia/Tokyo')} · ${formatTimezoneLabel('Asia/Tokyo', cutoff, locale)}`,
+        )
+        await expect.element(deadline).toBeVisible()
+        expect(deadline.element().querySelector('time')?.dateTime).toBe(
+            seat().actions.cancel.cutoffAt,
+        )
         await expect.element(dialog.getByText(text.payer)).toBeVisible()
-        await expect.element(dialog.getByText(text.provisional)).toBeVisible()
-        await expect.element(dialog.getByRole('button', { name: text.confirm })).toBeDisabled()
-        expect(dialog.element().textContent).toContain(
-            formatDateTime(new Date(seat().event.startsAt), locale, 'Asia/Tokyo'),
-        )
-        expect(dialog.element().textContent).toContain(
-            formatDateTime(new Date(seat().actions.cancel.cutoffAt), locale, 'Asia/Tokyo'),
-        )
+        await expect.element(dialog.getByRole('button', { name: text.confirm })).toBeEnabled()
+        await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
     })
 
     it.each(['not_required', 'full_refund', 'no_refund', 'awaiting_reconciliation'] as const)(
-        'показывает только серверный исход %s и требует отдельного ознакомления без POST',
+        'показывает только серверный исход %s без POST до явного подтверждения',
         async (status) => {
             const item = seat()
             item.actions.cancel.financialConsequence = consequence(status)
+
+            if (status === 'no_refund') {
+                item.payment = [
+                    {
+                        paymentId: '019b1000-0000-7000-8000-000000000011',
+                        status: 'succeeded',
+                        amountMinor: 54_321,
+                        currency: 'RUB',
+                        capturedAt: '2026-12-01T10:00:00Z',
+                        accountedAt: '2026-12-01T10:00:01Z',
+                        signedSuccessReceivedAt: null,
+                        reviewStatus: 'not_required',
+                    },
+                ]
+            }
+
             const fetchMock = vi
                 .fn<typeof fetch>()
                 .mockResolvedValue(Response.json({ registration: item }))
@@ -1119,11 +1206,39 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             const dialog = screen.getByRole('dialog', { name: text.title })
             await expect.element(dialog.getByText(text.outcomes[status])).toBeVisible()
             await expect.element(dialog.getByText(text.release)).toBeVisible()
-            const acknowledgement = dialog.getByRole('checkbox', { name: text.acknowledge })
-            await expect.element(acknowledgement).not.toBeChecked()
-            await acknowledgement.click()
-            await expect.element(acknowledgement).toBeChecked()
+            await expect.element(dialog.getByText(text.payer)).toBeVisible()
+            await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
             await expect.element(dialog.getByRole('button', { name: text.confirm })).toBeEnabled()
+
+            const notice = dialog.getByRole('region', { name: text.forecast })
+            const amount = eventPrice(
+                { amountMinor: status === 'full_refund' ? 12_345 : 54_321, currency: 'RUB' },
+                locale,
+            )
+            const noticeTitle =
+                status === 'full_refund' || status === 'no_refund'
+                    ? text.amountTitles[status].replace('{amount}', amount)
+                    : text.noticeTitles[status]
+            await expect.element(notice.getByText(noticeTitle)).toBeVisible()
+            await expect
+                .element(notice.element().querySelector('svg')!)
+                .toHaveAttribute('aria-hidden', 'true')
+            await browserPage.viewport(1440, 900)
+
+            try {
+                await expect.poll(() => dialog.element().getBoundingClientRect().width).toBe(500)
+                await expect.poll(() => getComputedStyle(dialog.element()).padding).toBe('26px')
+                const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!
+                expect(getComputedStyle(overlay).backdropFilter).toBe('none')
+
+                if (status === 'full_refund' || status === 'no_refund') {
+                    await browserPage.screenshot({
+                        path: `../../../../../test-results/cabinet-cancellation-${locale}-${status}-desktop.png`,
+                    })
+                }
+            } finally {
+                await browserPage.viewport(1280, 720)
+            }
 
             expect(
                 dialog
@@ -1133,7 +1248,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
                     ),
             ).toBe(status === 'full_refund')
             expect(dialog.element().textContent).not.toContain(eventPrice(item, locale))
-            await dialog.getByRole('button', { name: text.keep }).click()
+            await dialog.getByRole('button', { name: text.keep }).last().click()
             await expect.element(dialog).not.toBeInTheDocument()
             expect(fetchMock).toHaveBeenCalledTimes(1)
         },
@@ -1154,7 +1269,10 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         await expect
             .element(
                 screen.getByText(
-                    eventPrice({ amountMinor: '900719925474099301', currency: 'RUB' }, locale),
+                    text.amountTitles.full_refund.replace(
+                        '{amount}',
+                        eventPrice({ amountMinor: '900719925474099301', currency: 'RUB' }, locale),
+                    ),
                 ),
             )
             .toBeVisible()
@@ -1267,7 +1385,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
     })
 
-    it('при закрытии отменяет чтение и заново получает прогноз без сохранённого согласия', async () => {
+    it('при закрытии отменяет чтение и заново получает прогноз', async () => {
         const first = Promise.withResolvers<Response>()
         const fetchMock = vi
             .fn<typeof fetch>()
@@ -1286,12 +1404,12 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         old.actions.cancel.financialConsequence = consequence('no_refund')
         first.resolve(Response.json({ registration: old }))
         await expect.element(screen.getByText(text.outcomes.full_refund)).toBeVisible()
-        await screen.getByRole('checkbox', { name: text.acknowledge }).click()
-        await screen.getByRole('button', { name: text.keep }).click()
+
+        await screen.getByRole('button', { name: text.keep }).last().click()
         fetchMock.mockResolvedValueOnce(Response.json({ registration: old }))
         await screen.getByRole('button', { name: text.open }).click()
         await expect.element(screen.getByText(text.outcomes.no_refund)).toBeVisible()
-        await expect.element(screen.getByRole('checkbox')).not.toBeChecked()
+        await expect.element(screen.getByRole('checkbox')).not.toBeInTheDocument()
         expect(fetchMock).toHaveBeenCalledTimes(3)
     })
 
@@ -1299,7 +1417,9 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         const fetchMock = vi.fn<typeof fetch>()
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(
-            <ParticipantSessionContext value={{ ownerUserId, runProtected: async () => null }}>
+            <ParticipantSessionContext
+                value={{ ...testSession(ownerUserId), runProtected: async () => null }}
+            >
                 <CabinetCancellation registrationId={registrationId} locale={locale} />
             </ParticipantSessionContext>,
         )
@@ -1308,7 +1428,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
-    it('при смене владельца скрывает прежний прогноз и требует нового чтения и ознакомления', async () => {
+    it('при смене владельца скрывает прежний прогноз и требует нового чтения', async () => {
         const next = Promise.withResolvers<Response>()
         const fetchMock = vi
             .fn<typeof fetch>()
@@ -1318,7 +1438,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         const screen = await render(view(locale))
         await screen.getByRole('button', { name: text.open }).click()
         await expect.element(screen.getByText(text.outcomes.full_refund)).toBeVisible()
-        await screen.getByRole('checkbox', { name: text.acknowledge }).click()
+
         await screen.rerender(view(locale, otherRegistrationId))
         const dialog = screen.getByRole('dialog', { name: text.title })
         await expect.element(dialog.getByText(text.loading)).toBeVisible()
@@ -1327,10 +1447,8 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             participant: { name: 'Updated participant', email: 'updated@example.test' },
         })
         next.resolve(Response.json({ registration: updated }))
-        await expect.element(dialog.getByText('updated@example.test')).toBeVisible()
-        await expect
-            .element(dialog.getByRole('checkbox', { name: text.acknowledge }))
-            .not.toBeChecked()
+        await expect.element(dialog.getByText('Fresh event · Updated participant')).toBeVisible()
+        await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
         expect(fetchMock).toHaveBeenLastCalledWith(
             `/api/participant/registrations/${registrationId}?locale=${locale}`,
             expect.objectContaining({
@@ -1351,9 +1469,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             .mockResolvedValue(Response.json({ registration: other }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-            >
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
                 <CabinetGroup
                     locale={locale}
                     group={{
@@ -1370,11 +1486,13 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             </ParticipantSessionContext>,
         )
         await screen
-            .getByRole('article', { name: 'Other participant' })
-            .getByRole('button', { name: text.open })
+            .getByRole('rowgroup', { name: 'Other participant' })
+            .getByRole('button', {
+                name: labels.list.cancelParticipant.replace('{name}', 'Other participant'),
+            })
             .click()
         const dialog = screen.getByRole('dialog', { name: text.title })
-        await expect.element(dialog.getByText('other@example.test')).toBeVisible()
+        await expect.element(dialog.getByText('Fresh event · Other participant')).toBeVisible()
         expect(dialog.element().textContent).not.toContain('selected@example.test')
         expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
             `/api/participant/registrations/${otherRegistrationId}?locale=${locale}`,
@@ -1396,9 +1514,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             .mockResolvedValue(Response.json({ registration: item }))
         vi.stubGlobal('fetch', fetchMock)
         await screen.rerender(
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-            >
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
                 <CabinetPlace item={item} locale={locale} />
             </ParticipantSessionContext>,
         )

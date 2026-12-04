@@ -1,6 +1,5 @@
-import type { MyRegistrationsResponse } from '@repo/api'
-
 import type { Locale } from '#/i18n/messages'
+import type { CabinetEvents, CabinetPeriod } from '#/modules/cabinet/list'
 
 import Link from 'next/link'
 
@@ -12,25 +11,47 @@ import {
 } from '@/[locale]/(private)/cabinet/_components/cabinet-list-navigation'
 import { CabinetListEmpty } from '@/[locale]/(private)/cabinet/_components/cabinet-list-state'
 import { cabinetListHref } from '@/[locale]/(private)/cabinet/_components/cabinet-navigation'
+import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
 
 export function CabinetList({
     data,
     locale,
+    onAccepted,
     period,
 }: {
-    data: MyRegistrationsResponse
+    data: CabinetEvents
     locale: Locale
-    period: 'current' | 'past'
+    period: CabinetPeriod
+    onAccepted?: () => void
 }) {
+    const movedEvents = data.items.filter(
+        (item, index, items) =>
+            item.event.lastReschedule !== null &&
+            items.findIndex((other) => other.eventId === item.eventId) === index,
+    )
     return (
         <>
-            <CabinetPeriodNavigation locale={locale} period={period} />
-            <CabinetListContent data={data} locale={locale} period={period} />
+            {movedEvents.map((item) => (
+                <CabinetReschedule key={item.eventId} event={item.event} locale={locale} summary />
+            ))}
+            <CabinetPeriodNavigation locale={locale} period={period} counts={data.counts}>
+                <CabinetListContent
+                    data={data}
+                    locale={locale}
+                    period={period}
+                    onAccepted={onAccepted}
+                />
+            </CabinetPeriodNavigation>
         </>
     )
 }
 
-function CabinetListContent({ data, locale, period }: Parameters<typeof CabinetList>[0]) {
+function CabinetListContent({
+    data,
+    locale,
+    onAccepted,
+    period,
+}: Parameters<typeof CabinetList>[0]) {
     const labels = getMessages(locale).cabinet
 
     if (data.pagination.totalItems === 0) {
@@ -64,10 +85,16 @@ function CabinetListContent({ data, locale, period }: Parameters<typeof CabinetL
 
     return (
         <>
-            <ul aria-label={labels.title} className="grid gap-4">
+            <ul aria-label={labels.title} className="grid gap-[18px]">
                 {items.map((item) => (
                     <li key={item.registrationId} className="min-w-0">
-                        <CabinetListCard item={item} locale={locale} />
+                        <CabinetListCard
+                            ownerEmail={data.profile?.email}
+                            members={data.groups?.[item.groupId]}
+                            item={item}
+                            locale={locale}
+                            onAccepted={onAccepted}
+                        />
                     </li>
                 ))}
             </ul>

@@ -69,6 +69,26 @@ function group(seats: MyRegistrationItem[], amountMinor: number | string): MyReg
     }).group
 }
 
+function htmlText(html: string): string[] {
+    return html.split(/<[^>]+>/u).filter((text) => text.length > 0)
+}
+
+function totalText(html: string, label: string): string[] {
+    const rows = [...html.matchAll(/<dl\b[^>]*>([\s\S]*?)<\/dl>/gu)]
+        .map((match) => htmlText(match[1]!))
+        .filter((text) => text.includes(label))
+    expect(rows).toHaveLength(1)
+    return rows[0]!
+}
+
+function participantText(html: string, name: string): string[] {
+    const rows = [...html.matchAll(/<tbody\b([^>]*)>([\s\S]*?)<\/tbody>/gu)].filter((match) =>
+        match[1]!.includes(`aria-label="${name}"`),
+    )
+    expect(rows).toHaveLength(1)
+    return htmlText(rows[0]![2]!)
+}
+
 describe.each(['ru', 'en'] as const)('Денежные снимки кабинета: %s', (locale) => {
     const labels = getMessages(locale)
 
@@ -77,7 +97,7 @@ describe.each(['ru', 'en'] as const)('Денежные снимки кабине
         expect(item.amountMinor).toBe(amountMinor)
         expect(eventPrice(item, locale)).toBe(locale === 'ru' ? '123,45\u00A0$' : '$123.45')
         const html = renderToStaticMarkup(createElement(CabinetPlace, { item, locale }))
-        expect(html).toContain(`<dd>${eventPrice(item, locale)}</dd>`)
+        expect(totalText(html, labels.cabinet.place.price)).toContain(eventPrice(item, locale))
     })
 
     it.each([
@@ -106,21 +126,32 @@ describe.each(['ru', 'en'] as const)('Денежные снимки кабине
                 locale,
             }),
         )
-        expect(html.split(`<dd>${expected}</dd>`)).toHaveLength(3)
+        expect(totalText(html, labels.cabinet.groupDetails.total)).toContain(expected)
+        const participant = participantText(html, item.participant.name)
+        expect(participant).toContain(item.participant.email)
+        expect(participant).toContain(expected)
+        expect(htmlText(html).filter((text) => text === expected)).toHaveLength(2)
+        expect(html).toContain(`aria-label="${labels.cabinet.groupDetails.participants}"`)
     })
 
     it.each([0, '0'])('показывает бесплатное место %s без валюты', (amountMinor) => {
         const item = place({ amountMinor, currency: null })
         expect(eventPrice(item, locale)).toBe(locale === 'ru' ? 'Бесплатно' : 'Free')
         const html = renderToStaticMarkup(createElement(CabinetPlace, { item, locale }))
-        expect(html).toContain(`<dd>${labels.booking.free}</dd>`)
+        expect(totalText(html, labels.cabinet.place.price)).toContain(labels.booking.free)
         expect(html).toContain(labels.cabinet.place.paymentNotRequired)
         expect(html).not.toContain('USD')
         expect(html).not.toContain('$')
         const groupHtml = renderToStaticMarkup(
             createElement(CabinetGroup, { group: group([item], amountMinor), locale }),
         )
-        expect(groupHtml.split(`<dd>${labels.booking.free}</dd>`)).toHaveLength(3)
+        expect(totalText(groupHtml, labels.cabinet.groupDetails.total)).toContain(
+            labels.booking.free,
+        )
+        expect(participantText(groupHtml, item.participant.name)).toContain(labels.booking.free)
+        expect(htmlText(groupHtml).filter((text) => text === labels.booking.free)).toHaveLength(2)
+        expect(groupHtml).not.toContain('USD')
+        expect(groupHtml).not.toContain('$')
     })
 
     it('отклоняет небезопасное числовое значение в DTO до форматирования', () => {
@@ -150,6 +181,7 @@ describe.each(['ru', 'en'] as const)('Денежные снимки кабине
         const placeHtml = renderToStaticMarkup(createElement(CabinetPlace, { item, locale }))
         const cancelled = place({
             registrationId: '019b1000-0000-7000-8000-000000000005',
+            participant: { name: 'Отменённый коллега', email: 'cancelled@example.test' },
             status: 'cancelled',
             amountMinor: 54_321,
         })
@@ -157,9 +189,17 @@ describe.each(['ru', 'en'] as const)('Денежные снимки кабине
         const groupHtml = renderToStaticMarkup(createElement(CabinetGroup, { group: data, locale }))
 
         expect(catalogueHtml).toContain(eventPrice(catalogue, locale))
-        expect(placeHtml).toContain(`<dd>${eventPrice(item, locale)}</dd>`)
-        expect(groupHtml).toContain(`<dd>${eventPrice(data, locale)}</dd></dl>`)
-        expect(groupHtml).toContain(`<dd>${eventPrice(cancelled, locale)}</dd>`)
+        expect(totalText(placeHtml, labels.cabinet.place.price)).toContain(eventPrice(item, locale))
+        expect(totalText(groupHtml, labels.cabinet.groupDetails.total)).toContain(
+            eventPrice(data, locale),
+        )
+        const activeParticipant = participantText(groupHtml, item.participant.name)
+        const cancelledParticipant = participantText(groupHtml, cancelled.participant.name)
+        expect(activeParticipant).toContain(eventPrice(item, locale))
+        expect(activeParticipant).not.toContain(eventPrice(cancelled, locale))
+        expect(cancelledParticipant).toContain(cancelled.participant.email)
+        expect(cancelledParticipant).toContain(eventPrice(cancelled, locale))
+        expect(cancelledParticipant).not.toContain(eventPrice(item, locale))
         expect(placeHtml).not.toContain(eventPrice(catalogue, locale))
         expect(groupHtml).not.toContain(eventPrice(catalogue, locale))
         expect(groupHtml).not.toContain(

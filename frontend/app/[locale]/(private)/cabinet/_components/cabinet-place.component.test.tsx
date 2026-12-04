@@ -4,13 +4,14 @@ import type { Locale } from '#/i18n/messages'
 
 import { zMyRegistrationResponse } from '@repo/api/schemas'
 import { describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
 
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
+import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
-import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
+import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
 import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
+import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
 
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
@@ -89,15 +90,18 @@ function refund(overrides: Partial<CancellationRefund> = {}): CancellationRefund
 
 function interactivePlace(item?: MyRegistrationItem, locale: Locale = 'ru', owner = ownerUserId) {
     return (
-        <ParticipantSessionContext
-            value={{ ownerUserId: owner, runProtected: async (_owner, operation) => operation() }}
-        >
-            <CabinetDetailReader
-                kind="place"
-                initialData={item === undefined ? undefined : { registration: item }}
-                locale={locale}
-                resourceId={registrationId}
-            />
+        <ParticipantSessionContext value={testSession(owner)}>
+            <TestQuerySnapshot
+                queryKey={participantKeys.detail(owner, 'place', locale, registrationId)}
+                data={item === undefined ? undefined : { registration: item }}
+            >
+                <CabinetDetailReader
+                    kind="place"
+
+                    locale={locale}
+                    resourceId={registrationId}
+                />
+            </TestQuerySnapshot>
         </ParticipantSessionContext>
     )
 }
@@ -105,24 +109,138 @@ function interactivePlace(item?: MyRegistrationItem, locale: Locale = 'ru', owne
 describe.each(['ru', 'en'] as const)('Детали места: %s', (locale) => {
     const labels = getMessages(locale)
 
+    it('сохраняет ID, отмену и финансовые факты без отдельной истории', async () => {
+        const item = seat({
+            status: 'cancelled',
+            amountMinor: 12_500,
+            currency: 'RUB',
+            cancellation: {
+                cancellationId: '019b1000-0000-7000-8000-000000000022',
+                registrationId,
+                groupId,
+                actorId: ownerUserId,
+                status: 'cancelled',
+                cancelledAt: '2026-12-01T10:03:00Z',
+                startsAtAtCancellation: seat().event.startsAt,
+                refundWindow: 'at_or_before_24h',
+            },
+            payment: [
+                payment({
+                    status: 'succeeded',
+                    reviewStatus: 'not_required',
+                    capturedAt: '2026-12-01T10:01:00Z',
+                    accountedAt: '2026-12-01T10:02:00Z',
+                    signedSuccessReceivedAt: '2026-12-01T10:00:30Z',
+                }),
+            ],
+            refund: [refund({ status: 'succeeded' })],
+            event: {
+                ...seat().event,
+                lastReschedule: {
+                    oldStartsAt: '2099-12-09T12:00:00Z',
+                    newStartsAt: seat().event.startsAt,
+                    oldTimezone: 'Europe/Moscow',
+                    newTimezone: 'Europe/Moscow',
+                },
+            },
+        })
+        const screen = await render(<CabinetPlace item={item} locale={locale} />)
+        expect(
+            screen.getByRole('region', { name: labels.cabinet.placeRecord.history }).elements(),
+        ).toHaveLength(0)
+        const details = screen.getByRole('region', { name: labels.cabinet.placeRecord.details })
+        await expect.element(details).toMatchTextContent(groupId)
+        const cancellation = screen.getByRole('region', {
+            name: labels.cabinet.cancellationSnapshot.title,
+        })
+        const times = cancellation.element().querySelectorAll('time')
+        expect([...times].map((time) => time.getAttribute('datetime'))).toStrictEqual([
+            item.cancellation?.cancelledAt,
+            item.cancellation?.startsAtAtCancellation,
+        ])
+        await expect
+            .element(screen.getByRole('region', { name: labels.status.payment, exact: true }))
+            .toMatchTextContent(labels.status.states.paymentPaid)
+        await expect
+            .element(screen.getByRole('region', { name: labels.cabinet.place.refund, exact: true }))
+            .toMatchTextContent(labels.status.states.paymentRefunded)
+    })
+
+    it.each([false, true])(
+        'показывает единственную шапку и разрешённые ссылки автора=%s',
+        async (isGroupAuthor) => {
+            const item = seat({
+                isGroupAuthor,
+                amountMinor: 12_500,
+                currency: 'RUB',
+                actions: {
+                    cancel: {
+                        ...seat().actions.cancel,
+                        allowed: false,
+                        reason: 'cancellation_closed',
+                    },
+                    pay: {
+                        allowed: true,
+                        reason: null,
+                        groupId,
+                        amountMinor: 12_500,
+                        currency: 'RUB',
+                        holdExpiresAt: '2099-12-01T10:15:00Z',
+                        paymentVersion: 1,
+                        paymentStatusUrl: `/api/v1/registration-groups/${groupId}/payment-status`,
+                    },
+                },
+            })
+            const screen = await render(
+                <ParticipantSessionContext value={testSession(ownerUserId)}>
+                    <CabinetPlace item={item} locale={locale} />
+                </ParticipantSessionContext>,
+            )
+            await expect
+                .element(screen.getByRole('heading', { level: 1 }))
+                .toHaveTextContent(item.event.title)
+            expect(screen.container.querySelector('dl')?.textContent).not.toContain(
+                item.event.title,
+            )
+            await expect
+                .element(screen.getByText(item.participant.email, { exact: true }))
+                .toBeVisible()
+            await expect
+                .element(
+                    screen.getByRole('button', { name: labels.cabinet.cancellationPreview.open }),
+                )
+                .not.toBeInTheDocument()
+            const groupLink = screen.getByRole('link', {
+                name: labels.cabinet.paymentsAndRefunds,
+                exact: true,
+            })
+            const payLink = screen.getByRole('link', {
+                name: new RegExp(`^${labels.checkout.pay} · `),
+            })
+
+            expect(groupLink.elements().map((link) => link.getAttribute('href'))).toStrictEqual([])
+            expect(payLink.elements().map((link) => link.getAttribute('href'))).toStrictEqual(
+                isGroupAuthor ? [`/${locale}/event-registrations/${groupId}/checkout`] : [],
+            )
+        },
+    )
+
     it('показывает бесплатное подтверждение без платежа, срока и кнопки оплаты', async () => {
         const screen = await render(
-            <ParticipantSessionContext
-                value={{ ownerUserId, runProtected: async (_owner, operation) => operation() }}
-            >
+            <ParticipantSessionContext value={testSession(ownerUserId)}>
                 <CabinetPlace item={seat()} locale={locale} />
             </ParticipantSessionContext>,
         )
         await expect
             .element(screen.getByRole('region', { name: labels.status.place }))
-            .toHaveTextContent(`${labels.status.place}${labels.status.states.placeConfirmed}`)
+            .toHaveTextContent(`${labels.status.place}: ${labels.status.states.placeConfirmed}`)
         await expect
             .element(screen.getByRole('region', { name: labels.status.payment }))
             .toMatchTextContent(labels.cabinet.place.paymentNotRequired)
         await expect.element(screen.getByText(labels.booking.free, { exact: true })).toBeVisible()
         await expect
             .element(screen.getByRole('region', { name: labels.cabinet.place.refund }))
-            .toMatchTextContent(labels.cabinet.place.refundUnknown)
+            .not.toBeInTheDocument()
         await expect
             .element(screen.getByRole('button', { name: labels.cabinet.cancellationPreview.open }))
             .toBeVisible()
@@ -235,9 +353,7 @@ describe.each(['ru', 'en'] as const)('Детали места: %s', (locale) => 
             await expect
                 .element(screen.getByRole('region', { name: labels.status.place }))
                 .toMatchTextContent(labels.status.states.bookingExpired)
-            await screen
-                .getByRole('button', { name: labels.cabinet.place.refresh, exact: true })
-                .click()
+            globalThis.dispatchEvent(new Event('focus'))
             await expect
                 .element(screen.getByRole('region', { name: labels.status.payment }))
                 .toMatchTextContent(labels.status.states.paymentPaid)
@@ -320,12 +436,15 @@ describe('Чтение одного места', () => {
         const fetchMock = vi.fn().mockResolvedValue(Response.json({ registration: seat() }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(interactivePlace(seat()))
-        await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
+        globalThis.dispatchEvent(new Event('focus'))
         await expect.element(screen.getByText('member@example.test', { exact: true })).toBeVisible()
         expect(fetchMock).toHaveBeenCalledTimes(1)
         expect(String(fetchMock.mock.calls[0]?.[0])).not.toContain('registration-groups')
         expect(screen.container.querySelector('a[href*="registration-groups"]')).toBeNull()
-        expect(screen.container.textContent).not.toContain(groupId)
+        await expect
+            .element(screen.getByRole('region', { name: labels.placeRecord.details }))
+            .toMatchTextContent(groupId)
+        expect(screen.container.querySelector('a[href*="checkout"]')).toBeNull()
     })
 
     it('сохраняет отменённое место и ошибку возврата при неудачном перечитывании', async () => {
@@ -335,7 +454,7 @@ describe('Чтение одного места', () => {
             financial: { status: 'refund_failed', reason: null, payments: [], refunds: [] },
         })
         const screen = await render(interactivePlace(item))
-        await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
+        globalThis.dispatchEvent(new Event('focus'))
         await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.refreshFailed)
         await expect
             .element(screen.getByRole('region', { name: getMessages('ru').status.place }))
@@ -346,13 +465,19 @@ describe('Чтение одного места', () => {
     })
 
     it('показывает первую ошибку без ложного пустого места и восстанавливается чтением', async () => {
-        const fetchMock = vi.fn().mockResolvedValue(Response.json({ registration: seat() }))
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response(null, { status: 503 }))
+            .mockResolvedValueOnce(Response.json({ registration: seat() }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(interactivePlace())
         await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
         await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
         await expect.element(screen.getByText('member@example.test', { exact: true })).toBeVisible()
         await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+        await expect
+            .element(screen.getByRole('button', { name: labels.place.refresh, exact: true }))
+            .toBeEnabled()
     })
 
     it.each([null, 'unavailable', 'mismatched-id'])(
@@ -364,7 +489,7 @@ describe('Чтение одного места', () => {
                     : kind
             vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(result)))
             const screen = await render(interactivePlace(seat()))
-            await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
+            globalThis.dispatchEvent(new Event('focus'))
             await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.refreshFailed)
             await expect
                 .element(screen.getByText('member@example.test', { exact: true }))
@@ -390,7 +515,7 @@ describe('Чтение одного места', () => {
             ),
         )
         const screen = await render(interactivePlace(seat()))
-        await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
+        globalThis.dispatchEvent(new Event('focus'))
         await expect.element(screen.getByText(labels.unavailable, { exact: true })).toBeVisible()
         await expect
             .element(screen.getByText('member@example.test', { exact: true }))
@@ -410,7 +535,7 @@ describe('Чтение одного места', () => {
             ),
         )
         const screen = await render(interactivePlace(seat()))
-        await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
+        globalThis.dispatchEvent(new Event('focus'))
         await screen.rerender(
             interactivePlace(
                 seat({ participant: { name: 'Другой участник', email: 'other@example.test' } }),
@@ -445,20 +570,28 @@ describe.each(['ru', 'en'] as const)('Актуальное событие в д�
             }
             const screen = await render(<CabinetPlace item={seat({ event })} locale={locale} />)
             const section = screen.getByRole('region', {
-                name: labels.cabinet.eventDetails.title,
+                name: labels.cabinet.placeRecord.details,
                 exact: true,
             })
-            await expect.element(section.getByRole('heading', { name: event.title })).toBeVisible()
+            await expect
+                .element(screen.getByRole('heading', { name: event.title, level: 1, exact: true }))
+                .toBeVisible()
             await expect.element(section.getByText(timezone, { exact: true })).toBeVisible()
             await expect
                 .element(section.getByText(labels.cabinet.eventDetails.endsAt, { exact: true }))
                 .not.toBeInTheDocument()
-            const times = screen.container.querySelectorAll('time')
-            expect(times).toHaveLength(1)
-            expect(times[0]?.getAttribute('datetime')).toBe(event.startsAt)
+            const fields = [...section.element().querySelectorAll('dl > div')]
+            const start = fields
+                .find(
+                    (field) =>
+                        field.querySelector('dt')?.textContent ===
+                        labels.cabinet.eventDetails.startsAt,
+                )
+                ?.querySelector('dd')
+            expect(start).toBeDefined()
             const dateText = locale === 'ru' ? `${day} декабря 2099` : `December ${day}, 2099`
-            expect(times[0]?.textContent).toContain(dateText)
-            expect(times[0]?.textContent).toContain(locale === 'ru' ? ruHour : enHour)
+            expect(start?.textContent).toContain(dateText)
+            expect(start?.textContent).toContain(locale === 'ru' ? ruHour : enHour)
             await expect
                 .element(section.getByRole('link', { name: labels.cabinet.openEvent }))
                 .toHaveAttribute('href', `/${locale}/events/cabinet-event`)
@@ -474,13 +607,21 @@ describe.each(['ru', 'en'] as const)('Актуальное событие в д�
             timezone: 'America/New_York',
         }
         const screen = await render(<CabinetPlace item={seat({ event })} locale={locale} />)
-        const times = screen.container.querySelectorAll('time')
-        expect(times).toHaveLength(2)
-        expect(times[0]?.textContent).toContain(locale === 'ru' ? '01:30' : '1:30')
-        expect(times[1]?.textContent).toContain(locale === 'ru' ? '03:30' : '3:30')
-        expect(times[1]?.getAttribute('datetime')).toBe(event.endsAt)
-        expect(times[0]?.parentElement?.textContent).toContain('UTC-5')
-        expect(times[1]?.parentElement?.textContent).toContain('UTC-4')
+        const fields = [...screen.container.querySelectorAll('dl > div')]
+        const starts = fields.find(
+            (field) =>
+                field.querySelector('dt')?.textContent === labels.cabinet.eventDetails.startsAt,
+        )
+        const ends = fields.find(
+            (field) =>
+                field.querySelector('dt')?.textContent === labels.cabinet.eventDetails.endsAt,
+        )
+        expect(starts?.querySelector('dd')?.textContent).toContain(
+            locale === 'ru' ? '01:30' : '1:30',
+        )
+        expect(ends?.querySelector('dd')?.textContent).toContain(locale === 'ru' ? '03:30' : '3:30')
+        expect(starts?.querySelector('dd')?.textContent).toContain('UTC-5')
+        expect(ends?.querySelector('dd')?.textContent).toContain('UTC-4')
         await expect
             .element(screen.getByText(labels.cabinet.eventDetails.endsAt, { exact: true }))
             .toBeVisible()
@@ -533,19 +674,15 @@ describe.each(['ru', 'en'] as const)('Актуальное событие в д�
         })
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ registration: current })))
         const screen = await render(interactivePlace(seat(), locale))
-        await screen
-            .getByRole('button', { name: labels.cabinet.place.refresh, exact: true })
-            .click()
-        await expect
-            .element(screen.getByRole('heading', { name: current.event.title }))
-            .toBeVisible()
+        globalThis.dispatchEvent(new Event('focus'))
+        await expect.element(screen.getByText(current.event.title, { exact: true })).toBeVisible()
         await expect.element(screen.getByText('Asia/Kamchatka', { exact: true })).toBeVisible()
         await expect
             .element(screen.getByText(labels.event.unpublished, { exact: true }))
             .toBeVisible()
-        expect(screen.container.querySelectorAll('time')).toHaveLength(2)
-        expect(screen.container.querySelector('time')?.getAttribute('datetime')).toBe(
-            current.event.startsAt,
-        )
+        const details = screen.getByRole('region', { name: labels.cabinet.placeRecord.details })
+        await expect.element(details).toMatchTextContent('11:30')
+        await expect.element(details).toMatchTextContent('12:30')
+        await expect.element(details).toMatchTextContent('UTC+12')
     })
 })

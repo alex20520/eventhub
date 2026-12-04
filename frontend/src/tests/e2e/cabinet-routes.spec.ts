@@ -8,13 +8,8 @@ import { getMessages } from '#/i18n/messages'
 
 test.use({ baseURL: 'http://localhost:3101' })
 
-const registrationId = '019b1000-0000-7000-8000-000000000003'
 const groupId = '019b1000-0000-7000-8000-000000000004'
-const paths = [
-    '/cabinet?period=past&page=2',
-    `/cabinet/registrations/${registrationId}`,
-    `/cabinet/registration-groups/${groupId}`,
-]
+const paths = ['/cabinet?period=current', `/cabinet/event-registrations/${groupId}`]
 
 async function setSession(context: BrowserContext, token = 'cabinet-owner') {
     await context.addCookies([
@@ -44,7 +39,37 @@ async function expectNoindex(page: Page) {
 
 test.describe('маршруты кабинета', () => {
     for (const locale of ['ru', 'en'] as const) {
-        for (const resource of ['registrations', 'registration-groups']) {
+        test(`старые frontend пути заявки и места возвращают 404: ${locale}`, async ({
+            context,
+            page,
+        }) => {
+            await setSession(context)
+
+            for (const prefix of ['', `/${locale}`]) {
+                for (const path of [
+                    `/cabinet/registration-groups/${groupId}`,
+                    `/cabinet/applications/${groupId}`,
+                    `/cabinet/registrations/019b1000-0000-7000-8000-000000000003`,
+                    `/registration-groups/${groupId}/checkout`,
+                    `/registration-groups/${groupId}/result`,
+                    `/applications/${groupId}/checkout`,
+                    `/applications/${groupId}/result`,
+                ]) {
+                    const removed = await page.request.get(`${prefix}${path}?from=legacy`, {
+                        maxRedirects: 0,
+                    })
+                    expect(removed.status(), `${prefix}${path}`).toBe(404)
+                    expect(removed.headers().location).toBeUndefined()
+                    expect(await removed.text()).not.toMatch(
+                        /cabinet@example.test|Cabinet participant/,
+                    )
+                }
+            }
+        })
+    }
+
+    for (const locale of ['ru', 'en'] as const) {
+        for (const resource of ['event-registrations']) {
             test(`вход не переносит email из ID в redirect или ссылку: ${locale}/${resource}`, async ({
                 context,
                 page,
@@ -104,7 +129,7 @@ test.describe('маршруты кабинета', () => {
                 Reflect.set(globalThis, 'cabinetOwnerAVisible', false)
                 new MutationObserver(() => {
                     if (
-                        [...document.querySelectorAll('main p, main a')].some(
+                        [...document.querySelectorAll('main p, main a, main h1, main h2')].some(
                             (element) => element.textContent === 'Cabinet event',
                         )
                     ) {
@@ -154,8 +179,7 @@ test.describe('маршруты кабинета', () => {
         const labels = getMessages('en').cabinet
         const routes = [
             { path: '/en/cabinet', details: false },
-            { path: `/en/cabinet/registrations/${registrationId}`, details: true },
-            { path: `/en/cabinet/registration-groups/${groupId}`, details: true },
+            { path: `/en/cabinet/event-registrations/${groupId}`, details: true },
         ]
 
         for (const token of [
@@ -204,8 +228,12 @@ test.describe('маршруты кабинета', () => {
                 await expect(page).toHaveURL(target, { timeout: 15_000 })
                 await expect(page.locator('html')).toHaveAttribute('lang', locale)
                 const activeLinks = page.locator('header nav a[aria-current="location"]')
-                await expect(activeLinks).toHaveText([labels.shell.myEvents, labels.shell.myEvents])
-                await expect(page.getByRole('button', { name: labels.auth.signOut })).toBeVisible()
+                await expect(activeLinks).toHaveText([labels.shell.myEvents])
+                await page.getByRole('button', { name: labels.shell.accountMenu }).click()
+                await expect(
+                    page.getByRole('menuitem', { name: labels.auth.signOut }),
+                ).toBeVisible()
+                await page.keyboard.press('Escape')
                 await expectNoindex(page)
                 expect(response?.headers()['cache-control']).toContain('no-store')
                 expect(await response?.text()).not.toContain('cabinet-owner')
@@ -263,7 +291,7 @@ test.describe('маршруты кабинета', () => {
         }) => {
             await setSession(context)
 
-            for (const resource of ['registrations', 'registration-groups']) {
+            for (const resource of ['event-registrations']) {
                 let previous: string | null | undefined
 
                 for (const id of [
@@ -276,7 +304,7 @@ test.describe('маршруты кабинета', () => {
                         page.getByText(labels.cabinet.unavailable, { exact: true }),
                     ).toBeVisible()
                     await expect(
-                        page.getByRole('link', { name: labels.cabinet.back }),
+                        page.getByRole('main').getByRole('link', { name: labels.cabinet.title }),
                     ).toHaveAttribute('href', `/${locale}/cabinet`)
                     await expectNoindex(page)
                     const content = await page.getByRole('main').textContent()
@@ -297,7 +325,7 @@ test.describe('маршруты кабинета', () => {
             context,
             page,
         }) => {
-            const target = `/${locale}/cabinet/registrations/${registrationId}`
+            const target = `/${locale}/cabinet/event-registrations/${groupId}`
             await setSession(context)
             await page.route('**/api/participant/session', async (route) =>
                 route.fulfill({
@@ -325,13 +353,13 @@ test.describe('маршруты кабинета', () => {
             page,
         }) => {
             await setSession(context, 'cabinet-expired')
-            await page.goto(`/${locale}/cabinet/registrations/${registrationId}`)
+            await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
             await expect(page).toHaveURL(new RegExp(`/${locale}/auth\\?`))
             await expect(page.getByRole('textbox', { name: labels.auth.email })).toBeVisible()
 
             await page.evaluate(() => sessionStorage.clear())
             await setSession(context, 'cabinet-read-error')
-            await page.goto(`/${locale}/cabinet/registrations/${registrationId}`)
+            await page.goto(`/${locale}/cabinet/event-registrations/${groupId}`)
             await expect(page.getByRole('main').getByRole('alert')).toHaveText(
                 labels.cabinet.failed,
             )

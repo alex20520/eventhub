@@ -5,6 +5,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 
 const seat = {
     registrationId: '019b1000-0000-7000-8000-000000000003',
+    groupId: '019b1000-0000-7000-8000-000000000004',
     status: 'confirmed',
     holdExpiresAt: null,
 }

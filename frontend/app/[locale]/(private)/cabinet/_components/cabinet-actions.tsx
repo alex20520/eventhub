@@ -7,15 +7,20 @@ import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { eventPrice } from '#/modules/events/price'
 
 export function CabinetActions({
     actions,
     isGroupAuthor,
     locale,
+    paymentOnly = false,
+    showAmount = false,
 }: {
     actions: RegistrationActions
     isGroupAuthor: boolean
     locale: Locale
+    paymentOnly?: boolean
+    showAmount?: boolean
 }) {
     const messages = getMessages(locale)
     const labels = messages.cabinet.actions
@@ -34,7 +39,7 @@ export function CabinetActions({
             {pay?.allowed ? (
                 <Link
                     href={localizedPath(
-                        `/registration-groups/${encodeURIComponent(pay.groupId)}/checkout`,
+                        `/event-registrations/${encodeURIComponent(pay.groupId)}/checkout`,
                         locale,
                     )}
                     prefetch={false}
@@ -43,11 +48,12 @@ export function CabinetActions({
                     })}
                 >
                     {messages.checkout.pay}
+                    {showAmount ? ` · ${eventPrice(pay, locale)}` : ''}
                 </Link>
             ) : (
                 <p>{paymentLabel}</p>
             )}
-            {cancellationLabel === null ? null : <p>{cancellationLabel}</p>}
+            {!paymentOnly && cancellationLabel !== null && <p>{cancellationLabel}</p>}
         </section>
     )
 }

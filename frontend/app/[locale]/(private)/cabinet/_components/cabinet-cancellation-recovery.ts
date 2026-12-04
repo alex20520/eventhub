@@ -7,14 +7,12 @@ import type {
     PendingCancellation,
 } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-context'
 
-import {
-    zCancelRegistrationResponse,
-    zErrorResponse,
-    zMyRegistrationResponse,
-} from '@repo/api/schemas'
+import { zCancelRegistrationResponse, zErrorResponse } from '@repo/api/schemas'
 
+import { readCancellationRecovery } from '#/modules/cabinet/read-cancellation-recovery'
 import { newIdempotencyKey } from '#/modules/registration/idempotency-key'
 import { cancellationContext } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-context'
+import { cancelRegistrationAction } from '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions'
 
 type CancellationState =
     | { code: string; reason?: string; requestId?: string; status: 'rejected' }
@@ -22,6 +20,7 @@ type CancellationState =
     | { status: 'idle' | 'limited' | 'submitting' | 'unknown' }
 
 interface Snapshot {
+    busy: boolean
     details: MyRegistrationItem | null
     recoveryReadRequired: boolean
     refreshStatus: 'done' | 'failed' | 'idle' | 'pending'
@@ -35,8 +34,7 @@ const safeError = zErrorResponse.shape.error
     .pick({ code: true, details: true, requestId: true })
     .partial({ details: true, requestId: true })
 
-function retryDeadline(response: Response, fallback: number | undefined, now: number) {
-    const header = response.headers.get('Retry-After')
+function retryDeadline(header: string | null, fallback: number | undefined, now: number) {
     const headerDeadline =
         header !== null && /^\d+$/.test(header)
             ? now + Number(header) * 1000
@@ -62,13 +60,14 @@ export function createCabinetCancellation({
     now?: () => number
     storage?: () => CancellationStorage
 }) {
-    const { ownerUserId, runProtected } = session
+    const { ownerUserId } = session
     const context = cancellationContext(storage, ownerUserId)
     const listeners = new Set<() => void>()
     let operation: PendingCancellation | undefined
     let initialized = false
     let busy = false
     let snapshot: Snapshot = {
+        busy: false,
         state: { status: 'idle' },
         details: null,
         refreshStatus: 'idle',
@@ -96,14 +95,13 @@ export function createCabinetCancellation({
         update({ state, retryAt: null, waiting: false })
     }
 
-    async function limit(response: Response) {
-        const body: unknown = await response.json().catch(() => null)
+    function limit(header: string | null, body: unknown) {
         const error =
             body !== null && typeof body === 'object' && 'error' in body
                 ? safeError.safeParse(body.error)
                 : null
         const retryAt = retryDeadline(
-            response,
+            header,
             error?.success ? error.data.details?.retry_after : undefined,
             now(),
         )
@@ -124,35 +122,17 @@ export function createCabinetCancellation({
         }
 
         busy = true
-        update({ refreshStatus: 'pending', waiting: false })
+        update({ busy: true, refreshStatus: 'pending', waiting: false })
 
         try {
-            const search = new URLSearchParams({ locale })
-            const response = await runProtected(ownerUserId, async () =>
-                fetch(
-                    `/api/participant/registrations/${encodeURIComponent(registrationId)}?${search}`,
-                    {
-                        method: 'GET',
-                        cache: 'no-store',
-                        credentials: 'same-origin',
-                        headers: { 'x-participant-owner-id': ownerUserId },
-                    },
-                ),
-            )
+            const read = await readCancellationRecovery(session, registrationId, locale)
 
-            if (response?.status === 429) {
-                await limit(response)
-            }
-
-            if (response?.status !== 200) {
+            if (read.status === 'limited') {
+                limit(read.retryAfter, read.body)
                 throw new Error('cabinet_cancellation_refresh_failed')
             }
 
-            const { registration } = zMyRegistrationResponse.parse(await response.json())
-
-            if (registration.registrationId !== registrationId) {
-                throw new Error('cabinet_cancellation_refresh_mismatch')
-            }
+            const { registration } = read
 
             if (operation !== undefined && registration.status === 'cancelled') {
                 const result = zCancelRegistrationResponse.parse({
@@ -176,6 +156,7 @@ export function createCabinetCancellation({
             update({ refreshStatus: 'failed' })
         } finally {
             busy = false
+            update({ busy: false })
         }
     }
 
@@ -190,43 +171,33 @@ export function createCabinetCancellation({
 
         busy = true
         const currentOperation = operation
-        update({ state: { status: 'submitting' }, waiting: false })
+        update({ busy: true, state: { status: 'submitting' }, waiting: false })
 
         try {
-            const response = await runProtected(ownerUserId, async () =>
-                fetch(
-                    `/api/participant/registrations/${encodeURIComponent(currentOperation.registrationId)}/cancellation`,
-                    {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        cache: 'no-store',
-                        headers: {
-                            'x-participant-owner-id': ownerUserId,
-                            'Idempotency-Key': currentOperation.key,
-                        },
-                    },
-                ),
+            const response = await session.runAction(
+                ownerUserId,
+                async () =>
+                    cancelRegistrationAction(
+                        currentOperation.registrationId,
+                        currentOperation.key,
+                        ownerUserId,
+                    ),
+                { waitForIdle: true },
             )
 
-            if (response?.status === 200) {
-                const result = zCancelRegistrationResponse.parse(await response.json())
+            if (response?.kind === 'accepted') {
+                const result = response.data
 
                 if (result.cancellation.registrationId !== currentOperation.registrationId) {
                     throw new Error('cabinet_cancellation_response_mismatch')
                 }
 
                 finish({ status: 'accepted', result })
-            } else if (response?.status === 429) {
-                await limit(response)
+            } else if (response?.kind === 'limited') {
+                limit(response.retryAfter, response)
                 update({ state: { status: 'limited' } })
-            } else if (
-                response &&
-                response.status >= 400 &&
-                response.status < 500 &&
-                response.status !== 401
-            ) {
-                const body = (await response.json()) as { error?: unknown }
-                const error = safeError.parse(body.error)
+            } else if (response?.kind === 'rejected') {
+                const { error } = response
                 finish({
                     status: 'rejected',
                     code: error.code,
@@ -245,9 +216,11 @@ export function createCabinetCancellation({
             busy = false
         }
 
-        if (snapshot.state.status !== 'limited') {
+        if (snapshot.state.status !== 'limited' && snapshot.state.status !== 'accepted') {
             await refresh()
         }
+
+        update({ busy: false })
     }
 
     return {

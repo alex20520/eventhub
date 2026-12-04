@@ -308,6 +308,33 @@ export const cancelRegistrationMutation = (
         (await cancelRegistration({ ...options, ...variables, throwOnError: true })).data,
 })
 import type {
+    ListCabinetEventsOptions,
+    ListCabinetEventsResponses,
+} from './types/ListCabinetEvents'
+
+import { listCabinetEvents } from './clients/listCabinetEvents'
+type ListCabinetEventsError = Exclude<RequestResult<ListCabinetEventsResponses>['error'], undefined>
+export const listCabinetEventsQueryKey = (options: Options<ListCabinetEventsOptions>) =>
+    createQueryKey('listCabinetEvents', options, ['Registrations'])
+export const listCabinetEventsOptions = (options: Options<ListCabinetEventsOptions>) =>
+    queryOptions<
+        RequestResult<ListCabinetEventsResponses, true>['data'],
+        ListCabinetEventsError,
+        RequestResult<ListCabinetEventsResponses, true>['data'],
+        ReturnType<typeof listCabinetEventsQueryKey>
+    >({
+        queryKey: listCabinetEventsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listCabinetEvents({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
     ListMyRegistrationsOptions,
     ListMyRegistrationsResponses,
 } from './types/ListMyRegistrations'
@@ -357,6 +384,36 @@ export const getMyRegistrationOptions = (options: Options<GetMyRegistrationOptio
         queryFn: async ({ queryKey, signal }) =>
             (
                 await getMyRegistration({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
+    GetMyEventRegistrationOptions,
+    GetMyEventRegistrationResponses,
+} from './types/GetMyEventRegistration'
+
+import { getMyEventRegistration } from './clients/getMyEventRegistration'
+type GetMyEventRegistrationError = Exclude<
+    RequestResult<GetMyEventRegistrationResponses>['error'],
+    undefined
+>
+export const getMyEventRegistrationQueryKey = (options: Options<GetMyEventRegistrationOptions>) =>
+    createQueryKey('getMyEventRegistration', options, ['Registrations'])
+export const getMyEventRegistrationOptions = (options: Options<GetMyEventRegistrationOptions>) =>
+    queryOptions<
+        RequestResult<GetMyEventRegistrationResponses, true>['data'],
+        GetMyEventRegistrationError,
+        RequestResult<GetMyEventRegistrationResponses, true>['data'],
+        ReturnType<typeof getMyEventRegistrationQueryKey>
+    >({
+        queryKey: getMyEventRegistrationQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getMyEventRegistration({
                     ...options,
                     baseUrl: queryKey[0].baseUrl,
                     signal,

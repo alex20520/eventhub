@@ -1,95 +1,105 @@
 import type { MyRegistrationItem } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
-import type { RegistrationState } from '#/modules/registration/registration-status'
 
 import { Badge } from '@repo/core/badge'
 import { buttonVariants } from '@repo/core/button'
 import { Card } from '@repo/core/card'
 import { cn } from '@repo/core/cn'
-import { CheckIcon, ClockIcon, XIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { registrationLabel, registrationTones } from '#/modules/registration/registration-status'
+import { eventPrice } from '#/modules/events/price'
 import { formatDateTime, getCalendarDateParts } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 import { CabinetGroupLink } from '@/[locale]/(private)/cabinet/_components/cabinet-group-link'
-import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
+import { CabinetListCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-list-cancellation'
+import { CabinetListStatus } from '@/[locale]/(private)/cabinet/_components/cabinet-list-status'
 
-const seatStates: Record<MyRegistrationItem['status'], RegistrationState> = {
-    pending_payment: 'pendingPayment',
-    confirmed: 'confirmed',
-    expired: 'expired',
-    cancelled: 'cancelled',
-}
+const outlineActionClassName = cn(
+    buttonVariants({
+        variant: 'outline',
+        size: 'sm',
+        className: 'min-w-0 w-full whitespace-normal text-center text-xs',
+    }),
+)
 
-export function CabinetListCard({ item, locale }: { item: MyRegistrationItem; locale: Locale }) {
+export function CabinetListCard({
+    item,
+    locale,
+    members,
+    onAccepted,
+    ownerEmail,
+}: {
+    item: MyRegistrationItem
+    locale: Locale
+    members?: MyRegistrationItem[]
+    ownerEmail?: string
+    onAccepted?: () => void
+}) {
     const labels = getMessages(locale)
+    const bookedForColleague =
+        item.isGroupAuthor &&
+        ownerEmail !== undefined &&
+        ownerEmail !== '' &&
+        item.participant.email.toLowerCase() !== ownerEmail.toLowerCase()
+    const representative = members?.find(
+        (seat) => seat.participant.email.toLowerCase() === ownerEmail?.toLowerCase(),
+    )
+    const colleagues = members?.filter((seat) => seat !== representative)
+    const personalSeat = members ? representative : item
     const start = new Date(item.event.startsAt)
     const date = getCalendarDateParts(start, locale, item.event.timezone)
-    const state = seatStates[item.status]
-    const StatusIcon = {
-        confirmed: CheckIcon,
-        cancelled: XIcon,
-        expired: ClockIcon,
-        pending_payment: ClockIcon,
-    }[item.status]
-    const href = localizedPath(
-        `/cabinet/registrations/${encodeURIComponent(item.registrationId)}`,
-        locale,
-    )
+    const pay =
+        item.isGroupAuthor && item.actions.pay?.allowed && item.actions.pay.groupId === item.groupId
+            ? item.actions.pay
+            : null
 
     return (
         <Card className={`
-            grid grid-cols-[4.5rem_minmax(0,1fr)] gap-0 py-0
-            sm:grid-cols-[6.75rem_minmax(0,1fr)]
+            grid grid-cols-1 gap-0 overflow-hidden py-0
+            md:grid-cols-[110px_minmax(0,1fr)_auto]
         `}>
             <div aria-hidden="true" className={`
-                flex flex-col items-center justify-center gap-2 border-r border-dashed border-input
-                bg-(--canvas-deep) px-1 py-6 text-center
+                flex items-center gap-2 border-b border-dashed border-input bg-(--canvas-deep) px-4
+                py-2
+                md:row-span-2 md:flex-col md:justify-center md:border-r md:border-b-0 md:px-1
+                md:py-6 md:text-center
             `}>
                 <span className={`
-                    font-display text-[32px] leading-none
-                    sm:text-[40px]
+                    font-display text-2xl leading-none
+                    md:text-3xl
                 `}>{date.day}</span>
                 <span className={`
-                    text-[10px] font-extrabold tracking-wide text-muted-foreground uppercase
+                    text-xs font-extrabold tracking-wide text-muted-foreground uppercase
                 `}>
-                    {date.month}
-                    <br />
+                    {date.month}{' '}
+                    <br className={`
+                        hidden
+                        md:block
+                    `} />
                     {date.year}
                 </span>
             </div>
             <div className={`
-                grid min-w-0 gap-5 p-4
+                grid min-w-0 content-start gap-5 p-4
                 sm:p-6
-                lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-8
             `}>
                 <div className="grid min-w-0 gap-2.5 wrap-anywhere">
-                    <Badge
-                        variant={registrationTones[state]}
-                        className="justify-self-start text-left"
-                    >
-                        <StatusIcon aria-hidden="true" className="shrink-0" />
-                        {registrationLabel(state, labels.status.states)}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <CabinetListStatus item={item} locale={locale} />
+                        {members && (
+                            <Badge variant="outline">
+                                {labels.cabinet.list.groupRepresentative}
+                            </Badge>
+                        )}
+                    </div>
                     <h2 aria-label={item.event.title} className={`
-                        font-display text-[20px]/snug tracking-tight
+                        font-display text-xl/snug tracking-tight
                         sm:text-xl/snug
                     `}>
-                        <Link
-                            href={href}
-                            prefetch={false}
-                            aria-label={`${labels.cabinet.viewDetails}: ${item.event.title}, ${item.participant.name}`}
-                            className={`
-                                inline-flex min-h-11 items-center
-                                hover:underline
-                            `}
-                        >
-                            {item.event.title}
-                        </Link>
+                        {item.event.title}
                     </h2>
                     <p className="text-sm/relaxed text-muted-foreground">
                         <time dateTime={item.event.startsAt}>
@@ -98,32 +108,152 @@ export function CabinetListCard({ item, locale }: { item: MyRegistrationItem; lo
                         {' · '}
                         {formatTimezoneLabel(item.event.timezone, start, locale)}
                     </p>
-                    <p className="text-sm/relaxed text-muted-foreground">
-                        <span>{item.participant.name}</span>
-                        {' · '}
-                        <span>{item.participant.email}</span>
-                    </p>
-                    {item.isGroupAuthor ? (
-                        <CabinetGroupLink groupId={item.groupId} locale={locale} />
-                    ) : null}
-                    <CabinetReschedule event={item.event} locale={locale} />
+                    {colleagues ? (
+                        <>
+                            <p className="text-sm text-muted-foreground">
+                                {representative
+                                    ? labels.cabinet.list.moreParticipants[
+                                          new Intl.PluralRules(locale).select(colleagues.length) ===
+                                          'one'
+                                              ? 'one'
+                                              : 'other'
+                                      ]
+                                          .replace(
+                                              '{name}',
+                                              representative.participant.name ||
+                                                  representative.participant.email,
+                                          )
+                                          .replace('{count}', String(colleagues.length))
+                                    : `${labels.cabinet.groupDetails.participants} · ${colleagues.length}`}
+                            </p>
+                            <ul className="grid gap-2">
+                                {colleagues.map((seat) => (
+                                    <li key={seat.registrationId} className={`
+                                        flex flex-wrap items-center gap-2 rounded-sm
+                                        bg-(--canvas-deep) p-3 text-xs
+                                    `}>
+                                        <strong className="me-auto">{seat.participant.name}</strong>
+                                        <span className="text-muted-foreground">
+                                            {seat.participant.email}
+                                        </span>
+                                        <CabinetListStatus item={seat} locale={locale} />
+                                        {seat.actions.cancel.allowed && (
+                                            <div className="flex w-full justify-end">
+                                                <CabinetListCancellation
+                                                    registrationId={seat.registrationId}
+                                                    participantName={
+                                                        seat.participant.name ||
+                                                        seat.participant.email
+                                                    }
+                                                    locale={locale}
+                                                    allowed
+                                                    participantRow
+                                                    onAccepted={onAccepted}
+                                                />
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    ) : (
+                        <p className="text-sm/relaxed text-muted-foreground">
+                            {bookedForColleague && (
+                                <Badge variant="outline" className="me-2">
+                                    {labels.cabinet.list.colleague}
+                                </Badge>
+                            )}
+                            {item.participant.name} · {item.participant.email}
+                        </p>
+                    )}
                 </div>
+            </div>
+            <div className={`
+                grid min-w-0 content-center gap-2 px-4 pb-4
+                md:col-start-3 md:row-start-1 md:w-[214px] md:content-start md:p-6
+            `}>
                 {item.event.published && (
                     <Link
                         href={localizedPath(`/events/${encodeURIComponent(item.eventId)}`, locale)}
                         prefetch={false}
                         aria-label={`${labels.cabinet.openEvent}: ${item.event.title}, ${item.participant.name}`}
-                        className={cn(
-                            buttonVariants({
-                                variant: 'outline',
-                                className: 'min-w-0 w-full whitespace-normal text-center lg:w-auto',
-                            }),
-                        )}
+                        className={outlineActionClassName}
                     >
                         {labels.cabinet.openEvent}
                     </Link>
                 )}
+                <CabinetGroupLink
+                    groupId={item.groupId}
+                    locale={locale}
+                    label={
+                        item.isGroupAuthor
+                            ? labels.cabinet.paymentsAndRefunds
+                            : labels.cabinet.registration
+                    }
+                    className={outlineActionClassName}
+                />
+                {pay ? (
+                    <Link
+                        href={localizedPath(
+                            `/event-registrations/${encodeURIComponent(pay.groupId)}/checkout`,
+                            locale,
+                        )}
+                        prefetch={false}
+                        aria-label={`${labels.checkout.pay} · ${eventPrice(pay, locale)}`}
+                        className={buttonVariants({
+                            variant: 'default',
+                            size: 'sm',
+                            className: 'w-full min-w-0 whitespace-normal text-xs',
+                        })}
+                    >
+                        {labels.cabinet.list.pay} · {eventPrice(pay, locale)}
+                    </Link>
+                ) : null}
+                {personalSeat && (
+                    <CabinetListCancellation
+                        registrationId={personalSeat.registrationId}
+                        participantName={
+                            personalSeat.participant.name || personalSeat.participant.email
+                        }
+                        locale={locale}
+                        allowed={personalSeat.actions.cancel.allowed}
+                        onAccepted={onAccepted}
+                    />
+                )}
+            </div>
+            <div className={`
+                col-span-full min-w-0 p-4 text-xs/relaxed wrap-anywhere text-muted-foreground
+                md:col-span-2 md:col-start-2 md:pl-6
+            `}>
+                <CabinetListConditions item={item} locale={locale} />
             </div>
         </Card>
+    )
+}
+
+function CabinetListConditions({ item, locale }: { item: MyRegistrationItem; locale: Locale }) {
+    const labels = getMessages(locale).cabinet
+
+    const format = (value: string) => {
+        const date = new Date(value)
+        return `${formatDateTime(date, locale, item.event.timezone)} ${formatTimezoneLabel(item.event.timezone, date, locale)}`
+    }
+
+    if (item.status === 'pending_payment' && item.holdExpiresAt !== null) {
+        return (
+            <p>
+                {labels.list.holdUntil.replace('{time}', format(item.holdExpiresAt))}
+                {!item.isGroupAuthor ? ` ${labels.actions.payerOnly}` : ''}
+            </p>
+        )
+    }
+
+    const cancellation = item.actions.cancel.allowed
+        ? labels.list.cancelUntil.replace('{time}', format(item.actions.cancel.cutoffAt))
+        : labels.actions.cancelReasons[item.actions.cancel.reason ?? 'unavailable']
+    return (
+        <p>
+            {labels.list.price.replace('{price}', eventPrice(item, locale))} · {cancellation}
+        </p>
     )
 }

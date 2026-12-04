@@ -6,20 +6,17 @@ import Link from 'next/link'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 
-export function CabinetGroupLink({ groupId, locale }: { groupId: string; locale: Locale }) {
+export function CabinetGroupLink({ groupId, locale, className, label }: { groupId: string; locale: Locale; className?: string; label?: string }) {
     return (
         <Link
             href={localizedPath(
-                `/cabinet/registration-groups/${encodeURIComponent(groupId)}`,
+                `/cabinet/event-registrations/${encodeURIComponent(groupId)}`,
                 locale,
             )}
             prefetch={false}
-            className={buttonVariants({
-                variant: 'outline',
-                className: 'justify-self-start whitespace-normal',
-            })}
+            className={className ?? buttonVariants({ variant: 'outline', className: 'justify-self-start whitespace-normal' })}
         >
-            {getMessages(locale).cabinet.wholeGroup}
+            {label ?? getMessages(locale).cabinet.wholeGroup}
         </Link>
     )
 }

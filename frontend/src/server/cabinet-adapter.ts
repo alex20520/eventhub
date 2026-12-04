@@ -4,6 +4,7 @@ import type {
     ListMyRegistrationsQuery,
 } from '@repo/api'
 
+import type { CabinetPeriod } from '#/modules/cabinet/list'
 import type { SessionCookies } from '#/server/participant-session'
 
 import {
@@ -11,8 +12,10 @@ import {
     createGroupPayment,
     getGroupPaymentStatus,
     getMyActiveEventRegistration,
+    getMyEventRegistration,
     getMyRegistration,
     getMyRegistrationGroup,
+    listCabinetEvents,
     listMyRegistrations,
 } from '@repo/api'
 import { cookies } from 'next/headers'
@@ -69,6 +72,12 @@ export async function getParticipantCabinet({
 
     return {
         ownerUserId: session.data.user.id,
+        listEvents: async (locale: Locale, query: { page: number; period: CabinetPeriod }) =>
+            listCabinetEvents({
+                client,
+                path: { locale },
+                query: { period: query.period, page: query.page, page_size: CABINET_PAGE_SIZE },
+            }),
         getOwnActiveEventRegistration: async (eventId: string) =>
             getMyActiveEventRegistration({ client, path: { eventId } }),
         listRegistrations: async (
@@ -88,6 +97,8 @@ export async function getParticipantCabinet({
             getMyRegistration({ client, path: { locale, registrationId } }),
         getRegistrationGroup: async (locale: Locale, groupId: string) =>
             getMyRegistrationGroup({ client, path: { locale, groupId } }),
+        getEventRegistration: async (locale: Locale, groupId: string) =>
+            getMyEventRegistration({ client, path: { locale, groupId } }),
         getGroupPaymentStatus: async (groupId: string) =>
             getGroupPaymentStatus({ client, path: { groupId } }),
         createGroupPayment: async (groupId: string, body: GroupPaymentRequest, key: string) =>
