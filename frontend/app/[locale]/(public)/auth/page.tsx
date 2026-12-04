@@ -48,7 +48,9 @@ async function LocalizedAuthPage({ searchParams }: AuthPageProps) {
                     </p>
                     <ParticipantSessionBoundary
                         labels={labels}
-                        reloadAfterVerification={returnPath.split('/')[2] === 'cabinet'}
+                        reloadAfterVerification={/^\/(?:ru|en)\/(?:cabinet|organizer|admin)(?:[/?]|$)/.test(
+                            returnPath,
+                        )}
                         requireVerification={search.reauth === '1'}
                         returnPath={returnPath}
                     />

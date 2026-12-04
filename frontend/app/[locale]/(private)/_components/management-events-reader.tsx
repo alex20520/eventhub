@@ -75,6 +75,15 @@ export function ManagementEventsReader({
                             {data.items.map((event) => (
                                 <li key={event.eventId}>
                                     <h2>{event.title}</h2>
+                                    <Link
+                                        prefetch={false}
+                                        href={localizedPath(
+                                            `/${scope}/events/${encodeURIComponent(event.eventId)}/participants`,
+                                            locale,
+                                        )}
+                                    >
+                                        {labels.participants}
+                                    </Link>
                                     <time dateTime={event.startsAt}>
                                         {new Intl.DateTimeFormat(locale, {
                                             dateStyle: 'long',
@@ -89,15 +98,16 @@ export function ManagementEventsReader({
                                             {labels.conflict} ({event.warning.occupiedSeats} /{' '}
                                             {event.warning.capacity}). {labels.available}:{' '}
                                             {event.availability.availableSeats}.{' '}
-                                            {bitrixAdminUrl && (
-                                                <a
-                                                    href={bitrixAdminUrl}
-                                                    referrerPolicy="no-referrer"
-                                                    className="underline"
-                                                >
-                                                    {labels.openBitrix}
-                                                </a>
-                                            )}
+                                            {bitrixAdminUrl !== undefined &&
+                                                bitrixAdminUrl !== '' && (
+                                                    <a
+                                                        href={bitrixAdminUrl}
+                                                        referrerPolicy="no-referrer"
+                                                        className="underline"
+                                                    >
+                                                        {labels.openBitrix}
+                                                    </a>
+                                                )}
                                         </p>
                                     )}
                                 </li>

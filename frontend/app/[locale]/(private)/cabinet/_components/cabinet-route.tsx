@@ -19,6 +19,7 @@ export async function CabinetRouteShell({
     loadingFallback,
     locale,
     ownerUserId,
+    recheckAccessOnRestore,
     retryServerReadOnFocus = false,
     returnPath,
     showNavigation = true,
@@ -31,6 +32,7 @@ export async function CabinetRouteShell({
     loadingFallback?: ReactNode
     locale: Locale
     ownerUserId: string | undefined
+    recheckAccessOnRestore?: boolean
     retryServerReadOnFocus?: boolean
     returnPath: string
     showNavigation?: boolean
@@ -43,6 +45,7 @@ export async function CabinetRouteShell({
     return (
         <CabinetSessionBoundary
             key={returnPath}
+            recheckAccessOnRestore={recheckAccessOnRestore}
             retryServerReadOnFocus={retryServerReadOnFocus}
             snapshotId={crypto.randomUUID()}
             authHref={cabinetAuthHref(locale, returnPath)}

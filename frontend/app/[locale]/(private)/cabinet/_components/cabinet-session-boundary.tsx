@@ -13,10 +13,12 @@ import { ParticipantSessionBoundary } from '#/modules/participant-session/partic
 
 export function CabinetSessionBoundary({
     snapshotId,
+    recheckAccessOnRestore,
     retryServerReadOnFocus,
     ...props
 }: ComponentProps<typeof ParticipantSessionBoundary> & {
     snapshotId: string
+    recheckAccessOnRestore?: boolean
     retryServerReadOnFocus?: boolean
 }) {
     const router = useRouter()
@@ -27,6 +29,24 @@ export function CabinetSessionBoundary({
         // Activity сохраняет state. Новый ключ при возврате запускает проверку владельца до показа карточек.
         return () => setActivation((previous) => previous + 1)
     }, [])
+
+    useLayoutEffect(() => {
+        if (!recheckAccessOnRestore) {
+            return
+        }
+        // Запись истории переживает как скрытие Activity, так и повторное монтирование страницы.
+        const state: unknown = globalThis.history.state
+        const entry = typeof state === 'object' && state !== null ? state : {}
+
+        if ('managementSnapshotId' in entry && entry.managementSnapshotId === snapshotId) {
+            // oxlint-disable-next-line react/set-state-in-effect -- Скрываем прежние данные до первого кадра после возврата.
+            setSuspendedSnapshot(snapshotId)
+            router.refresh()
+            return
+        }
+
+        globalThis.history.replaceState({ ...entry, managementSnapshotId: snapshotId }, '')
+    }, [recheckAccessOnRestore, router, snapshotId])
 
     useLayoutEffect(() => {
         function hide() {

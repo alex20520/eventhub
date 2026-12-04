@@ -12,6 +12,19 @@ export function isLocale(value: string | null | undefined): value is Locale {
 export const messages = {
     ru: {
         management: {
+            participants: 'Участники',
+            refreshParticipants: 'Обновить участников',
+            statuses: {
+                confirmed: 'Подтверждена',
+                pending_payment: 'Ожидает оплаты',
+                cancelled: 'Отменена',
+                expired: 'Истекла',
+            },
+            missingEvent: 'Событие не найдено.',
+            emptyParticipants: 'На этой странице нет участников.',
+            participantsFailed: 'Не удалось загрузить участников.',
+            statusLabel: 'Статус записи',
+            all: 'Все статусы',
             admin: 'Все события',
             organizer: 'Назначенные события',
             empty: 'На этой странице нет событий.',
@@ -649,6 +662,19 @@ export const messages = {
     },
     en: {
         management: {
+            participants: 'Participants',
+            refreshParticipants: 'Refresh participants',
+            statuses: {
+                confirmed: 'Confirmed',
+                pending_payment: 'Pending payment',
+                cancelled: 'Cancelled',
+                expired: 'Expired',
+            },
+            missingEvent: 'Event not found.',
+            emptyParticipants: 'No participants on this page.',
+            participantsFailed: 'Could not load participants.',
+            statusLabel: 'Registration status',
+            all: 'All statuses',
             admin: 'All events',
             organizer: 'Assigned events',
             empty: 'No events on this page.',

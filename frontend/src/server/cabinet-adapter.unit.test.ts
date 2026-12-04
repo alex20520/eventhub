@@ -15,6 +15,7 @@ import { cancelRegistrationAction } from '@/[locale]/(private)/cabinet/event-reg
 import { GET as readEvents } from '@/api/participant/cabinet-events/route'
 import { GET as readEventRegistration } from '@/api/participant/event-registrations/[groupId]/route'
 import { GET as readOwnEvent } from '@/api/participant/events/[eventId]/registration/route'
+import { GET as readParticipants } from '@/api/participant/management-events/[eventId]/participants/route'
 import { GET as readCheckout } from '@/api/participant/registration-groups/[groupId]/checkout/route'
 import { GET as readPaymentStatus } from '@/api/participant/registration-groups/[groupId]/payment-status/route'
 import { GET as readGroup } from '@/api/participant/registration-groups/[groupId]/route'
@@ -265,6 +266,29 @@ function apiError(
 
 describe('Серверный адаптер кабинета', () => {
     afterEach(() => vi.restoreAllMocks())
+
+    it.each(['admin', 'organizer'])(
+        'список участников %s использует фиксированный метод и сохраняет 404',
+        async (scope) => {
+            mockBackend(apiError('event_not_found', 404))
+            const original = makeRequest()
+            const request = new NextRequest(
+                `http://internal-next:3000/api/participant/management-events/23/participants?locale=en&scope=${scope}&page=2&status=all`,
+                { headers: original.headers },
+            )
+            const result = await readParticipants(request, {
+                params: Promise.resolve({ eventId: '23' }),
+            })
+            expect(result.status).toBe(404)
+            expect(result.headers.get('cache-control')).toContain('no-store')
+            const [url, options] = vi.mocked(fetch).mock.calls.at(-1)!
+            expect(url).toBe(
+                `http://backend.example.test/api/v1/${scope}/events/23/participants?locale=en&page=2&page_size=20&status=all`,
+            )
+            expect(options?.cache).toBe('no-store')
+            await expect(result.text()).resolves.not.toContain(token)
+        },
+    )
 
     it('checkout отклоняет несовпадающего владельца до чтения состава и оплаты', async () => {
         mockBackend(Response.json(group))

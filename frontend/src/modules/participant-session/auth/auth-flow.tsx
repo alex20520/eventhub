@@ -8,6 +8,7 @@ import { useState } from 'react'
 
 import { AuthCode } from '#/modules/participant-session/auth/auth-code'
 import { AuthEmail } from '#/modules/participant-session/auth/auth-email'
+import { notifyCookieChange } from '#/modules/participant-session/session-sync'
 
 export function AuthFlow({
     labels,
@@ -51,6 +52,8 @@ export function AuthFlow({
                     setCodeStep(null)
                 }}
                 onVerified={async () => {
+                    notifyCookieChange('login')
+
                     if (onAuthenticated && !(await onAuthenticated())) {
                         return
                     }

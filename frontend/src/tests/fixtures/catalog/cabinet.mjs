@@ -7,6 +7,7 @@ const colleagueId = '019b1000-0000-7000-8000-000000000005'
 const expiresAt = '2099-12-10T12:00:00Z'
 
 const recoveryCommands = new Map()
+const revokedAssignments = new Set()
 
 function cancellationSnapshot() {
     return {
@@ -806,6 +807,66 @@ export async function handleCabinetFixture(request, response, url) {
     const token = request.headers.authorization?.replace(/^Bearer /, '')
 
     if (await handleRecoveryFixture(request, response, url, token)) {
+        return true
+    }
+
+    const assignment = /^\/fixtures\/assignment\/(cabinet-assignment-[a-f0-9-]+)$/.exec(
+        url.pathname,
+    )
+    if (assignment && ['POST', 'DELETE'].includes(request.method)) {
+        if (request.method === 'POST') revokedAssignments.add(assignment[1])
+        else revokedAssignments.delete(assignment[1])
+        response.writeHead(204).end()
+        return true
+    }
+
+    if (url.pathname === '/api/v1/organizer/events/cabinet-event/participants') {
+        if (
+            (token !== 'cabinet-owner' && !token?.startsWith('cabinet-assignment-')) ||
+            revokedAssignments.has(token)
+        ) {
+            sendError(response, 403, 'forbidden')
+        } else {
+            const place = registration('en', token)
+            response.end(
+                JSON.stringify({
+                    event: {
+                        ...place.event,
+                        eventId: place.eventId,
+                        capacity: 10,
+                        occupiedSeats: 1,
+                        availability: {
+                            availableSeats: 9,
+                            canRegister: true,
+                            reason: null,
+                            calculatedAt: expiresAt,
+                        },
+                        warning: null,
+                        features: { occupancySummaryAvailable: false },
+                    },
+                    items: [
+                        {
+                            registrationId,
+                            groupId,
+                            eventId: place.eventId,
+                            participantName: place.participant.name,
+                            participantEmail: place.participant.email,
+                            status: 'confirmed',
+                            createdAt: place.createdAt,
+                            holdExpiresAt: null,
+                            amountMinor: 0,
+                            currency: null,
+                            payment: [],
+                            refund: [],
+                            financial: null,
+                            actions: { cancel: null },
+                        },
+                    ],
+                    pagination: { page: 1, pageSize: 20, totalItems: 1 },
+                    calculatedAt: expiresAt,
+                }),
+            )
+        }
         return true
     }
 

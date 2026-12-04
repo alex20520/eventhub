@@ -2,6 +2,7 @@ import type { Locale } from '#/i18n/messages'
 
 import { isLocale } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { participantHref, selectedStatus } from '#/modules/management/participant-query'
 import { navigation } from '#/navigation/routes'
 
 import 'server-only'
@@ -92,8 +93,10 @@ export function authReturnPath(returnTo: string | string[] | undefined, locale: 
         return localizedPath(navigation.catalog.href, targetLocale)
     }
 
-    if (segments.length === 1 && (segments[0] === 'organizer' || segments[0] === 'admin')) {
-        return workspaceReturn(segments[0], query, targetLocale, fallback)
+    const [scope] = segments
+
+    if (scope === 'organizer' || scope === 'admin') {
+        return managementReturn(scope, segments, query, targetLocale, fallback)
     }
 
     if (segments.length === 1 && segments[0] === 'cabinet') {
@@ -141,4 +144,65 @@ function workspaceReturn(
         return fallback
     }
     return localizedPath(`/${scope}?${search}`, targetLocale)
+}
+
+function participantsReturn(
+    scope: 'admin' | 'organizer',
+    encodedId: string,
+    query: string | undefined,
+    targetLocale: Locale,
+    fallback: string,
+) {
+    let id: string
+
+    try {
+        id = decodeURIComponent(encodedId)
+    } catch {
+        return fallback
+    }
+
+    if (id === '.' || id === '..' || /[\s\p{Cc}/\\%?#@]/u.test(id)) {
+        return fallback
+    }
+
+    const search = new URLSearchParams(query)
+    const status = search.get('status') ?? 'confirmed'
+    const page = search.get('page') ?? '1'
+
+    if (
+        [...search.keys()].some(
+            (k) => !['page', 'status'].includes(k) || search.getAll(k).length !== 1,
+        ) ||
+        status !== selectedStatus(status) ||
+        !/^[1-9]\d*$/.test(page) ||
+        Number(page) > 2_147_483_647
+    ) {
+        return fallback
+    }
+    return participantHref(scope, targetLocale, id, Number(page), status)
+}
+
+function managementReturn(
+    scope: 'admin' | 'organizer',
+    segments: string[],
+    query: string | undefined,
+    locale: Locale,
+    fallback: string,
+) {
+    if (segments.length === 1) {
+        return workspaceReturn(scope, query, locale, fallback)
+    }
+
+    const [, events, id, screen] = segments
+
+    if (
+        events === 'events' &&
+        screen === 'participants' &&
+        segments.length === 4 &&
+        id !== undefined &&
+        id !== ''
+    ) {
+        return participantsReturn(scope, id, query, locale, fallback)
+    }
+    return fallback
 }

@@ -12,7 +12,10 @@ import {
 } from '#/modules/participant-session/operation-context'
 import { readSessionIdentity } from '#/modules/participant-session/read-session'
 import {
+    cookieLoginSinceLogout,
+    notifyCookieChange,
     publishParticipantSession,
+    subscribeCookieChange,
     subscribeParticipantSession,
 } from '#/modules/participant-session/session-sync'
 import { signOutAction } from '@/participant-actions'
@@ -161,9 +164,25 @@ export function useParticipantSessionController(requireVerification = false) {
                     : change,
             )
         })
+        const unsubscribeCookie = subscribeCookieChange((change) => {
+            revision.current += 1
+            blocked.current = true
+
+            if (change === 'login') {
+                setState({ status: 'loading' })
+                void readSession(true)
+            } else {
+                clearParticipantOperationContext()
+                const status = change === 'signingOut' ? 'loading' : change
+                setParticipantAccessBlock(status === 'loading' ? 'revokeUnconfirmed' : status)
+                setState({ status })
+            }
+        })
         const accessBlock = requireVerification ? 'expired' : getParticipantAccessBlock()
 
-        if (accessBlock !== null) {
+        if (accessBlock === 'signedOut' && cookieLoginSinceLogout()) {
+            void readSession(true)
+        } else if (accessBlock !== null) {
             blocked.current = true
             // oxlint-disable-next-line react/set-state-in-effect -- Synchronize tab storage after hydration; the server cannot read sessionStorage.
             setState({ status: accessBlock })
@@ -171,6 +190,7 @@ export function useParticipantSessionController(requireVerification = false) {
             void readSession()
         }
         return () => {
+            unsubscribeCookie()
             unsubscribe()
             revision.current += 1
         }
@@ -191,6 +211,8 @@ export function useParticipantSessionController(requireVerification = false) {
         setState({ status: 'loading' })
         publishParticipantSession({ status: 'loading' }, revision)
 
+        notifyCookieChange('signingOut')
+
         let confirmed = false
 
         try {
@@ -204,6 +226,7 @@ export function useParticipantSessionController(requireVerification = false) {
             setParticipantAccessBlock(status)
             setState({ status })
             publishParticipantSession({ status }, revision)
+            notifyCookieChange(status)
         }
         return confirmed ? 'signedOut' : 'revokeUnconfirmed'
     }, [])

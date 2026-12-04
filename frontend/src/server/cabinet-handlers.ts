@@ -31,6 +31,8 @@ interface CabinetResult {
 }
 
 const cabinetErrorCodes = new Set([
+    'event_not_found',
+    'invalid_management_query',
     'registration_not_found',
     'registration_group_not_found',
     'invalid_registration_query',
@@ -331,11 +333,12 @@ export async function handleGetCheckoutSnapshot(request: NextRequest, groupId: s
     )
 }
 
-export async function handleManagementEvents(request: NextRequest) {
+export async function handleManagementEvents(request: NextRequest, eventId?: string) {
     const search = request.nextUrl.searchParams
     const locale = readLocale(request)
     const scope = search.get('scope')
     const page = search.get('page')
+    const status = search.get('status')
 
     if (
         !locale.success ||
@@ -343,11 +346,19 @@ export async function handleManagementEvents(request: NextRequest) {
         page === null ||
         !/^[1-9]\d*$/.test(page) ||
         Number(page) > 2_147_483_647 ||
-        search.size !== 3
+        (eventId === undefined ? search.size !== 3 : search.size !== 4 || status === null)
     ) {
         return errorResponse(422, 'invalid_management_query')
     }
     return handleCabinetRequest(request, async (cabinet) =>
-        cabinet.listManagementEvents(scope, locale.data, Number(page)),
+        eventId === undefined
+            ? cabinet.listManagementEvents(scope, locale.data, Number(page))
+            : cabinet.listManagementParticipants(
+                  scope,
+                  eventId,
+                  locale.data,
+                  Number(page),
+                  status ?? 'confirmed',
+              ),
     )
 }

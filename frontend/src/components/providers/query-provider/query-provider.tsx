@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { subscribeParticipantSession } from '#/modules/participant-session/session-sync'
+import { subscribeCookieChange, subscribeParticipantSession } from '#/modules/participant-session/session-sync'
 import { getQueryClient } from '#/utils/get-query-client'
 
 export function QueryProvider({
@@ -24,6 +24,9 @@ export function QueryProvider({
         }
 
         window.addEventListener('focus', focus)
+        const unsubscribeCookie = subscribeCookieChange(() => {
+            queryClient.removeQueries({ queryKey: ['participant'] })
+        })
         const unsubscribe = subscribeParticipantSession(queryClient, (session) => {
             const owner = session.status === 'authenticated' ? session.ownerUserId : null
             queryClient.removeQueries({
@@ -33,6 +36,7 @@ export function QueryProvider({
 
         return () => {
             window.removeEventListener('focus', focus)
+            unsubscribeCookie()
             unsubscribe()
         }
     }, [queryClient])

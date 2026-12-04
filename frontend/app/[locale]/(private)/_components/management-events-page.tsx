@@ -57,6 +57,7 @@ async function EventList({ scope, searchParams }: Props) {
     const title = labels[scope]
     return (
         <CabinetRouteShell
+            recheckAccessOnRestore
             locale={locale}
             ownerUserId={result.ownerUserId}
             title={title}

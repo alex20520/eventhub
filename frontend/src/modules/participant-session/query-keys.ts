@@ -6,6 +6,24 @@ import type { CabinetPeriod } from '#/modules/cabinet/list'
 export const participantKeys = {
     managementEvents: (owner: string, scope: 'admin' | 'organizer', locale: Locale, page: number) =>
         ['participant', owner, 'management-events', scope, locale, page] as const,
+    managementParticipants: (
+        owner: string,
+        scope: 'admin' | 'organizer',
+        locale: Locale,
+        eventId: string,
+        page: number,
+        status: string,
+    ) =>
+        [
+            'participant',
+            owner,
+            'management-participants',
+            scope,
+            locale,
+            eventId,
+            page,
+            status,
+        ] as const,
     booking: (owner: string | null, locale: Locale, eventId: string) =>
         ['participant', owner, 'booking', locale, eventId] as const,
     list: (owner: string, locale: Locale, period: CabinetPeriod, page: number) =>
