@@ -79,6 +79,13 @@ export {
     fakeGetMyRegistrationStatus200,
     fakeGetMyRegistrationStatus401,
     fakeGetMyRegistrationStatus404,
+    fakeGetRegistrationHistoryPath,
+    fakeGetRegistrationHistoryQuery,
+    fakeGetRegistrationHistoryStatus200,
+    fakeGetRegistrationHistoryStatus401,
+    fakeGetRegistrationHistoryStatus403,
+    fakeGetRegistrationHistoryStatus404,
+    fakeGetRegistrationHistoryStatus422,
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
     fakeGroupPaymentRequest,
@@ -148,6 +155,7 @@ export {
     fakeRegistrationCancelAction,
     fakeRegistrationCancellation,
     fakeRegistrationCreateRequest,
+    fakeRegistrationHistoryPage,
     fakeRegistrationParticipantRequest,
     fakeRegistrationPayAction,
     fakeRegistrationResponse,
@@ -235,6 +243,18 @@ export { fakeListAdminParticipantsStatus401 as fakeListAdminParticipantsResponse
 export { fakeListAdminParticipantsStatus403 as fakeListAdminParticipantsResponse403 } from './faker'
 export { fakeListAdminParticipantsStatus404 as fakeListAdminParticipantsResponse404 } from './faker'
 export { fakeListAdminParticipantsStatus422 as fakeListAdminParticipantsResponse422 } from './faker'
+import { fakeGetRegistrationHistoryPath, fakeGetRegistrationHistoryQuery } from './faker'
+export function fakeGetRegistrationHistoryRequest(options: FactoryOptions = {}) {
+    return {
+        path: fakeGetRegistrationHistoryPath(options),
+        query: fakeGetRegistrationHistoryQuery(options),
+    }
+}
+export { fakeGetRegistrationHistoryStatus200 as fakeGetRegistrationHistoryResponse200 } from './faker'
+export { fakeGetRegistrationHistoryStatus401 as fakeGetRegistrationHistoryResponse401 } from './faker'
+export { fakeGetRegistrationHistoryStatus403 as fakeGetRegistrationHistoryResponse403 } from './faker'
+export { fakeGetRegistrationHistoryStatus404 as fakeGetRegistrationHistoryResponse404 } from './faker'
+export { fakeGetRegistrationHistoryStatus422 as fakeGetRegistrationHistoryResponse422 } from './faker'
 import { fakeCreateGroupPaymentPath, fakeCreateGroupPaymentBody } from './faker'
 export function fakeCreateGroupPaymentRequest(options: FactoryOptions = {}) {
     return { path: fakeCreateGroupPaymentPath(options), body: fakeCreateGroupPaymentBody(options) }

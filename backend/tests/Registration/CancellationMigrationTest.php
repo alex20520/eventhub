@@ -71,6 +71,7 @@ final class CancellationMigrationTest extends KernelTestCase
             ]);
             $author = $this->seedUser('cancel-migration-author@example.org');
             $seatId = $this->seedSeat($sourceId, 'cancel-migration-guest@example.org', $author, [
+                'groupId' => $this->seedLegacyGroup($sourceId, $author),
                 'status' => RegistrationStatus::Cancelled->value,
                 'holdCreatedAt' => '2026-11-29 09:00:00+00',
                 'holdExpiresAt' => '2026-11-29 09:30:00+00',
@@ -89,6 +90,7 @@ final class CancellationMigrationTest extends KernelTestCase
             );
             // An active hold must survive the widening migration as well.
             $holdSeatId = $this->seedSeat($sourceId, 'cancel-migration-hold@example.org', $author, [
+                'groupId' => $this->seedLegacyGroup($sourceId, $author),
                 'status' => RegistrationStatus::PendingPayment->value,
                 'holdCreatedAt' => '2026-11-29 09:00:00+00',
                 'holdExpiresAt' => '2026-11-29 09:30:00+00',

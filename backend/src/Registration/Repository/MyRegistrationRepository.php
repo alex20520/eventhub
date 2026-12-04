@@ -329,12 +329,22 @@ final readonly class MyRegistrationRepository
      */
     public function details(Participant $user, string $registrationId, string $locale): ?array
     {
+        $row = $this->entityManager->getConnection()->fetchAssociative(
+            $this->detailsProjectionSql($locale).' AND (seat.normalized_email = :email OR seat_group.created_by = :owner)',
+            ['owner' => $user->id, 'registrationId' => $registrationId, 'email' => EmailAddress::normalize($user->email)],
+        );
+
+        return false === $row ? null : $row;
+    }
+
+    /** Проекция места для личного и административного чтения. Допуск проверяет вызывающий. */
+    public function detailsProjectionSql(string $locale): string
+    {
         $title = $this->titleExpression($locale);
         $language = 'en' === $locale ? 'en' : 'ru';
         $financial = CancellationFinancialRepository::projectionSql();
         $payment = PaymentStatusRepository::projectionSql('seat_group.id', 'instant.read_at');
-        $row = $this->entityManager->getConnection()->fetchAssociative(
-            "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at)
+        return "WITH instant AS MATERIALIZED (SELECT date_trunc('second', clock_timestamp()) AS read_at, clock_timestamp() AS preview_at)
              SELECT seat.id AS registration_id, seat.group_id, seat.event_id,
                 seat.participant_email_snapshot, seat.participant_name_snapshot,
                 seat.status, seat.price_amount_minor, seat.price_currency, seat.hold_expires_at, seat.created_at,
@@ -345,7 +355,7 @@ final readonly class MyRegistrationRepository
                 last_reschedule.new_timezone AS reschedule_new_timezone,
                 '$language' AS locale, $title AS title, instant.preview_at, finances.financial_snapshot, continuation.payment_continuation,
                 ".self::REGISTRATION_MODE." AS registration_mode,
-                (seat_group.created_by = ?) AS is_group_author,
+                (seat_group.created_by = :owner) AS is_group_author,
                 CASE WHEN seat.status = 'pending_payment' AND seat.hold_expires_at <= instant.read_at
                     THEN 'expired' ELSE seat.status END AS effective_status
              FROM registration seat
@@ -368,14 +378,9 @@ final readonly class MyRegistrationRepository
              LEFT JOIN LATERAL (
                 SELECT to_jsonb(state) AS payment_continuation
                 FROM ($payment LIMIT 1) state
-                WHERE seat_group.created_by = ?
+                WHERE seat_group.created_by = :owner
              ) continuation ON true
-             WHERE seat.id = ? AND (seat.normalized_email = ? OR seat_group.created_by = ?)",
-            [$user->id, $user->id, $registrationId, EmailAddress::normalize($user->email), $user->id],
-            [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::STRING],
-        );
-
-        return false === $row ? null : $row;
+             WHERE seat.id = :registrationId";
     }
 
     /**

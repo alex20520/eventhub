@@ -152,6 +152,21 @@ export {
     getMyRegistrationStatus404Schema,
 } from './getMyRegistrationSchema'
 export {
+    getRegistrationHistoryErrorSchema,
+    getRegistrationHistoryPathRegistrationIdSchema,
+    getRegistrationHistoryPathSchema,
+    getRegistrationHistoryQueryLocaleSchema,
+    getRegistrationHistoryQueryPageSchema,
+    getRegistrationHistoryQueryPageSizeSchema,
+    getRegistrationHistoryQuerySchema,
+    getRegistrationHistoryResponseSchema,
+    getRegistrationHistoryStatus200Schema,
+    getRegistrationHistoryStatus401Schema,
+    getRegistrationHistoryStatus403Schema,
+    getRegistrationHistoryStatus404Schema,
+    getRegistrationHistoryStatus422Schema,
+} from './getRegistrationHistorySchema'
+export {
     getSessionErrorSchema,
     getSessionResponseSchema,
     getSessionStatus200HeadersSchema,
@@ -292,6 +307,7 @@ export { registrationActionsSchema } from './registrationActionsSchema'
 export { registrationCancelActionSchema } from './registrationCancelActionSchema'
 export { registrationCancellationSchema } from './registrationCancellationSchema'
 export { registrationCreateRequestSchema } from './registrationCreateRequestSchema'
+export { registrationHistoryPageSchema } from './registrationHistoryPageSchema'
 export { registrationParticipantRequestSchema } from './registrationParticipantRequestSchema'
 export { registrationPayActionSchema } from './registrationPayActionSchema'
 export { registrationResponseSchema } from './registrationResponseSchema'

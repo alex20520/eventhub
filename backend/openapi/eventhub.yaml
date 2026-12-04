@@ -596,6 +596,74 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/admin/registrations/{registrationId}/history':
+    get:
+      tags:
+        - Management
+      summary: 'Получить историю места'
+      operationId: getRegistrationHistory
+      parameters:
+        -
+          name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        -
+          name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        -
+          name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        -
+          name: locale
+          in: query
+          schema:
+            type: string
+            enum:
+              - ru
+              - en
+      responses:
+        '200':
+          description: 'Место и история'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationHistoryPage'
+        '401':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   '/api/v1/registration-groups/{groupId}/payments':
     post:
       tags:
@@ -1357,6 +1425,75 @@ components:
             - group
       type: object
       additionalProperties: false
+    RegistrationHistoryPage:
+      required:
+        - registration
+        - timeline
+        - pagination
+      properties:
+        registration:
+          $ref: '#/components/schemas/MyRegistrationItem'
+        pagination:
+          $ref: '#/components/schemas/EventCatalogPagination'
+        timeline:
+          type: array
+          items:
+            required:
+              - historyId
+              - kind
+              - occurredAt
+              - operationId
+              - fromStatus
+              - toStatus
+              - actorId
+              - capturedAt
+              - receivedAt
+              - amountMinor
+              - reason
+            properties:
+              kind:
+                type: string
+                enum:
+                  - registration
+                  - payment
+                  - refund
+              historyId:
+                type: string
+              occurredAt:
+                type: string
+                format: date-time
+              operationId:
+                type: string
+              fromStatus:
+                type:
+                  - string
+                  - 'null'
+              toStatus:
+                type: string
+              actorId:
+                type:
+                  - string
+                  - 'null'
+              capturedAt:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+              receivedAt:
+                type:
+                  - string
+                  - 'null'
+                format: date-time
+              amountMinor:
+                type:
+                  - string
+                  - 'null'
+              reason:
+                type:
+                  - string
+                  - 'null'
+            type: object
+      type: object
     ManagementEvents:
       required:
         - items

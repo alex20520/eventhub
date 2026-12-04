@@ -147,6 +147,18 @@ export type {
     GetMyRegistrationGroupStatus404Headers,
 } from './GetMyRegistrationGroup'
 export type {
+    GetRegistrationHistoryOptions,
+    GetRegistrationHistoryPath,
+    GetRegistrationHistoryQuery,
+    GetRegistrationHistoryResponse,
+    GetRegistrationHistoryResponses,
+    GetRegistrationHistoryStatus200,
+    GetRegistrationHistoryStatus401,
+    GetRegistrationHistoryStatus403,
+    GetRegistrationHistoryStatus404,
+    GetRegistrationHistoryStatus422,
+} from './GetRegistrationHistory'
+export type {
     GetSessionOptions,
     GetSessionResponse,
     GetSessionResponses,
@@ -262,6 +274,7 @@ export type { RegistrationActions } from './RegistrationActions'
 export type { RegistrationCancelAction } from './RegistrationCancelAction'
 export type { RegistrationCancellation } from './RegistrationCancellation'
 export type { RegistrationCreateRequest } from './RegistrationCreateRequest'
+export type { RegistrationHistoryPage } from './RegistrationHistoryPage'
 export type { RegistrationParticipantRequest } from './RegistrationParticipantRequest'
 export type { RegistrationPayAction } from './RegistrationPayAction'
 export type { RegistrationResponse } from './RegistrationResponse'
@@ -302,6 +315,7 @@ export { GetEventLocale } from './GetEvent'
 export { GetMyEventRegistrationLocale } from './GetMyEventRegistration'
 export { GetMyRegistrationLocale } from './GetMyRegistration'
 export { GetMyRegistrationGroupLocale } from './GetMyRegistrationGroup'
+export { GetRegistrationHistoryLocale } from './GetRegistrationHistory'
 export { GroupPaymentResponseStatusEnum } from './GroupPaymentResponse'
 export {
     GroupPaymentStatusPaymentReviewStatusEnum,
@@ -330,5 +344,6 @@ export { MyRegistrationsInputDTOPeriodEnum } from './MyRegistrationsInputDTO'
 export { RegistrationCancelActionReasonEnum } from './RegistrationCancelAction'
 export { RegistrationCancellationRefundWindowEnum } from './RegistrationCancellation'
 export { RegistrationCreateRequestRegistrationModeEnum } from './RegistrationCreateRequest'
+export { RegistrationHistoryPageTimelineKindEnum } from './RegistrationHistoryPage'
 export { RegistrationPayActionReasonEnum } from './RegistrationPayAction'
 export { RegistrationSeatViewStatusEnum } from './RegistrationSeatView'

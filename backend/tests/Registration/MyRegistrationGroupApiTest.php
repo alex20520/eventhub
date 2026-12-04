@@ -65,7 +65,7 @@ final class MyRegistrationGroupApiTest extends WebTestCase
         self::assertSame($group, $groupBody['groupId']);
         self::assertSame($this->eventId, $groupBody['eventId'], 'Публичный идентификатор события совпадает с source_id.');
         self::assertSame(
-            ['groupId', 'eventId', 'isGroupAuthor', 'event', 'seats', 'amountMinor', 'currency', 'holdExpiresAt'],
+            ['groupId', 'eventId', 'isGroupAuthor', 'registrationMode', 'event', 'seats', 'amountMinor', 'currency', 'holdExpiresAt'],
             array_keys($groupBody),
             'Кроме состава, сохранённых сумм и срока брони полей будущих задач нет.',
         );

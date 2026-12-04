@@ -6,6 +6,8 @@ namespace App\Controller;
 
 use App\Identity\AuthenticationFailure;
 use App\Identity\Participant;
+use App\Management\RegistrationTimeline;
+use OpenApi\Attributes as OA;
 use App\Management\ManagementParticipants;
 use App\Management\ParticipantList;
 use App\Management\ParticipantStatusFilter;
@@ -47,6 +49,49 @@ final readonly class ManagementEventsController
     public function adminParticipants(string $sourceId, Request $request, #[CurrentUser] ?Participant $user): JsonResponse
     {
         return $this->list($request, $user, 'ROLE_ADMIN', $sourceId);
+    }
+
+    #[Route('/api/v1/admin/registrations/{registrationId}/history', name: 'getRegistrationHistory', methods: ['GET'])]
+    #[OA\Get(path: '/api/v1/admin/registrations/{registrationId}/history', operationId: 'getRegistrationHistory',
+        summary: 'Получить историю места', security: [['bearerAuth' => []]], tags: ['Management'],
+        parameters: [
+            new OA\Parameter(name: 'registrationId', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'page', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1)),
+            new OA\Parameter(name: 'page_size', in: 'query', schema: new OA\Schema(type: 'integer', minimum: 1)),
+            new OA\Parameter(name: 'locale', in: 'query', schema: new OA\Schema(type: 'string', enum: ['ru', 'en'])),
+        ], responses: [
+            new OA\Response(response: 200, description: 'Место и история', content: new OA\JsonContent(ref: '#/components/schemas/RegistrationHistoryPage')),
+            new OA\Response(response: 401, description: 'Ошибка запроса', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
+            new OA\Response(response: 403, description: 'Ошибка запроса', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
+            new OA\Response(response: 404, description: 'Ошибка запроса', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
+            new OA\Response(response: 422, description: 'Ошибка запроса', content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')),
+        ])]
+    public function history(
+        string $registrationId,
+        Request $request,
+        #[CurrentUser] ?Participant $user,
+        RegistrationTimeline $timeline,
+    ): JsonResponse {
+        if (null === $user) {
+            return AuthenticationFailure::error('unauthorized', 'Требуется вход.', 401);
+        }
+        if (!in_array('ROLE_ADMIN', $user->getRoles(), true)) {
+            return AuthenticationFailure::error('forbidden', 'Доступ запрещён.', 403);
+        }
+        $query = $request->query->all();
+        $page = $this->number($query['page'] ?? '1');
+        $size = $this->number($query['page_size'] ?? '20');
+        $locale = $query['locale'] ?? 'ru';
+        if (!$page || !$size || !in_array($locale, ['ru', 'en'], true) || array_diff(array_keys($query), ['page', 'page_size', 'locale'])) {
+            return AuthenticationFailure::error('invalid_management_query', 'Неверные параметры истории.', 422);
+        }
+        $history = preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $registrationId)
+            ? $timeline->page($user, $registrationId, $locale, $page, $size)
+            : null;
+        if (null === $history) {
+            return AuthenticationFailure::error('registration_not_found', 'Запись не найдена.', 404);
+        }
+        return new JsonResponse($history);
     }
 
     private function list(Request $request, ?Participant $user, string $role, ?string $sourceId = null): JsonResponse

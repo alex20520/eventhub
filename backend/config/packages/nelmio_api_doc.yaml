@@ -7,6 +7,29 @@ nelmio_api_doc:
         openapi: 3.2.0
         components:
             schemas:
+                RegistrationHistoryPage:
+                    type: object
+                    required: [registration, timeline, pagination]
+                    properties:
+                        registration: { $ref: '#/components/schemas/MyRegistrationItem' }
+                        pagination: { $ref: '#/components/schemas/EventCatalogPagination' }
+                        timeline:
+                            type: array
+                            items:
+                                type: object
+                                required: [historyId, kind, occurredAt, operationId, fromStatus, toStatus, actorId, capturedAt, receivedAt, amountMinor, reason]
+                                properties:
+                                    kind: { type: string, enum: [registration, payment, refund] }
+                                    historyId: { type: string }
+                                    occurredAt: { type: string, format: date-time }
+                                    operationId: { type: string }
+                                    fromStatus: { type: string, nullable: true }
+                                    toStatus: { type: string }
+                                    actorId: { type: string, nullable: true }
+                                    capturedAt: { type: string, nullable: true, format: date-time }
+                                    receivedAt: { type: string, nullable: true, format: date-time }
+                                    amountMinor: { type: string, nullable: true }
+                                    reason: { type: string, nullable: true }
                 ManagementEvents:
                     type: object
                     required: [items, pagination]

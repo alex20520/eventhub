@@ -91,10 +91,51 @@ final class CancellationAccessApiTest extends WebTestCase
         $seat = $this->seedSeat($this->eventId, $this->email('admin-target'), $author);
 
         $this->authenticate($this->email('admin'), ['ROLE_PARTICIPANT', 'ROLE_ADMIN']);
+        $history = '/api/v1/admin/registrations/'.$seat.'/history';
+        $this->request('GET', $history);
+        $this->assertJsonResponse($this->client->getResponse(), 200, 'RegistrationHistoryPage');
+        self::assertTrue($this->body()['registration']['actions']['cancel']['allowed']);
         self::assertSame('cancelled', $this->cancel($seat)['status']);
         self::assertSame($this->currentUserId, $this->snapshotActor($seat), 'Исполнитель — администратор из сессии.');
         self::assertSame(1, $this->snapshotCount($seat));
         self::assertSame(1, $this->historyCount($seat));
+        $this->request('GET', $history);
+        $this->assertJsonResponse($this->client->getResponse(), 200, 'RegistrationHistoryPage');
+        $fact = $this->body()['timeline'][0];
+        self::assertSame($this->currentUserId, $fact['actorId']);
+        self::assertSame('cancelled', $fact['toStatus']);
+        self::assertSame($this->body()['registration']['cancellation']['refundWindow'], $fact['reason']);
+        $this->request('GET', $history.'?page=2&page_size=1');
+        self::assertSame([], $this->body()['timeline']);
+        self::assertSame(1, $this->body()['pagination']['totalItems']);
+        $this->request('GET', '/api/v1/admin/registrations/unknown/history');
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testHistoryPaginatesEqualTimestampsAndRequiresSession(): void
+    {
+        $author = $this->seedUser($this->email('history-author'));
+        $seat = $this->seedSeat($this->eventId, $this->email('history-seat'), $author);
+        $url = '/api/v1/admin/registrations/'.$seat.'/history';
+        $this->request('GET', $url);
+        self::assertResponseStatusCodeSame(401);
+        $this->authenticate($this->email('history-admin'), ['ROLE_ADMIN']);
+        $this->request('GET', $url.'?page_size[]=1');
+        self::assertResponseStatusCodeSame(422);
+        $this->db->executeStatement(
+            "INSERT INTO registration_history(id, registration_id, from_status, to_status, actor_id, occurred_at)
+             VALUES ('00000000-0000-4000-8000-000000000002', ?, 'pending_payment', 'confirmed', NULL, now()),
+                    ('00000000-0000-4000-8000-000000000001', ?, NULL, 'pending_payment', ?, now())",
+            [$seat, $seat, $author],
+        );
+        foreach ([1, 2] as $page) {
+            $this->request('GET', $url.'?page_size=1&page='.$page);
+            self::assertResponseIsSuccessful();
+            $fact = $this->body()['timeline'][0];
+            self::assertSame('registration:00000000-0000-4000-8000-00000000000'.$page, $fact['historyId']);
+            self::assertSame(1 === $page ? $author : null, $fact['actorId']);
+            self::assertSame(2, $this->body()['pagination']['totalItems']);
+        }
     }
 
     #[TestDox('Администратор подчиняется тем же правилам границы 15 минут и истечения брони')]
@@ -141,6 +182,8 @@ final class CancellationAccessApiTest extends WebTestCase
             [$this->eventId, $organizerId],
         );
 
+        $this->request('GET', '/api/v1/admin/registrations/'.$foreign.'/history');
+        self::assertResponseStatusCodeSame(403);
         $this->request('POST', '/api/v1/registrations/'.$foreign.'/cancellation');
         $this->assertJsonResponse($this->client->getResponse(), 404, 'ErrorResponse');
         self::assertSame('registration_not_found', $this->body()['error']['code']);

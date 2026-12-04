@@ -395,7 +395,7 @@ final class RefundIntentTest extends KernelTestCase
             }
         }
 
-        self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM refund'));
+        self::assertSame(0, (int) $this->db->fetchOne('SELECT count(*) FROM refund WHERE payment_id IN (?, ?)', [$paymentId, $pendingId]));
         self::assertSame(0, $this->committed($paymentId));
         self::assertSame(0, $this->committed($pendingId));
     }

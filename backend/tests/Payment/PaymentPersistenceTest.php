@@ -307,7 +307,7 @@ final class PaymentPersistenceTest extends KernelTestCase
             'priceCurrency' => 'RUB',
         ]);
         $author = $this->seedUser('payment-migration-author@example.org');
-        $groupId = $this->seedGroup($sourceId, $author);
+        $groupId = $this->seedLegacyGroup($sourceId, $author);
         $this->db->executeStatement(
             "UPDATE registration_group SET hold_expires_at = '2026-11-30 09:15:00+00' WHERE id = ?",
             [$groupId],

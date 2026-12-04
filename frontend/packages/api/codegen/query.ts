@@ -290,6 +290,36 @@ export const listAdminParticipantsOptions = (options: Options<ListAdminParticipa
             ).data,
     })
 import type {
+    GetRegistrationHistoryOptions,
+    GetRegistrationHistoryResponses,
+} from './types/GetRegistrationHistory'
+
+import { getRegistrationHistory } from './clients/getRegistrationHistory'
+type GetRegistrationHistoryError = Exclude<
+    RequestResult<GetRegistrationHistoryResponses>['error'],
+    undefined
+>
+export const getRegistrationHistoryQueryKey = (options: Options<GetRegistrationHistoryOptions>) =>
+    createQueryKey('getRegistrationHistory', options, ['Management'])
+export const getRegistrationHistoryOptions = (options: Options<GetRegistrationHistoryOptions>) =>
+    queryOptions<
+        RequestResult<GetRegistrationHistoryResponses, true>['data'],
+        GetRegistrationHistoryError,
+        RequestResult<GetRegistrationHistoryResponses, true>['data'],
+        ReturnType<typeof getRegistrationHistoryQueryKey>
+    >({
+        queryKey: getRegistrationHistoryQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getRegistrationHistory({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
     CreateGroupPaymentOptions,
     CreateGroupPaymentResponses,
 } from './types/CreateGroupPayment'

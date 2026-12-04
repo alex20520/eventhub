@@ -106,6 +106,16 @@ export {
     fakeGetMyRegistrationGroupStatus404,
 } from './createGetMyRegistrationGroup'
 export {
+    fakeGetRegistrationHistoryPath,
+    fakeGetRegistrationHistoryQuery,
+    fakeGetRegistrationHistoryResponse,
+    fakeGetRegistrationHistoryStatus200,
+    fakeGetRegistrationHistoryStatus401,
+    fakeGetRegistrationHistoryStatus403,
+    fakeGetRegistrationHistoryStatus404,
+    fakeGetRegistrationHistoryStatus422,
+} from './createGetRegistrationHistory'
+export {
     fakeGetSessionResponse,
     fakeGetSessionStatus200,
     fakeGetSessionStatus401,
@@ -198,6 +208,7 @@ export { fakeRegistrationActions } from './createRegistrationActions'
 export { fakeRegistrationCancelAction } from './createRegistrationCancelAction'
 export { fakeRegistrationCancellation } from './createRegistrationCancellation'
 export { fakeRegistrationCreateRequest } from './createRegistrationCreateRequest'
+export { fakeRegistrationHistoryPage } from './createRegistrationHistoryPage'
 export { fakeRegistrationParticipantRequest } from './createRegistrationParticipantRequest'
 export { fakeRegistrationPayAction } from './createRegistrationPayAction'
 export { fakeRegistrationResponse } from './createRegistrationResponse'

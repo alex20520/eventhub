@@ -12,6 +12,7 @@ import {
     fakeGetMyEventRegistrationResponse200,
     fakeGetMyRegistrationGroupResponse200,
     fakeGetMyRegistrationResponse200,
+    fakeGetRegistrationHistoryResponse200,
     fakeGetSessionResponse200,
     fakeListAdminEventsResponse200,
     fakeListAdminParticipantsResponse200,
@@ -72,6 +73,13 @@ export const mockRoutes = [
         operationId: 'listAdminEvents',
         tag: 'Management',
         create: fakeListAdminEventsResponse200,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/admin\/registrations\/[^/]+\/history$/,
+        operationId: 'getRegistrationHistory',
+        tag: 'Management',
+        create: fakeGetRegistrationHistoryResponse200,
     },
     {
         method: 'GET',

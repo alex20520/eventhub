@@ -1,7 +1,7 @@
 doctrine:
     dbal:
         # Identity and email delivery remain DBAL-owned.
-        schema_filter: '~^(?!(identity_user|identity_session|email_verification_request|email_delivery)$)~'
+        schema_filter: '~^(?!(identity_user|identity_session|email_verification_request|email_delivery|financial_status_history)$)~'
         url: '%env(resolve:DATABASE_URL)%'
         # The platform keeps timestamp fractional-second precision (cancellation facts).
         wrapper_class: App\Doctrine\Connection

@@ -102,7 +102,7 @@ final class MyRegistrationApiTest extends WebTestCase
 
         self::assertSame(['registration'], array_keys($body), 'Ответ деталей — именованная оболочка без состава группы.');
         self::assertSame(
-            ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund', 'actions'],
+            ['registrationId', 'groupId', 'eventId', 'isGroupAuthor', 'registrationMode', 'participant', 'event', 'status', 'createdAt', 'holdExpiresAt', 'amountMinor', 'currency', 'cancellation', 'financial', 'payment', 'refund', 'actions'],
             array_keys($body['registration']),
             'Ответ содержит только собственное место и его отмену.',
         );

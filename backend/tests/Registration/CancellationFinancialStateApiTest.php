@@ -109,6 +109,48 @@ final class CancellationFinancialStateApiTest extends WebTestCase
         self::assertSame($attempt, $rows[$this->seatId]['payment'][0]['status']);
         self::assertFalse($rows[$this->seatId]['actions']['cancel']['allowed']);
         self::assertTrue($rows[$this->siblingId]['actions']['cancel']['allowed']);
+        $history = $this->request('GET', '/api/v1/admin/registrations/'.$this->seatId.'/history', 'RegistrationHistoryPage');
+        $facts = array_values(array_filter($history['timeline'], static fn ($fact) => 'payment' === $fact['kind']));
+        self::assertEqualsCanonicalizing(['created', $attempt], array_column($facts, 'toStatus'));
+        $operation = array_column($facts, null, 'toStatus')[$attempt];
+        self::assertSame('100', $operation['amountMinor']);
+        self::assertNull($operation['actorId']);
+        $this->db->executeStatement('UPDATE payment SET status = status WHERE id = ?', [$operation['operationId']]);
+        $again = $this->request('GET', '/api/v1/admin/registrations/'.$this->seatId.'/history', 'RegistrationHistoryPage');
+        self::assertSame($history['timeline'], $again['timeline']);
+        if ('succeeded' === $attempt) {
+            self::assertNotNull($operation['capturedAt']);
+            self::assertNotNull($operation['receivedAt']);
+            self::assertNotSame($operation['capturedAt'], $operation['receivedAt']);
+            self::assertContains('reserved', array_column($history['timeline'], 'toStatus'));
+        }
+    }
+
+    public function testHistoryDatesRefundFromAppliedNotification(): void
+    {
+        $payment = $this->seedAttempt('succeeded', true);
+        $this->cancel();
+        $external = 'refund-'.$payment;
+        $this->db->executeStatement(
+            "UPDATE refund SET status = 'succeeded', gateway_refund_id = ? WHERE payment_id = ? AND registration_id = ?",
+            [$external, $payment, $this->seatId],
+        );
+        foreach (['refund_document_conflict_amount' => '10:00', 'refund_succeeded_applied' => '11:00'] as $result => $time) {
+            $this->db->executeStatement(
+                "INSERT INTO payment_webhook (id, payment_id, processing_status, result, event_type, gateway_event_id,
+                    gateway_payment_id, gateway_refund_id, payload_hash, raw_body, received_at)
+                 VALUES (gen_random_uuid(), ?, 'processed', ?, 'refund.succeeded', ?, ?, ?, ?, 'private', ?)",
+                [$payment, $result, bin2hex(random_bytes(12)), 'gateway-secret-'.$payment, $external,
+                    str_repeat('a', 64), '2026-01-02 '.$time.':00+00'],
+            );
+        }
+        $email = 'admin-'.$this->email;
+        $this->db->update('identity_user', ['roles' => '["ROLE_ADMIN"]'], ['id' => $this->seedUser($email)]);
+        $this->authenticate($email);
+        $history = $this->request('GET', '/api/v1/admin/registrations/'.$this->seatId.'/history', 'RegistrationHistoryPage');
+        $refunds = array_filter($history['timeline'], static fn ($fact) => 'refund' === $fact['kind'] && 'succeeded' === $fact['toStatus']);
+        self::assertCount(1, $refunds);
+        self::assertEquals(new \DateTimeImmutable('2026-01-02 11:00:00+00'), new \DateTimeImmutable(reset($refunds)['receivedAt']));
     }
 
     public static function managementMoneyCases(): iterable
