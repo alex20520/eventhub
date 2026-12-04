@@ -3,8 +3,9 @@ import type { Metadata } from 'next'
 import { listEvents } from '@repo/api'
 import { buttonVariants } from '@repo/core/button'
 import { Card } from '@repo/core/card'
+import { NumberedPagination } from '@repo/core/pagination'
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { connection } from 'next/server'
 
 import { clientEnvironment } from '#/env/client'
 import { serverEnvironment } from '#/env/server'
@@ -13,7 +14,11 @@ import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { navigation } from '#/navigation/routes'
 import { CatalogHero } from '@/[locale]/(public)/(home)/_components/catalog-hero'
-import { catalogHref, catalogValues } from '@/[locale]/(public)/(home)/_components/catalog-query'
+import {
+    catalogHref,
+    catalogValues,
+    normalizeCatalogSearch,
+} from '@/[locale]/(public)/(home)/_components/catalog-query'
 import { CatalogToolbar } from '@/[locale]/(public)/(home)/_components/catalog-toolbar'
 import { EventCard } from '@/[locale]/(public)/(home)/_components/event-card'
 
@@ -22,12 +27,15 @@ export const instant = false
 export async function generateMetadata({ searchParams }: CatalogPageProps): Promise<Metadata> {
     const locale = await getLocale()
     const labels = getMessages(locale)
-    const search = await searchParams
+    const search = normalizeCatalogSearch(await searchParams)
     const base = clientEnvironment.NEXT_PUBLIC_FRONT_URL
     const url = new URL(
         catalogHref(
             localizedPath(navigation.catalog.href, locale),
-            search,
+            {
+                page: search.page === '1' ? undefined : search.page,
+                page_size: search.page_size === '20' ? undefined : search.page_size,
+            },
             catalogValues(search),
             false,
         ),
@@ -48,7 +56,7 @@ export async function generateMetadata({ searchParams }: CatalogPageProps): Prom
             type: 'website',
             images: [{ url: image, width: 1200, height: 630, alt: 'EventHub' }],
         },
-        robots: { index: false },
+        robots: { index: true },
         title,
         twitter: { card: 'summary_large_image', title, description, images: [image] },
     }
@@ -58,18 +66,11 @@ interface CatalogPageProps {
     searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-export default function CatalogPage(props: CatalogPageProps) {
-    return (
-        <Suspense>
-            <LocalizedCatalogPage {...props} />
-        </Suspense>
-    )
-}
-
-async function LocalizedCatalogPage({ searchParams }: CatalogPageProps) {
+export default async function CatalogPage({ searchParams }: CatalogPageProps) {
+    await connection()
     const locale = await getLocale()
     const labels = getMessages(locale)
-    const search = await searchParams
+    const search = normalizeCatalogSearch(await searchParams)
     const result = await listEvents({
         path: { locale },
         query: {
@@ -86,6 +87,15 @@ async function LocalizedCatalogPage({ searchParams }: CatalogPageProps) {
         cache: 'no-store',
         signal: AbortSignal.timeout(10_000),
     })
+    const pagination = result.data?.pagination
+    const pages = pagination ? Math.ceil(pagination.totalItems / pagination.pageSize) : 0
+    const pageHref = (page: number) =>
+        catalogHref(
+            localizedPath('/', locale),
+            { ...search, page: String(page) },
+            catalogValues(search),
+            false,
+        )
     return (
         <div className="flex-1">
             <CatalogHero event={result.data?.items[0]} locale={locale} />
@@ -138,6 +148,22 @@ async function LocalizedCatalogPage({ searchParams }: CatalogPageProps) {
                     )
                 ) : (
                     <p role="alert">{labels.catalog.error}</p>
+                )}
+                {pagination && (
+                    <NumberedPagination
+                        page={pagination.page}
+                        totalPages={pages}
+                        hrefForPage={pageHref}
+                        label={labels.cabinet.pagination}
+                        previousLabel={labels.cabinet.previousPage}
+                        nextLabel={labels.cabinet.nextPage}
+                        pageLabel={(page) =>
+                            labels.cabinet.pagePosition
+                                .replace('{page}', String(page))
+                                .replace('{pages}', String(pages))
+                        }
+                        prefetch={false}
+                    />
                 )}
                 {(result.data?.items.length ?? 0) > 0 ? (
                     <Link

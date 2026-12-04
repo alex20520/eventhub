@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { eventFixture } from '#/tests/fixtures/catalog/event'
 import CatalogPage from '@/[locale]/(public)/(home)/page'
 
+vi.mock('next/server', () => ({ connection: async () => undefined }))
 vi.mock('#/i18n/locale', () => ({ getLocale: async () => 'en' }))
 vi.mock('#/env/server', () => ({
     serverEnvironment: { BACK_INTERNAL_URL: 'http://backend.example.test' },
@@ -71,6 +72,22 @@ describe('локализация списка мероприятий', () => {
         expect(html).toContain('data-catalog-search-row')
         expect(html).toContain('aria-controls="catalog-filter-fields"')
         expect(html).toContain('Moscow · Frontend')
+    })
+
+    it('исключает обратный диапазон и неверную страницу из запроса SDK и формы', async () => {
+        const html = await renderCatalog(eventFixture(), {
+            city: 'moscow',
+            date_from: '2026-12-10',
+            date_to: '2026-12-01',
+            page: '0',
+            available_only: 'invalid',
+        })
+        expect(fetch).toHaveBeenCalledWith(
+            'http://backend.example.test/api/v1/en/events?city=moscow',
+            expect.objectContaining({ cache: 'no-store' }),
+        )
+        expect(html).not.toContain('name="date_from"')
+        expect(html).not.toContain('name="date_to"')
     })
 
     it('не отправляет пустые даты и фиктивные коды фильтров', async () => {

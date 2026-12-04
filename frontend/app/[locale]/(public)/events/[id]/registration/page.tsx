@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import { Suspense } from 'react'
+import { connection } from 'next/server'
 
 import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
 import { getLocale } from '#/i18n/locale'
@@ -10,6 +10,7 @@ import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
 import { participantKeys } from '#/modules/participant-session/query-keys'
+import { SessionLoading } from '#/modules/participant-session/session-loading'
 import { readInitialEventBooking } from '#/server/event-booking'
 import { loadEvent } from '@/[locale]/(public)/events/[id]/event-loader'
 import { RegistrationForm } from '@/[locale]/(public)/events/[id]/registration/_components/registration-form'
@@ -28,15 +29,8 @@ interface RegistrationPageProps {
     searchParams: Promise<{ mode?: string | string[] }>
 }
 
-export default function RegistrationPage(props: RegistrationPageProps) {
-    return (
-        <Suspense>
-            <LocalizedRegistrationPage {...props} />
-        </Suspense>
-    )
-}
-
-async function LocalizedRegistrationPage({ params, searchParams }: RegistrationPageProps) {
+export default async function RegistrationPage({ params, searchParams }: RegistrationPageProps) {
+    await connection()
     const [locale, { id }, search] = await Promise.all([getLocale(), params, searchParams])
     const initialMode = search.mode === 'group' ? 'group' : 'self'
     const labels = getMessages(locale)
@@ -56,7 +50,13 @@ async function LocalizedRegistrationPage({ params, searchParams }: RegistrationP
             </Link>
             <h1 className="font-display text-3xl">{labels.registration.title}</h1>
 
+            <p className="hidden noscript:block">{labels.registration.javascriptRequired}</p>
             <ParticipantSessionBoundary
+                loadingFallback={
+                    <div className="noscript:hidden">
+                        <SessionLoading label={labels.auth.checkingSession} />
+                    </div>
+                }
                 showSignOut={false}
                 labels={labels.auth}
                 returnPath={

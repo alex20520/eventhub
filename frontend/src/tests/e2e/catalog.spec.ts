@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { getMessages } from '#/i18n/messages'
+
 test.describe('локализация каталога', () => {
     test('русские ссылки имеют приоритет над языком браузера и сохранённым выбором', async ({
         context,
@@ -95,6 +97,7 @@ test.describe('переключение языка в каталоге', () => {
 
 test('экран загрузки мероприятия использует язык страницы при переходе', async ({ page }) => {
     await page.goto('/en?query=slow')
+    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeEnabled()
     await page.getByRole('link', { name: 'English event', exact: true }).click()
     await expect(page.getByRole('status')).toHaveText('Loading event…', { useInnerText: true })
     await expect(page.getByRole('status').locator(':scope > div').first()).toHaveCSS(
@@ -105,6 +108,51 @@ test('экран загрузки мероприятия использует я
 })
 
 test.describe('публичная страница мероприятия', () => {
+    test('изолирует детали снятого события между сессиями на одном URL', async ({
+        baseURL,
+        browser,
+        context,
+        page,
+    }) => {
+        const url = new URL('/en/events/cabinet-unpublished', baseURL).href
+        const title = 'Русское название без перевода'
+        const body = 'Full details allowed by the event API'
+        await context.addCookies([
+            {
+                name: 'eventhub-participant-session',
+                value: 'cabinet-event-confirmed',
+                url: new URL(url).origin,
+            },
+        ])
+        const memberResponse = await page.goto(url)
+        expect(memberResponse?.status()).toBe(200)
+        await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+        await expect(page.getByText(body, { exact: true })).toBeVisible()
+        await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'noindex')
+        const head = await page.locator('head').innerHTML()
+        expect(head).not.toContain(title)
+        expect(head).not.toContain(body)
+
+        const guest = await browser.newPage()
+
+        try {
+            const response = await guest.goto(url)
+            expect(response?.status()).toBe(200)
+            await expect(guest.getByRole('heading', { level: 1 })).toHaveText(
+                'This event is no longer published',
+            )
+            const html = await response?.text()
+            expect(html).not.toContain(title)
+            expect(html).not.toContain(body)
+            await expect(guest.locator('head meta[name="robots"]')).toHaveAttribute(
+                'content',
+                'noindex',
+            )
+        } finally {
+            await guest.close()
+        }
+    })
+
     for (const id of ['catalog-unpublished', 'catalog-private']) {
         test(`снятое мероприятие скрывает закрытые сведения и метаданные: ${id}`, async ({
             page,
@@ -125,7 +173,7 @@ test.describe('публичная страница мероприятия', () =
         })
     }
 
-    test('неизвестный идентификатор показывает потоковый экран ошибки с HTTP 200 и запретом индексирования', async ({
+    test('неизвестный идентификатор показывает экран ошибки с HTTP 200 и запретом индексирования', async ({
         page,
     }) => {
         const response = await page.goto('/en/events/catalog-missing')
@@ -363,7 +411,11 @@ test('поиск и фильтры афиши: отправка и очистк�
     await page.getByLabel('To date', { exact: true }).fill('2026-12-31')
     await page.getByRole('checkbox').check()
     await page.getByRole('button', { name: 'Search', exact: true }).click()
-    await expect(page).toHaveURL(/available_only=true/)
+    await expect(page).toHaveURL(
+        (url) =>
+            url.searchParams.get('query') === 'event' &&
+            url.searchParams.get('available_only') === 'true',
+    )
     const params = new URL(page.url()).searchParams
 
     for (const [key, value] of Object.entries({
@@ -990,4 +1042,163 @@ test('локализация связанных объектов: готовые
             }
         }
     }
+})
+
+test('из каталога гость проходит вход и сохраняет событие, язык и групповой режим', async ({
+    page,
+}) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/en')
+    await page.locator('[data-event-id="catalog-one"] a').first().click()
+    const labels = getMessages('en')
+    await expect(
+        page.getByRole('link', { name: labels.booking.register, exact: true }),
+    ).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('link', { name: labels.booking.registerColleagues }).click()
+    await expect(page).toHaveURL(/\/en\/events\/catalog-one\/registration\?mode=group$/)
+    await page.getByRole('textbox', { name: labels.auth.email }).fill('cabinet-b@example.test')
+    await page.getByRole('button', { name: labels.auth.sendCode }).click()
+    await page.getByRole('textbox', { name: labels.auth.code }).fill('123456')
+    await page.getByRole('button', { name: labels.auth.verifyCode }).click()
+    await expect(
+        page.getByRole('radio', { name: labels.registration.group, exact: true }),
+    ).toBeChecked({ timeout: 15_000 })
+    await expect(page).toHaveURL(/\/en\/events\/catalog-one\/registration\?mode=group$/)
+})
+
+test('страницы подборки сохраняют фильтры, новое условие сбрасывает номер', async ({ page }) => {
+    await page.goto('/en?query=workshop&topic=frontend&date_from=2026-12-11&page_size=1&page=100')
+    await page.getByRole('link', { name: 'Previous page' }).click()
+    await expect(page).toHaveURL(/page=2/)
+    await page.getByRole('link', { name: 'Previous page' }).click()
+    await expect(page.locator('[data-event-id]')).toHaveAttribute(
+        'data-event-id',
+        'catalog-low-seats',
+    )
+    await page.getByRole('link', { name: 'Next page' }).click()
+    await expect(page).toHaveURL(/page=2/)
+    await expect(page.locator('[data-event-id]')).toHaveAttribute('data-event-id', 'catalog-closed')
+    await page.reload()
+    await expect(page.locator('[data-event-id]')).toHaveAttribute('data-event-id', 'catalog-closed')
+    const available = page.getByRole('checkbox')
+    await expect(available).toBeEnabled()
+    await available.press('Space')
+    await expect(page.locator('[data-event-id]')).toHaveAttribute(
+        'data-event-id',
+        'catalog-low-seats',
+    )
+    expect(new URL(page.url()).searchParams.has('page')).toBe(false)
+})
+
+test.describe('серверная подборка', () => {
+    test.use({ javaScriptEnabled: false })
+    test('показывает нормализованные результаты, превью и актуальный остаток без JavaScript', async ({
+        page,
+        request,
+    }) => {
+        const path =
+            '/en?query=workshop&city=moscow&topic=frontend&available_only=true&date_to=2026-12-10&date_from=2026-02-31&page=1&page_size=20&utm_source=test'
+        const fixture = 'http://127.0.0.1:4101/fixtures/catalog/seats?remaining='
+
+        try {
+            await request.put(`${fixture}1`)
+            await page.goto(path)
+            const item = page.locator('[data-event-id]')
+            await expect(item).toHaveAttribute('data-event-id', 'catalog-one')
+            await expect(item.locator('a').first()).toBeVisible()
+            await expect(item.locator('a').first()).toHaveAttribute(
+                'href',
+                '/en/events/catalog-one',
+            )
+            await expect(page.locator('#catalog-city')).toHaveValue('moscow')
+            await expect(page.locator('input[type=date]').first()).toHaveValue('')
+            await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute(
+                'content',
+                'Events · EventHub',
+            )
+            await expect(page.locator('head meta[property="og:description"]')).toHaveAttribute(
+                'content',
+                'Browse events on EventHub.',
+            )
+            const canonical = new URL(
+                (await page.locator('link[rel=canonical]').getAttribute('href'))!,
+            )
+            expect(Object.fromEntries(canonical.searchParams)).toEqual({
+                query: 'workshop',
+                city: 'moscow',
+                topic: 'frontend',
+                date_to: '2026-12-10',
+                available_only: 'true',
+            })
+            await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+                'content',
+                canonical.href,
+            )
+            const image = await request.get(
+                (await page.locator('meta[property="og:image"]').getAttribute('content'))!,
+            )
+            expect(image.headers()['content-type']).toContain('image/png')
+            await request.put(`${fixture}0`)
+            await page.reload()
+            await expect(item).toHaveCount(0)
+            await expect(page.getByText('No events found', { exact: true })).toBeVisible()
+            await expect(page.getByRole('link', { name: 'Clear filters' })).toHaveAttribute(
+                'href',
+                '/en',
+            )
+        } finally {
+            await request.put(`${fixture}1`)
+        }
+    })
+    test('публикует метаданные мероприятия и ссылки sitemap без JavaScript', async ({
+        baseURL,
+        page,
+        request,
+    }) => {
+        await page.goto('/en/events/catalog-one')
+        await expect(
+            page.getByRole('heading', { name: 'English event', exact: true }),
+        ).toBeVisible()
+        await expect(page).toHaveTitle('English event')
+        await expect(page.locator('meta[name=description]')).toHaveAttribute(
+            'content',
+            'English event body',
+        )
+        await expect(page.locator('link[rel=canonical]')).toHaveAttribute(
+            'href',
+            new URL('/en/events/catalog-one', baseURL).href,
+        )
+
+        for (const locale of ['ru', 'en']) {
+            await expect(page.locator(`link[hreflang="${locale}"]`)).toHaveAttribute(
+                'href',
+                new URL(`/${locale}/events/catalog-one`, baseURL).href,
+            )
+        }
+
+        const sitemap = await request.get('/sitemap.xml')
+        expect(sitemap.ok()).toBe(true)
+        const xml = await sitemap.text()
+        expect(xml).toContain('/en/events/catalog-one</loc>')
+        expect(xml).not.toContain('unpublished')
+        const group = page.getByRole('link', { name: 'Register colleagues', exact: true })
+        await expect(group).toBeVisible()
+        await group.press('Enter')
+        await expect(page).toHaveURL(/\/en\/events\/catalog-one\/registration\?mode=group$/)
+        await expect(
+            page.getByRole('heading', { name: getMessages('en').registration.title }),
+        ).toBeVisible()
+        await expect(
+            page.getByText(getMessages('en').registration.javascriptRequired),
+        ).toBeVisible()
+        await expect(
+            page
+                .getByRole('main')
+                .getByRole('status', {
+                    name: getMessages('en').auth.checkingSession,
+                    includeHidden: true,
+                }),
+        ).not.toBeVisible()
+    })
 })

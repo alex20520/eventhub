@@ -106,7 +106,7 @@ export function NumberedPagination({
     hrefForPage: (page: number) => string
     pageLabel: (page: number) => string
 }) {
-    if (totalPages <= 1) {
+    if (totalPages === 0 || (totalPages === 1 && page === 1)) {
         return null
     }
 
@@ -120,7 +120,7 @@ export function NumberedPagination({
                     <PaginationItem>
                         <PaginationPrevious
                             text={previousLabel}
-                            href={hrefForPage(page - 1)}
+                            href={hrefForPage(Math.min(page - 1, totalPages))}
                             rel="prev"
                             prefetch={prefetch}
                         />

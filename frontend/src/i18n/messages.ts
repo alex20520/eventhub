@@ -383,6 +383,7 @@ export const messages = {
                 'Подтверждение email даёт доступ только к связанным с ним записям. Представитель дополнительно видит созданные им записи коллег.',
         },
         registration: {
+            javascriptRequired: 'Чтобы войти и оформить запись, включите JavaScript в браузере.',
             title: 'Запись на мероприятие',
             backToEvent: 'К мероприятию',
             summaryTitle: 'Ваша запись',
@@ -1003,6 +1004,7 @@ export const messages = {
                 'Email verification only grants access to linked registrations. Representatives also see colleagues’ registrations they created.',
         },
         registration: {
+            javascriptRequired: 'Enable JavaScript in your browser to sign in and register.',
             title: 'Event registration',
             backToEvent: 'Back to event',
             summaryTitle: 'Your registration',

@@ -145,7 +145,40 @@ function fixtureDetails(id, locale) {
     return details
 }
 
+let remainingSeats = 1
+
+function workshop(item, sourceId, day, seats) {
+    return {
+        ...item,
+        sourceId,
+        startsAt: `${day}T09:00:00Z`,
+        availability: {
+            ...item.availability,
+            availableSeats: seats,
+            canRegister: seats > 0,
+            reason: seats > 0 ? null : 'no_seats',
+        },
+    }
+}
+
 function catalogItems(params, item) {
+    if (params.get('query') === 'workshop') {
+        return [
+            workshop(item, 'catalog-one', '2026-12-10', remainingSeats),
+            workshop(item, 'catalog-low-seats', '2026-12-11', 2),
+            workshop(item, 'catalog-closed', '2026-12-12', 0),
+        ].filter((entry) => {
+            const day = entry.startsAt.slice(0, 10)
+            return (
+                (!params.has('city') || params.get('city') === entry.city.code) &&
+                (!params.has('topic') || params.get('topic') === entry.topic.code) &&
+                (!params.has('date_from') || params.get('date_from') <= day) &&
+                (!params.has('date_to') || params.get('date_to') >= day) &&
+                (params.get('available_only') !== 'true' || entry.availability.availableSeats > 0)
+            )
+        })
+    }
+
     if (
         params.get('query') === 'empty' ||
         (params.has('city') && params.get('city') !== item.city.code) ||
@@ -215,6 +248,21 @@ function participantSession(request, response) {
     }
 }
 
+async function sendCatalogPage(locale, url, response) {
+    const item = await catalogListItem(locale, url.searchParams)
+
+    const page = Number(url.searchParams.get('page') ?? 1)
+    const pageSize = Number(url.searchParams.get('page_size') ?? 20)
+    const items = catalogItems(url.searchParams, item)
+    response.end(
+        JSON.stringify({
+            items: items.slice((page - 1) * pageSize, page * pageSize),
+            filters: { cities: [item.city], topics: [item.topic] },
+            pagination: { page, pageSize, totalItems: items.length },
+        }),
+    )
+}
+
 createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     response.setHeader('Content-Type', 'application/json')
@@ -227,21 +275,15 @@ createServer(async (request, response) => {
         return
     }
 
-    if (url.pathname === '/health') {
+    if (url.pathname === '/fixtures/catalog/seats' && request.method === 'PUT') {
+        remainingSeats = Number(url.searchParams.get('remaining'))
+        response.end('{}')
+    } else if (url.pathname === '/health') {
         response.end('{}')
     } else if (url.pathname === '/api/v1/auth/session') {
         participantSession(request, response)
     } else if (eventPath && id === null) {
-        const item = await catalogListItem(locale, url.searchParams)
-
-        const items = catalogItems(url.searchParams, item)
-        response.end(
-            JSON.stringify({
-                items,
-                filters: { cities: [item.city], topics: [item.topic] },
-                pagination: { page: 1, pageSize: 20, totalItems: items.length },
-            }),
-        )
+        await sendCatalogPage(locale, url, response)
     } else if (
         eventPath &&
         [
@@ -260,12 +302,12 @@ createServer(async (request, response) => {
                 event: await delayedFixtureDetails(id, locale),
             }),
         )
-    } else if (eventPath && id === 'catalog-error') {
+    } else if (id === 'catalog-error') {
         response.statusCode = 503
         response.end('{}')
-    } else if (eventPath && id === 'catalog-unpublished') {
+    } else if (id === 'catalog-unpublished') {
         response.end(JSON.stringify({ schemaVersion: 1, status: 'unpublished' }))
-    } else if (eventPath && id === 'catalog-private') {
+    } else if (id === 'catalog-private') {
         response.end(
             JSON.stringify({
                 schemaVersion: 1,

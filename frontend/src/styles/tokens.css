@@ -79,6 +79,7 @@
     --eventhub-font-display: 'Prata', Georgia, serif;
     --eventhub-font-body: 'Manrope', 'Trebuchet MS', sans-serif;
     --eventhub-font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+    --eventhub-text-2xs: 0.6875rem;
     --eventhub-text-xs: 0.75rem;
     --eventhub-text-sm: 0.875rem;
     --eventhub-text-md: 1rem;

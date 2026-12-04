@@ -11,6 +11,7 @@
     --font-sans: var(--eventhub-font-body);
     --font-display: var(--eventhub-font-display);
     --font-mono: var(--eventhub-font-mono);
+    --text-2xs: var(--eventhub-text-2xs);
     --text-xs: var(--eventhub-text-xs);
     --text-sm: var(--eventhub-text-sm);
     --text-base: var(--eventhub-text-md);

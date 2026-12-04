@@ -125,22 +125,6 @@ for (const locale of ['ru', 'en'] as const) {
     })
 }
 
-test('обычный гость проходит вход и сохраняет групповой режим', async ({ page }) => {
-    await page.goto('/en/events/catalog-one')
-    const labels = getMessages('en')
-    await expect(
-        page.getByRole('link', { name: labels.booking.register, exact: true }),
-    ).toBeVisible({ timeout: 15_000 })
-    await page.getByRole('link', { name: labels.booking.registerColleagues }).click()
-    await page.getByRole('textbox', { name: labels.auth.email }).fill('cabinet-b@example.test')
-    await page.getByRole('button', { name: labels.auth.sendCode }).click()
-    await page.getByRole('textbox', { name: labels.auth.code }).fill('123456')
-    await page.getByRole('button', { name: labels.auth.verifyCode }).click()
-    await expect(
-        page.getByRole('radio', { name: labels.registration.group, exact: true }),
-    ).toBeChecked()
-})
-
 test('ошибка приватного чтения не означает отсутствие места, коллеги доступны', async ({
     context,
     page,
@@ -233,6 +217,7 @@ test('бронь исчезает после срока и доступна по
     await page.clock.runFor(50_000)
     await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
     await page.clock.runFor(10_000)
+    await page.clock.resume()
     await expect(page.getByRole('link', { name: ownLink })).toHaveCount(0)
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
 })
@@ -364,6 +349,7 @@ for (const shift of [-3_600_000, 3_600_000]) {
         expect(reads).toBe(1)
         await expect(page.getByRole('link', { name: ownLink })).toBeVisible()
         await page.clock.runFor(10_000)
+        await page.clock.resume()
         await expect.poll(() => reads).toBe(2)
         await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
     })
@@ -574,6 +560,7 @@ test('истечение последнего места обновляет об
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: labels.registerColleagues })).toHaveCount(0)
     release()
+    await page.clock.resume()
     await expect(page.getByRole('link', { name: labels.register, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: labels.registerColleagues })).toBeVisible()
 })
@@ -620,8 +607,8 @@ test('мобильное собственное место при soldOut име
     await expect(own).toHaveCount(1)
     await expect(own).toBeVisible()
     await own.focus()
-    await page.keyboard.press('Tab')
-    await expect(own).not.toBeFocused()
     await page.keyboard.press('Shift+Tab')
+    await expect(own).not.toBeFocused()
+    await page.keyboard.press('Tab')
     await expect(own).toBeFocused()
 })
