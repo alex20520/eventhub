@@ -35,20 +35,26 @@ final readonly class EventList
             if (null === $row['source_id']) {
                 continue;
             }
-            $event = LockedEvent::fromRow($row, new \DateTimeImmutable($row['at']));
-            $count = (int) $row['occupied'];
-            $availability = Availability::calculate($event, $count);
-            $items[] = [
-                'eventId' => $event->sourceId, 'title' => $row['localized_title'],
-                'startsAt' => $event->startsAt->format(DATE_ATOM),
-                'endsAt' => null === $row['ends_at'] ? null : (new \DateTimeImmutable($row['ends_at']))->format(DATE_ATOM),
-                'timezone' => $event->timezone, 'published' => $event->published, 'capacity' => $event->capacity,
-                'availability' => [...get_object_vars($availability), 'calculatedAt' => $event->now->format(DATE_ATOM)],
-                'warning' => $event->hasCapacityConflict($count)
-                    ? ['code' => 'capacity_conflict', 'capacity' => $event->capacity, 'occupiedSeats' => $count] : null,
-                'features' => ['occupancySummaryAvailable' => false],
-            ];
+            $items[] = self::event($row);
         }
         return new ManagementEvents($items, ['page' => $page, 'pageSize' => $size, 'totalItems' => (int) $rows[0]['total']]);
+    }
+
+    public static function event(array $row): array
+    {
+        $event = LockedEvent::fromRow($row, new \DateTimeImmutable($row['at']));
+        $count = (int) $row['occupied'];
+        $availability = Availability::calculate($event, $count);
+        return [
+            'eventId' => $event->sourceId, 'title' => $row['localized_title'],
+            'startsAt' => $event->startsAt->format(DATE_ATOM),
+            'endsAt' => null === $row['ends_at'] ? null : (new \DateTimeImmutable($row['ends_at']))->format(DATE_ATOM),
+            'timezone' => $event->timezone, 'published' => $event->published, 'capacity' => $event->capacity,
+            'occupiedSeats' => $count,
+            'availability' => [...get_object_vars($availability), 'calculatedAt' => $event->now->format(DATE_ATOM)],
+            'warning' => $event->hasCapacityConflict($count)
+                ? ['code' => 'capacity_conflict', 'capacity' => $event->capacity, 'occupiedSeats' => $count] : null,
+            'features' => ['occupancySummaryAvailable' => false],
+        ];
     }
 }

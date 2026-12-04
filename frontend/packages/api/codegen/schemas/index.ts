@@ -179,6 +179,22 @@ export {
     listAdminEventsStatus422Schema,
 } from './listAdminEventsSchema'
 export {
+    listAdminParticipantsErrorSchema,
+    listAdminParticipantsPathSchema,
+    listAdminParticipantsPathSourceIdSchema,
+    listAdminParticipantsQueryLocaleSchema,
+    listAdminParticipantsQueryPageSchema,
+    listAdminParticipantsQueryPageSizeSchema,
+    listAdminParticipantsQuerySchema,
+    listAdminParticipantsQueryStatusSchema,
+    listAdminParticipantsResponseSchema,
+    listAdminParticipantsStatus200Schema,
+    listAdminParticipantsStatus401Schema,
+    listAdminParticipantsStatus403Schema,
+    listAdminParticipantsStatus404Schema,
+    listAdminParticipantsStatus422Schema,
+} from './listAdminParticipantsSchema'
+export {
     listCabinetEventsErrorSchema,
     listCabinetEventsPathLocaleSchema,
     listCabinetEventsPathSchema,
@@ -239,7 +255,25 @@ export {
     listOrganizerEventsStatus403Schema,
     listOrganizerEventsStatus422Schema,
 } from './listOrganizerEventsSchema'
+export {
+    listOrganizerParticipantsErrorSchema,
+    listOrganizerParticipantsPathSchema,
+    listOrganizerParticipantsPathSourceIdSchema,
+    listOrganizerParticipantsQueryLocaleSchema,
+    listOrganizerParticipantsQueryPageSchema,
+    listOrganizerParticipantsQueryPageSizeSchema,
+    listOrganizerParticipantsQuerySchema,
+    listOrganizerParticipantsQueryStatusSchema,
+    listOrganizerParticipantsResponseSchema,
+    listOrganizerParticipantsStatus200Schema,
+    listOrganizerParticipantsStatus401Schema,
+    listOrganizerParticipantsStatus403Schema,
+    listOrganizerParticipantsStatus404Schema,
+    listOrganizerParticipantsStatus422Schema,
+} from './listOrganizerParticipantsSchema'
+export { managementEventSchema } from './managementEventSchema'
 export { managementEventsSchema } from './managementEventsSchema'
+export { managementParticipantsSchema } from './managementParticipantsSchema'
 export { myActiveEventRegistrationResponseSchema } from './myActiveEventRegistrationResponseSchema'
 export { myActiveEventRegistrationSchema } from './myActiveEventRegistrationSchema'
 export { myRegistrationEventSchema } from './myRegistrationEventSchema'

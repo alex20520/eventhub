@@ -5,8 +5,8 @@ import type { ManagementEvents } from '../types/ManagementEvents'
 
 import { fakerEN as defaultFaker } from '@faker-js/faker'
 
-import { fakeEventAvailability } from './createEventAvailability'
 import { fakeEventCatalogPagination } from './createEventCatalogPagination'
+import { fakeManagementEvent } from './createManagementEvent'
 
 export function fakeManagementEvents(
     options: FactoryOptions = {},
@@ -14,32 +14,7 @@ export function fakeManagementEvents(
 ): ManagementEvents {
     const defaultFakeData = {
         pagination: fakeEventCatalogPagination(options),
-        items: (options.faker ?? defaultFaker).helpers.multiple(() => ({
-            eventId: (options.faker ?? defaultFaker).string.alpha(),
-            title: (options.faker ?? defaultFaker).string.alpha(),
-            startsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
-            endsAt: (options.faker ?? defaultFaker).date.anytime().toISOString(),
-            timezone: (options.faker ?? defaultFaker).string.alpha(),
-            published: (options.faker ?? defaultFaker).datatype.boolean(),
-            capacity: (options.faker ?? defaultFaker).number.int({ min: 0 }),
-            availability: fakeEventAvailability(options),
-            warning: {
-                code: (options.faker ?? defaultFaker).helpers.arrayElement([
-                    'capacity_conflict',
-                ] as Array<
-                    NonNullable<
-                        NonNullable<
-                            NonNullable<NonNullable<ManagementEvents>['items']>[number]
-                        >['warning']
-                    >['code']
-                >),
-                capacity: (options.faker ?? defaultFaker).number.int(),
-                occupiedSeats: (options.faker ?? defaultFaker).number.int(),
-            },
-            features: {
-                occupancySummaryAvailable: (options.faker ?? defaultFaker).datatype.boolean(),
-            },
-        })),
+        items: (options.faker ?? defaultFaker).helpers.multiple(() => fakeManagementEvent(options)),
     }
     return {
         ...defaultFakeData,

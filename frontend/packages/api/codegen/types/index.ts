@@ -173,6 +173,18 @@ export type {
     ListAdminEventsStatus422,
 } from './ListAdminEvents'
 export type {
+    ListAdminParticipantsOptions,
+    ListAdminParticipantsPath,
+    ListAdminParticipantsQuery,
+    ListAdminParticipantsResponse,
+    ListAdminParticipantsResponses,
+    ListAdminParticipantsStatus200,
+    ListAdminParticipantsStatus401,
+    ListAdminParticipantsStatus403,
+    ListAdminParticipantsStatus404,
+    ListAdminParticipantsStatus422,
+} from './ListAdminParticipants'
+export type {
     ListCabinetEventsOptions,
     ListCabinetEventsPath,
     ListCabinetEventsQuery,
@@ -217,7 +229,21 @@ export type {
     ListOrganizerEventsStatus403,
     ListOrganizerEventsStatus422,
 } from './ListOrganizerEvents'
+export type {
+    ListOrganizerParticipantsOptions,
+    ListOrganizerParticipantsPath,
+    ListOrganizerParticipantsQuery,
+    ListOrganizerParticipantsResponse,
+    ListOrganizerParticipantsResponses,
+    ListOrganizerParticipantsStatus200,
+    ListOrganizerParticipantsStatus401,
+    ListOrganizerParticipantsStatus403,
+    ListOrganizerParticipantsStatus404,
+    ListOrganizerParticipantsStatus422,
+} from './ListOrganizerParticipants'
+export type { ManagementEvent } from './ManagementEvent'
 export type { ManagementEvents } from './ManagementEvents'
+export type { ManagementParticipants } from './ManagementParticipants'
 export type { MyActiveEventRegistration } from './MyActiveEventRegistration'
 export type { MyActiveEventRegistrationResponse } from './MyActiveEventRegistrationResponse'
 export type { MyRegistrationEvent } from './MyRegistrationEvent'
@@ -286,10 +312,13 @@ export {
     GroupPaymentStatusSeatStatusEnum,
 } from './GroupPaymentStatusSeat'
 export { ListAdminEventsLocale } from './ListAdminEvents'
+export { ListAdminParticipantsLocale } from './ListAdminParticipants'
 export { ListCabinetEventsLocale, ListCabinetEventsPeriod } from './ListCabinetEvents'
 export { ListEventsLocale } from './ListEvents'
 export { ListMyRegistrationsLocale, ListMyRegistrationsPeriod } from './ListMyRegistrations'
 export { ListOrganizerEventsLocale } from './ListOrganizerEvents'
+export { ListOrganizerParticipantsLocale } from './ListOrganizerParticipants'
+export { ManagementParticipantsItemsStatusEnum } from './ManagementParticipants'
 export { MyActiveEventRegistrationStatusEnum3 } from './MyActiveEventRegistration'
 export { MyRegistrationGroupRegistrationModeEnum } from './MyRegistrationGroup'
 export { MyRegistrationGroupSeatStatusEnum } from './MyRegistrationGroupSeat'

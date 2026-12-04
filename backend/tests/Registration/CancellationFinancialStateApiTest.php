@@ -93,6 +93,30 @@ final class CancellationFinancialStateApiTest extends WebTestCase
         $this->assertAllReads($result);
     }
 
+    #[DataProvider('managementMoneyCases')]
+    public function testAdminListUsesCurrentPaymentAndCancellationFacts(string $attempt, string $expected): void
+    {
+        $this->seedAttempt($attempt, 'succeeded' === $attempt);
+        $this->cancel();
+        $admin = 'admin-'.$this->email;
+        $this->db->update('identity_user', ['roles' => '["ROLE_ADMIN"]'], ['id' => $this->seedUser($admin)]);
+        $this->authenticate($admin);
+        $this->client->request('GET', '/api/v1/admin/events/'.$this->eventId.'/participants?status=all');
+        $this->assertJsonResponse($this->client->getResponse(), 200, 'ManagementParticipants');
+        $rows = array_column(json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['items'], null, 'registrationId');
+        self::assertSame($expected, $rows[$this->seatId]['financial']['status']);
+        self::assertSame('cancelled', $rows[$this->seatId]['status']);
+        self::assertSame($attempt, $rows[$this->seatId]['payment'][0]['status']);
+        self::assertFalse($rows[$this->seatId]['actions']['cancel']['allowed']);
+        self::assertTrue($rows[$this->siblingId]['actions']['cancel']['allowed']);
+    }
+
+    public static function managementMoneyCases(): iterable
+    {
+        yield ['uncertain', 'awaiting_reconciliation'];
+        yield ['succeeded', 'refund_pending'];
+    }
+
     public function testFreeSeatHasExplicitReason(): void
     {
         $this->db->executeStatement('UPDATE registration SET price_amount_minor = 0, price_currency = NULL WHERE id = ?', [$this->seatId]);

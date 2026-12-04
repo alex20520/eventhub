@@ -2,31 +2,10 @@
 
 import * as z from 'zod'
 
-import { eventAvailabilitySchema } from './eventAvailabilitySchema'
 import { eventCatalogPaginationSchema } from './eventCatalogPaginationSchema'
+import { managementEventSchema } from './managementEventSchema'
 
 export const managementEventsSchema = z.object({
     pagination: eventCatalogPaginationSchema,
-    items: z.array(
-        z.object({
-            eventId: z.string(),
-            title: z.string(),
-            startsAt: z.iso.datetime({ offset: true }),
-            endsAt: z.iso.datetime({ offset: true }).nullable(),
-            timezone: z.string(),
-            published: z.boolean(),
-            capacity: z.int().min(0),
-            availability: eventAvailabilitySchema,
-            warning: z
-                .object({
-                    code: z.enum(['capacity_conflict']),
-                    capacity: z.int(),
-                    occupiedSeats: z.int(),
-                })
-                .nullable(),
-            features: z.object({
-                occupancySummaryAvailable: z.boolean(),
-            }),
-        }),
-    ),
+    items: z.array(managementEventSchema),
 })

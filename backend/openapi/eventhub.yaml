@@ -363,7 +363,7 @@ paths:
               - en
       responses:
         '200':
-          description: 'Рабочий список событий'
+          description: 'Рабочий список'
           content:
             application/json:
               schema:
@@ -420,7 +420,7 @@ paths:
               - en
       responses:
         '200':
-          description: 'Рабочий список событий'
+          description: 'Рабочий список'
           content:
             application/json:
               schema:
@@ -432,6 +432,156 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
+  '/api/v1/organizer/events/{sourceId}/participants':
+    get:
+      tags:
+        - Management
+      summary: 'Получить рабочий список участников'
+      operationId: listOrganizerParticipants
+      parameters:
+        -
+          name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: status
+          in: query
+          schema:
+            type: string
+            default: confirmed
+        -
+          name: page
+          in: query
+          schema:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: page_size
+          in: query
+          schema:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: locale
+          in: query
+          schema:
+            type: string
+            enum:
+              - ru
+              - en
+      responses:
+        '200':
+          description: 'Рабочий список'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagementParticipants'
+        '401':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
+  '/api/v1/admin/events/{sourceId}/participants':
+    get:
+      tags:
+        - Management
+      summary: 'Получить рабочий список участников'
+      operationId: listAdminParticipants
+      parameters:
+        -
+          name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+        -
+          name: status
+          in: query
+          schema:
+            type: string
+            default: confirmed
+        -
+          name: page
+          in: query
+          schema:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: page_size
+          in: query
+          schema:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: locale
+          in: query
+          schema:
+            type: string
+            enum:
+              - ru
+              - en
+      responses:
+        '200':
+          description: 'Рабочий список'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagementParticipants'
+        '401':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
           description: 'Ошибка запроса'
           content:
             application/json:
@@ -1217,56 +1367,156 @@ components:
         items:
           type: array
           items:
+            $ref: '#/components/schemas/ManagementEvent'
+      type: object
+    ManagementEvent:
+      required:
+        - eventId
+        - title
+        - startsAt
+        - endsAt
+        - timezone
+        - published
+        - capacity
+        - occupiedSeats
+        - availability
+        - warning
+        - features
+      properties:
+        eventId:
+          type: string
+        title:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        timezone:
+          type: string
+        published:
+          type: boolean
+        capacity:
+          type: integer
+          minimum: 0
+        occupiedSeats:
+          type: integer
+          minimum: 0
+        availability:
+          $ref: '#/components/schemas/EventAvailability'
+        warning:
+          required:
+            - code
+            - capacity
+            - occupiedSeats
+          properties:
+            code:
+              type: string
+              enum:
+                - capacity_conflict
+            capacity:
+              type: integer
+            occupiedSeats:
+              type: integer
+          type:
+            - object
+            - 'null'
+        features:
+          required:
+            - occupancySummaryAvailable
+          properties:
+            occupancySummaryAvailable:
+              type: boolean
+          type: object
+      type: object
+    ManagementParticipants:
+      required:
+        - event
+        - items
+        - pagination
+        - calculatedAt
+      properties:
+        event:
+          $ref: '#/components/schemas/ManagementEvent'
+        pagination:
+          $ref: '#/components/schemas/EventCatalogPagination'
+        calculatedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
             required:
+              - registrationId
+              - groupId
               - eventId
-              - title
-              - startsAt
-              - endsAt
-              - timezone
-              - published
-              - capacity
-              - availability
-              - warning
-              - features
+              - participantName
+              - participantEmail
+              - status
+              - createdAt
+              - holdExpiresAt
+              - amountMinor
+              - currency
+              - financial
+              - payment
+              - refund
+              - actions
             properties:
+              registrationId:
+                type: string
+                format: uuid
+              groupId:
+                type: string
+                format: uuid
               eventId:
                 type: string
-              title:
+              participantName:
                 type: string
-              startsAt:
+              participantEmail:
+                type: string
+              status:
+                type: string
+                enum:
+                  - confirmed
+                  - pending_payment
+                  - expired
+                  - cancelled
+              createdAt:
                 type: string
                 format: date-time
-              endsAt:
+              holdExpiresAt:
                 type:
                   - string
                   - 'null'
                 format: date-time
-              timezone:
-                type: string
-              published:
-                type: boolean
-              capacity:
-                type: integer
-                minimum: 0
-              availability:
-                $ref: '#/components/schemas/EventAvailability'
-              warning:
-                required:
-                  - code
-                  - capacity
-                  - occupiedSeats
-                properties:
-                  code: { type: string, enum: [capacity_conflict] }
-                  capacity: { type: integer }
-                  occupiedSeats: { type: integer }
+              amountMinor:
+                oneOf:
+                  - { type: integer }
+                  - { type: string, pattern: '^[0-9]+$' }
+              currency:
                 type:
-                  - object
+                  - string
                   - 'null'
-              features:
+              financial:
+                oneOf:
+                  - { $ref: '#/components/schemas/CancellationFinancial' }
+                  - { type: 'null' }
+              payment:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CancellationPayment'
+              refund:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CancellationRefund'
+              actions:
                 required:
-                  - occupancySummaryAvailable
+                  - cancel
                 properties:
-                  occupancySummaryAvailable: { type: boolean }
+                  cancel: { oneOf: [{ $ref: '#/components/schemas/RegistrationCancelAction' }, { type: 'null' }] }
                 type: object
             type: object
       type: object

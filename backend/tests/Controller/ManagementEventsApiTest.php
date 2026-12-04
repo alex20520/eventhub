@@ -66,17 +66,53 @@ final class ManagementEventsApiTest extends WebTestCase
             self::assertFalse($page['items'][0]['published']);
             self::assertSame($id.'b', $read('organizer/events?page_size=1&page=2', 200)['items'][0]['eventId']);
             $eventId = $id.'a';
-            $this->seedSeat($eventId, "first-$id@example.test", $user);
-            $this->seedSeat($eventId, "held-$id@example.test", $user, [
+            $firstSeat = $this->seedSeat($eventId, "first-$id@example.test", $user);
+            $secondSeat = $this->seedSeat($eventId, "held-$id@example.test", $user, [
+                'groupId' => $this->db->fetchOne('SELECT group_id FROM registration WHERE id = ?', [$firstSeat]),
                 'status' => 'pending_payment', 'holdExpiresAt' => date(DATE_ATOM, time() + 900),
             ]);
             foreach ([[1, 'synced', true], [3, 'sync_conflict', true], [3, 'synced', false]] as [$capacity, $syncStatus, $conflict]) {
                 $this->db->update('event_content', ['capacity' => $capacity, 'sync_status' => $syncStatus], ['source_id' => $eventId]);
                 $item = $read('organizer/events?page_size=1', 200)['items'][0];
+                self::assertSame(2, $item['occupiedSeats']);
                 self::assertSame($conflict ? ['code' => 'capacity_conflict', 'capacity' => $capacity, 'occupiedSeats' => 2] : null, $item['warning']);
                 self::assertSame($conflict ? 0 : 1, $item['availability']['availableSeats']);
                 self::assertSame(2, $this->countSeats($eventId));
             }
+            $participants = "organizer/events/$eventId/participants";
+            $client->setServerParameter('HTTP_X_ROLE', 'ROLE_ADMIN');
+            $read("admin/events/$eventId/participants?role=admin", 403);
+            $read("admin/events/$eventId/participants", 403);
+            $default = $read($participants, 200);
+            self::assertSame(1, $default['pagination']['totalItems']);
+            self::assertSame("first-$id@example.test", $default['items'][0]['participantEmail']);
+            self::assertNull($default['items'][0]['actions']['cancel']);
+            self::assertSame(2, $default['event']['occupiedSeats']);
+            foreach (['status[]=confirmed', 'status=', 'status=all,expired', 'status=unknown', 'status=confirmed,'] as $invalid) {
+                self::assertSame('invalid_management_query', $read("$participants?$invalid", 422)['error']['code']);
+            }
+            $pending = $read("$participants?status=pending_payment,pending_payment", 200)['items'][0];
+            self::assertSame($secondSeat, $pending['registrationId']);
+            self::assertNotNull($pending['holdExpiresAt']);
+            $read("organizer/events/unknown-$id/participants", 404);
+            $read("organizer/events/{$id}other/participants", 403);
+            $this->db->executeStatement("UPDATE registration SET hold_created_at = now() - interval '20 minutes', hold_expires_at = date_trunc('second', now()) WHERE event_id = ? AND status = 'pending_payment'", [$eventId]);
+            self::assertSame('expired', $read("$participants?status=expired", 200)['items'][0]['status']);
+            self::assertSame(1, $this->countSeats($eventId, 'pending_payment'));
+            $this->db->executeStatement("UPDATE registration SET created_at = now(), price_amount_minor = 9007199254740993, price_currency = 'RUB' WHERE event_id = ?", [$eventId]);
+            $firstPage = $read("$participants?status=all&page_size=1", 200)['items'][0];
+            $secondPage = $read("$participants?status=all&page_size=1&page=2", 200)['items'][0];
+            $expected = [$firstSeat, $secondSeat];
+            sort($expected);
+            self::assertSame($expected, [$firstPage['registrationId'], $secondPage['registrationId']]);
+            self::assertSame($firstPage['groupId'], $secondPage['groupId']);
+            self::assertSame('9007199254740993', $secondPage['amountMinor']);
+            $this->db->update('organizer_assignment', ['organizer_source_id' => $id.'other'], ['event_id' => $eventId]);
+            $read($participants, 403);
+            $this->db->update('organizer_assignment', ['organizer_source_id' => $id], ['event_id' => $eventId]);
+            $farSeats = $read("$participants?status=all&page=5", 200);
+            self::assertSame([], $farSeats['items']);
+            self::assertSame(2, $farSeats['pagination']['totalItems']);
             $far = $read('organizer/events?page=2147483647', 200);
             self::assertSame([], $far['items']);
             self::assertSame(2, $far['pagination']['totalItems']);
@@ -85,6 +121,7 @@ final class ManagementEventsApiTest extends WebTestCase
             }
             $this->db->update('identity_user', ['roles' => '["ROLE_ADMIN"]'], ['id' => $user]);
             $read('organizer/events', 403);
+            $read($participants, 403);
             self::assertGreaterThanOrEqual(3, $read('admin/events', 200)['pagination']['totalItems']);
         } finally {
             $this->db->rollBack();

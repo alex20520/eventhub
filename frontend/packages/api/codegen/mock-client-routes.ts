@@ -14,10 +14,12 @@ import {
     fakeGetMyRegistrationResponse200,
     fakeGetSessionResponse200,
     fakeListAdminEventsResponse200,
+    fakeListAdminParticipantsResponse200,
     fakeListCabinetEventsResponse200,
     fakeListEventsResponse200,
     fakeListMyRegistrationsResponse200,
     fakeListOrganizerEventsResponse200,
+    fakeListOrganizerParticipantsResponse200,
 } from './mocks'
 
 export const mockRoutes = [
@@ -86,11 +88,25 @@ export const mockRoutes = [
         create: fakeCancelRegistrationResponse200,
     },
     {
+        method: 'GET',
+        pattern: /^\/api\/v1\/organizer\/events\/[^/]+\/participants$/,
+        operationId: 'listOrganizerParticipants',
+        tag: 'Management',
+        create: fakeListOrganizerParticipantsResponse200,
+    },
+    {
         method: 'POST',
         pattern: /^\/api\/v1\/registration-groups\/[^/]+\/payments$/,
         operationId: 'createGroupPayment',
         tag: 'Payments',
         create: fakeCreateGroupPaymentResponse200,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/admin\/events\/[^/]+\/participants$/,
+        operationId: 'listAdminParticipants',
+        tag: 'Management',
+        create: fakeListAdminParticipantsResponse200,
     },
     {
         method: 'GET',

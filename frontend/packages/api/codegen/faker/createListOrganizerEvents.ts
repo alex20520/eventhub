@@ -32,7 +32,7 @@ export function fakeListOrganizerEventsQuery(
     } as ListOrganizerEventsQuery
 }
 
-/** Рабочий список событий */
+/** Рабочий список */
 export function fakeListOrganizerEventsStatus200(
     options: FactoryOptions = {},
     data?: Partial<ListOrganizerEventsStatus200>,

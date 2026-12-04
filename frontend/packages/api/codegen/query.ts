@@ -227,6 +227,69 @@ export const listAdminEventsOptions = (options: Options<ListAdminEventsOptions> 
             ).data,
     })
 import type {
+    ListOrganizerParticipantsOptions,
+    ListOrganizerParticipantsResponses,
+} from './types/ListOrganizerParticipants'
+
+import { listOrganizerParticipants } from './clients/listOrganizerParticipants'
+type ListOrganizerParticipantsError = Exclude<
+    RequestResult<ListOrganizerParticipantsResponses>['error'],
+    undefined
+>
+export const listOrganizerParticipantsQueryKey = (
+    options: Options<ListOrganizerParticipantsOptions>,
+) => createQueryKey('listOrganizerParticipants', options, ['Management'])
+export const listOrganizerParticipantsOptions = (
+    options: Options<ListOrganizerParticipantsOptions>,
+) =>
+    queryOptions<
+        RequestResult<ListOrganizerParticipantsResponses, true>['data'],
+        ListOrganizerParticipantsError,
+        RequestResult<ListOrganizerParticipantsResponses, true>['data'],
+        ReturnType<typeof listOrganizerParticipantsQueryKey>
+    >({
+        queryKey: listOrganizerParticipantsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listOrganizerParticipants({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
+    ListAdminParticipantsOptions,
+    ListAdminParticipantsResponses,
+} from './types/ListAdminParticipants'
+
+import { listAdminParticipants } from './clients/listAdminParticipants'
+type ListAdminParticipantsError = Exclude<
+    RequestResult<ListAdminParticipantsResponses>['error'],
+    undefined
+>
+export const listAdminParticipantsQueryKey = (options: Options<ListAdminParticipantsOptions>) =>
+    createQueryKey('listAdminParticipants', options, ['Management'])
+export const listAdminParticipantsOptions = (options: Options<ListAdminParticipantsOptions>) =>
+    queryOptions<
+        RequestResult<ListAdminParticipantsResponses, true>['data'],
+        ListAdminParticipantsError,
+        RequestResult<ListAdminParticipantsResponses, true>['data'],
+        ReturnType<typeof listAdminParticipantsQueryKey>
+    >({
+        queryKey: listAdminParticipantsQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await listAdminParticipants({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
+import type {
     CreateGroupPaymentOptions,
     CreateGroupPaymentResponses,
 } from './types/CreateGroupPayment'

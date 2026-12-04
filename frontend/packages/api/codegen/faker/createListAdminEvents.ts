@@ -32,7 +32,7 @@ export function fakeListAdminEventsQuery(
     } as ListAdminEventsQuery
 }
 
-/** Рабочий список событий */
+/** Рабочий список */
 export function fakeListAdminEventsStatus200(
     options: FactoryOptions = {},
     data?: Partial<ListAdminEventsStatus200>,
