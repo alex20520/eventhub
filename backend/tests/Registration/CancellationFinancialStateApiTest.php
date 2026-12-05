@@ -120,8 +120,7 @@ final class CancellationFinancialStateApiTest extends WebTestCase
         self::assertSame($history['timeline'], $again['timeline']);
         if ('succeeded' === $attempt) {
             self::assertNotNull($operation['capturedAt']);
-            self::assertNotNull($operation['receivedAt']);
-            self::assertNotSame($operation['capturedAt'], $operation['receivedAt']);
+            self::assertNull($operation['receivedAt'], 'Без соответствующего уведомления время его получения неизвестно');
             self::assertContains('reserved', array_column($history['timeline'], 'toStatus'));
         }
     }

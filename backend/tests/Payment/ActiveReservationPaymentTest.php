@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Payment;
 
+use App\Identity\Participant;
+use App\Management\RegistrationTimeline;
 use App\Tests\Registration\RegistrationFixtures;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -287,6 +289,78 @@ final class ActiveReservationPaymentTest extends WebTestCase
         self::assertSame('hold_expired', $this->json()['error']['details']['reason'] ?? null);
         self::assertCount(2, $this->gatewayRequests);
         self::assertSame(2, (int) $this->db->fetchOne('SELECT count(*) FROM payment WHERE group_id = ?', [$this->groupId]));
+    }
+
+    #[TestDox('История отказа и последующего успеха одной попытки использует только соответствующие валидные уведомления')]
+    public function testHistoryDatesCanceledThenSucceededFromTheirOwnNotifications(): void
+    {
+        $seatIds = $this->seedReservation(['Анна', 'Борис']);
+        [$paymentId, $gatewayPaymentId] = $this->seedAttempt($seatIds);
+        $admin = new Participant($this->authorId, 'admin@example.org', ['ROLE_ADMIN'], '', '');
+        $read = function () use ($admin, $seatIds, $paymentId): array {
+            $history = self::getContainer()->get(RegistrationTimeline::class)->page($admin, $seatIds[0], 'ru', 1, 100);
+            self::assertNotNull($history);
+
+            return array_column(array_filter($history->timeline,
+                static fn (array $fact): bool => 'payment' === $fact['kind'] && $paymentId === $fact['operationId'],
+            ), null, 'toStatus');
+        };
+
+        $canceledId = $this->deliver($this->paymentNotification('payment.canceled', $paymentId, $gatewayPaymentId));
+        $this->db->executeStatement("UPDATE payment_webhook SET received_at = '2026-01-02 10:00:00+00' WHERE gateway_event_id = ?", [$canceledId]);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        self::assertSame('offer_released', $this->acceptedRow($canceledId)['result']);
+        $declined = $read()['failed'];
+
+        $capturedAt = $this->gatewayInstant('-1 minute', '123456');
+        $successId = $this->deliver($this->paymentNotification('payment.succeeded', $paymentId, $gatewayPaymentId, $capturedAt));
+        $this->db->executeStatement("UPDATE payment_webhook SET received_at = '2026-01-02 11:00:00+00' WHERE gateway_event_id = ?", [$successId]);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        self::assertSame('confirmed_2_seats', $this->acceptedRow($successId)['result']);
+
+        $conflictId = $this->deliver($this->paymentNotification('payment.succeeded', $paymentId, $gatewayPaymentId, $this->gatewayInstant('-2 minutes', '123456')));
+        $this->db->executeStatement("UPDATE payment_webhook SET received_at = '2026-01-02 09:00:00+00' WHERE gateway_event_id = ?", [$conflictId]);
+        [$exit, $output] = $this->runApply();
+        self::assertSame(0, $exit, $output);
+        self::assertSame('captured_at_conflict', $this->acceptedRow($conflictId)['result']);
+
+        [$otherPaymentId, $otherGatewayId] = $this->seedAttempt($seatIds, offered: false);
+        // Проверяем обе части связи независимо: совпадения только одного ID недостаточно.
+        foreach ([[$otherPaymentId, $gatewayPaymentId], [$paymentId, $otherGatewayId]] as [$localId, $externalId]) {
+            $this->db->executeStatement(
+                "INSERT INTO payment_webhook (id, payment_id, processing_status, result, event_type, gateway_event_id,
+                    gateway_payment_id, payload_hash, raw_body, received_at)
+                 SELECT gen_random_uuid(), ?, processing_status, result, event_type, gen_random_uuid()::text,
+                    ?, payload_hash, raw_body, '2026-01-02 08:00:00+00'
+                 FROM payment_webhook WHERE gateway_event_id IN (?, ?)",
+                [$localId, $externalId, $canceledId, $successId],
+            );
+        }
+
+        $facts = $read();
+        self::assertSame($declined, $facts['failed']);
+        self::assertNull($facts['created']['receivedAt']);
+        self::assertNull($facts['pending']['receivedAt']);
+        self::assertSame('pending', $facts['failed']['fromStatus']);
+        self::assertSame('failed', $facts['succeeded']['fromStatus']);
+        self::assertEquals(new \DateTimeImmutable('2026-01-02 10:00:00+00'), new \DateTimeImmutable($facts['failed']['receivedAt']));
+        self::assertEquals(new \DateTimeImmutable('2026-01-02 11:00:00+00'), new \DateTimeImmutable($facts['succeeded']['receivedAt']));
+        self::assertEquals(new \DateTimeImmutable($capturedAt), new \DateTimeImmutable($facts['succeeded']['capturedAt']));
+
+        $this->db->executeStatement('DELETE FROM payment_webhook WHERE gateway_event_id = ?', [$successId]);
+        self::assertSame(array_replace($facts['succeeded'], ['receivedAt' => null]), $read()['succeeded']);
+        $this->db->executeStatement('DELETE FROM payment_webhook WHERE gateway_event_id = ?', [$canceledId]);
+        self::assertSame(array_replace($facts['failed'], ['receivedAt' => null]), $read()['failed']);
+
+        $this->db->executeStatement("UPDATE payment SET status = 'expired', webhook_received_at = '2026-01-02 07:00:00+00' WHERE id = ?", [$otherPaymentId]);
+        $history = self::getContainer()->get(RegistrationTimeline::class)->page($admin, $seatIds[0], 'ru', 1, 100);
+        $expired = array_values(array_filter($history->timeline,
+            static fn (array $fact): bool => $otherPaymentId === $fact['operationId'] && 'expired' === $fact['toStatus'],
+        ));
+        self::assertCount(1, $expired);
+        self::assertNull($expired[0]['receivedAt']);
     }
 
     #[TestDox('Сбой после начала перехода откатывает учёт, места, историю и письма')]

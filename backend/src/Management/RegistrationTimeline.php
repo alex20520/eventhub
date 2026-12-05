@@ -39,7 +39,15 @@ final readonly class RegistrationTimeline
                 UNION ALL
                 SELECT 'payment', h.id::text, h.occurred_at, p.id, h.from_status, h.to_status, NULL,
                     CASE WHEN h.to_status='succeeded' THEN p.captured_at END,
-                    CASE WHEN h.to_status IN ('succeeded','failed','expired') THEN p.webhook_received_at END, s.price_amount_minor::text, NULL
+                    CASE WHEN h.to_status IN ('succeeded','failed','expired') THEN (
+                        SELECT min(w.received_at) FROM payment_webhook w
+                        WHERE w.payment_id=p.id AND w.gateway_payment_id=p.gateway_payment_id
+                            AND w.processing_status='processed'
+                            AND ((h.to_status='succeeded' AND w.event_type='payment.succeeded'
+                                    AND w.result NOT IN ('captured_at_conflict', 'hold_snapshot_conflict'))
+                                OR (h.to_status IN ('failed','expired') AND w.event_type='payment.canceled'
+                                    AND w.result IN ('offer_released', 'attempt_already_canceled')))
+                    ) END, s.price_amount_minor::text, NULL
                 FROM shares s JOIN payment p ON p.id=s.payment_id
                 JOIN financial_status_history h ON h.payment_id=p.id
                 UNION ALL
@@ -48,7 +56,7 @@ final readonly class RegistrationTimeline
                         SELECT min(w.received_at) FROM payment_webhook w
                         WHERE w.gateway_refund_id=r.gateway_refund_id AND w.event_type='refund.succeeded'
                             AND w.payment_id=r.payment_id AND w.processing_status='processed'
-                            AND w.result='refund_succeeded_applied'
+                            AND w.result IN ('refund_succeeded_applied', 'refund_already_succeeded')
                     ) END, (CASE WHEN r.scope='payment' THEN s.price_amount_minor ELSE r.amount_minor END)::text, r.reason
                 FROM shares s JOIN refund r ON r.payment_id=s.payment_id AND (r.scope='payment' OR r.registration_id=s.registration_id)
                 JOIN financial_status_history h ON h.refund_id=r.id

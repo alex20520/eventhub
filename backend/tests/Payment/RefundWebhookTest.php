@@ -177,6 +177,59 @@ final class RefundWebhookTest extends WebTestCase
         self::assertSame($jobsAfterApply, $this->jobCount(), 'Второе задание письма не поставлено');
     }
 
+    #[TestDox('История учитывает поздний валидный webhook уже завершённого исполнителем возврата без второго перехода')]
+    public function testHistoryReceivesLateWebhookAfterRefundWorkerSettlesOnce(): void
+    {
+        [, $paymentId, $gatewayPaymentId, $seatIds, $refundIds] = $this->capturedPaymentWithRefunds(2);
+        $this->runRefundWorker();
+        self::assertSame('succeeded', $this->refundRow($refundIds[0])['status']);
+        $transitions = $this->db->fetchAllAssociative(
+            'SELECT * FROM financial_status_history WHERE refund_id IN (SELECT id FROM refund WHERE payment_id = ?) ORDER BY id',
+            [$paymentId],
+        );
+        $jobs = $this->jobCount();
+
+        $adminId = $this->seedUser('refund-history-'.bin2hex(random_bytes(5)).'@example.org');
+        $this->userIds[] = $adminId;
+        $this->db->update('identity_user', ['roles' => '["ROLE_ADMIN"]'], ['id' => $adminId]);
+        $token = bin2hex(random_bytes(24));
+        $this->db->executeStatement(
+            "INSERT INTO identity_session (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), ?, ?, clock_timestamp() + interval '1 hour')",
+            [$adminId, hash('sha256', $token)],
+        );
+        $before = $this->readSucceededRefundHistory($seatIds[0], $token);
+        self::assertNull($before['receivedAt']);
+
+        $externalRefundId = $this->externalRefundId($refundIds[0]);
+        $this->deliver($this->refundNotification($externalRefundId, $gatewayPaymentId, '50.00'));
+        $this->deliver($this->refundNotification($this->externalRefundId($refundIds[1]), $gatewayPaymentId));
+        [$exitCode, $output] = $this->runApply();
+        self::assertSame(0, $exitCode, $output);
+        self::assertSame('refund_document_conflict_refund_amount', $this->acceptedRow($this->notificationIds[0])['result']);
+        self::assertSame('refund_already_succeeded', $this->acceptedRow($this->notificationIds[1])['result']);
+        self::assertSame($before, $this->readSucceededRefundHistory($seatIds[0], $token), 'Чужой возврат и конфликтный документ не дают receivedAt');
+
+        $this->deliver($this->refundNotification($externalRefundId, $gatewayPaymentId));
+        [$exitCode, $output] = $this->runApply();
+        self::assertSame(0, $exitCode, $output);
+        self::assertSame('refund_already_succeeded', $this->acceptedRow($this->notificationIds[2])['result']);
+        $receivedAt = $this->db->fetchOne('SELECT received_at FROM payment_webhook WHERE gateway_event_id = ?', [$this->notificationIds[2]]);
+        $history = $this->readSucceededRefundHistory($seatIds[0], $token);
+        self::assertNotNull($history['receivedAt']);
+        self::assertEquals(new \DateTimeImmutable($receivedAt), new \DateTimeImmutable($history['receivedAt']));
+        self::assertSame(array_replace($before, ['receivedAt' => $history['receivedAt']]), $history);
+
+        $this->deliver($this->refundNotification($externalRefundId, $gatewayPaymentId));
+        [$exitCode, $output] = $this->runApply();
+        self::assertSame(0, $exitCode, $output);
+        self::assertSame($history, $this->readSucceededRefundHistory($seatIds[0], $token));
+        self::assertSame($transitions, $this->db->fetchAllAssociative(
+            'SELECT * FROM financial_status_history WHERE refund_id IN (SELECT id FROM refund WHERE payment_id = ?) ORDER BY id',
+            [$paymentId],
+        ), 'Поздние уведомления не создают повторных финансовых переходов');
+        self::assertSame($jobs, $this->jobCount(), 'Поздние уведомления не ставят повторные письма');
+    }
+
     #[TestDox('Два возврата равной суммы одного платежа остаются разными операциями и считаются раздельно')]
     public function testTwoEqualRefundsOfOnePaymentStayDistinct(): void
     {
@@ -434,6 +487,21 @@ final class RefundWebhookTest extends WebTestCase
         self::assertIsArray($body);
 
         return $body;
+    }
+
+    /** @return array<string, mixed> */
+    private function readSucceededRefundHistory(string $seatId, string $token): array
+    {
+        $this->client->request('GET', '/api/v1/admin/registrations/'.$seatId.'/history', server: [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$token,
+        ]);
+        $response = $this->client->getResponse();
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
+        $body = json_decode((string) $response->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $facts = array_values(array_filter($body['timeline'], static fn (array $fact): bool => 'refund' === $fact['kind'] && 'succeeded' === $fact['toStatus']));
+        self::assertCount(1, $facts);
+
+        return $facts[0];
     }
 
     /** @return array{id: string, status: string, gateway_refund_id: ?string} */
