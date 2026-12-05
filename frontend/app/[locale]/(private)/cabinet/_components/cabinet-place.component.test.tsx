@@ -13,6 +13,8 @@ import { render, TestQuerySnapshot, testSession } from '#/tests/participant-quer
 import { CabinetDetailReader } from '@/[locale]/(private)/cabinet/_components/cabinet-detail-reader'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
 
+import { useCabinetActionBoundary } from '@/[locale]/(private)/cabinet/_components/use-cabinet-action-boundary'
+
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
 const groupId = '019b1000-0000-7000-8000-000000000004'
@@ -688,4 +690,23 @@ describe.each(['ru', 'en'] as const)('Актуальное событие в д�
         await expect.element(details).toMatchTextContent('12:30')
         await expect.element(details).toMatchTextContent('UTC+12')
     })
+})
+
+it('обновляет бесплатное место после включительной границы отмены', async () => {
+    const item = seat()
+    const refresh = vi.fn()
+    function Boundary() {
+        useCabinetActionBoundary([item], refresh)
+        return null
+    }
+    vi.useFakeTimers()
+    try {
+        vi.setSystemTime(new Date(item.actions.cancel.cutoffAt))
+        await render(<Boundary />)
+        expect(refresh).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+        expect(refresh).toHaveBeenCalledTimes(1)
+    } finally {
+        vi.useRealTimers()
+    }
 })

@@ -11,12 +11,15 @@ export function useCabinetActionBoundary(seats: MyRegistrationGroupSeat[], refre
         ...new Set(
             seats
                 .flatMap((seat) => [
-                    seat.actions.cancel.allowed ? seat.actions.cancel.cutoffAt : null,
-                    seat.actions.pay?.allowed ? seat.actions.pay.holdExpiresAt : null,
-                    seat.status === 'pending_payment' ? seat.holdExpiresAt : null,
+                    // Отмена доступна включительно до cutoffAt.
+                    seat.actions.cancel.allowed
+                        ? Date.parse(seat.actions.cancel.cutoffAt) + 1
+                        : NaN,
+                    seat.actions.pay?.allowed
+                        ? Date.parse(seat.actions.pay.holdExpiresAt ?? '')
+                        : NaN,
+                    seat.status === 'pending_payment' ? Date.parse(seat.holdExpiresAt ?? '') : NaN,
                 ])
-                .filter((value) => value !== null)
-                .map((value) => Date.parse(value))
                 .filter((value) => Number.isFinite(value)),
         ),
     ]

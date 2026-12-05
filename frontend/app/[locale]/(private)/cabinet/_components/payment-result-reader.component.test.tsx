@@ -173,17 +173,18 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
                 .elements(),
         ).toHaveLength(0)
         await expect.poll(() => document.querySelector('[aria-busy=true]')).not.toBeNull()
-        expect(page.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(2)
+        const participants = page.getByRole('table')
+        expect(participants.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(2)
         finish(new Response(null, { status: 503 }))
         await expect
             .element(page.getByRole('alert'))
             .toHaveTextContent(labels.cabinet.refreshFailed)
-        expect(page.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(2)
+        expect(participants.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(2)
         page.getByRole('button', { name: labels.cabinet.retryRead, exact: true })
             .element()
             .dispatchEvent(new MouseEvent('click', { bubbles: true }))
         await expect
-            .poll(() => page.getByText(states.placeConfirmed, { exact: true }).elements().length)
+            .poll(() => participants.getByText(states.placeConfirmed, { exact: true }).elements().length)
             .toBe(2)
         await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
 
