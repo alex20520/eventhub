@@ -172,7 +172,7 @@ const event = useQuery(getEventOptions({ path: { sourceId } }))
 
 ## Связанные документы
 
-- [Правило завершения HTTP API и статусы политик](../../docs/api-contract-delivery.md)
+- [Проверка API на бэкенде](../../backend/README.md)
 - [Backend OpenAPI и provider-тесты](../../backend/README.md#openapi)
 - [Как API-запрос доходит до backend](bff-proxy.md)
 - [Режим моков](mock-mode.md)

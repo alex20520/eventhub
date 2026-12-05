@@ -57,4 +57,4 @@ printf '\nЧерез прокси:\n'
 printf '  Сайт:          http://eventhub.127.0.0.1.nip.io:%s/events/%s\n' "$proxy_port" "$event_id"
 printf '  API:           http://api.eventhub.127.0.0.1.nip.io:%s/api/v1/ru/events/%s\n' "$proxy_port" "$event_id"
 printf '  Админка:       http://bitrix.eventhub.127.0.0.1.nip.io:%s/bitrix/admin/\n' "$proxy_port"
-printf '\nПроверка: make app-smoke и make smoke. Инструкция: docs/local-development.md\n'
+printf '\nПроверка: make app-smoke и make smoke. Список команд: make help.\n'

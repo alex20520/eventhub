@@ -18,7 +18,7 @@ Symfony в `backend/` отвечает за участников, доступ �
 не переносятся в Bitrix.
 
 Основание: [ТЗ](../ТЗ%20для%20кандидата.md) и
-[актуальный разбор](../planning/EventHub%20—%20разбор%20перед%20реализацией.md).
+[решения по передаче контента](../handover/decisions.md#контент-и-доступ).
 Подробности полного контента и доставки находятся в изменениях
 [extend-bitrix-event-content](../openspec/changes/extend-bitrix-event-content/design.md)
 и [verify-event-delivery](../openspec/changes/verify-event-delivery/design.md).
