@@ -120,9 +120,9 @@ export function Checkout({
                                 {new Intl.DateTimeFormat(locale, {
                                     hour: '2-digit',
                                     minute: '2-digit',
-                                    timeZone: event?.timezone,
-                                    timeZoneName: 'short',
-                                }).format(new Date(holdExpiresAt))}
+                                    timeZone: event?.timezone ?? 'UTC',
+                                }).format(new Date(holdExpiresAt))}{' '}
+                                {formatTimezoneLabel(event?.timezone ?? 'UTC', new Date(holdExpiresAt), locale)}
                             </time>
                         </p>
                         {remainingSeconds === 0 && <p>{labels.checkout.deadlineReached}</p>}

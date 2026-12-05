@@ -50,13 +50,23 @@ services:
     depends_on:
       frontend-cache-init:
         condition: service_completed_successfully
-    command: [./node_modules/.bin/next, dev, --webpack, --hostname, 0.0.0.0]
+    command:
+      - sh
+      - -ec
+      - |
+        if [ "${APP_ENV:-dev}" = prod ]; then
+          export NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+          npm run build
+          npm run preprod
+          exec node .next/standalone/server.js
+        fi
+        exec ./node_modules/.bin/next dev --webpack --hostname 0.0.0.0
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 20
-      start_period: 15s
+      start_period: 10m
 
   proxy:
     image: nginx:stable-alpine

@@ -39,7 +39,7 @@ fi
 "${compose[@]}" exec -T api php bin/console cache:clear
 "${compose[@]}" exec -T api php bin/console doctrine:migrations:migrate --no-interaction
 "${compose[@]}" exec -T api php bin/console app:events:sync
-"${compose[@]}" up -d --wait --wait-timeout 120
+"${compose[@]}" up -d --wait --wait-timeout 720
 source scripts/published-event-id.sh
 event_id=$(published_event_id "${compose[@]}")
 printf '\nBootstrap завершён.\n'

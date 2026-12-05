@@ -100,7 +100,7 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
             md:pb-0
         `}>
             <Breadcrumb aria-label={labels.event.breadcrumb} className="mb-6">
-                <BreadcrumbList className="items-start gap-2">
+                <BreadcrumbList className="gap-2">
                     <BreadcrumbItem>
                         <BreadcrumbLink
                             className="hover:underline"
@@ -123,13 +123,6 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                     } as CSSProperties
                 }
             >
-                <EventArtwork sourceId={event.sourceId} />
-                <div aria-hidden="true" className={`
-                    pointer-events-none absolute inset-y-0 left-0 w-[calc(100%-22px)]
-                    bg-(--event-artwork-color)
-                    md:w-[calc(100%-220px)]
-                    [@media(width>900px)]:w-[calc(100%-232px)]
-                `} />
                 <div className={eventHeroGridClassName}>
                     <div className="flex min-w-0 flex-col">
                         <EventClassification city={event.city} topic={event.topic} />
@@ -170,13 +163,6 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                                 />
                                 <span className="min-w-0 wrap-anywhere">
                                     <span data-event-interval="">{interval.range}</span>
-                                    {interval.duration === null ? null : (
-                                        <>
-                                            {' '}
-                                            ·{' '}
-                                            <span data-event-duration="">{interval.duration}</span>
-                                        </>
-                                    )}
                                     {' · '}
                                     {formatTimezoneLabel(event.timezone, start, locale)}
                                 </span>
@@ -192,20 +178,23 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                             ) : null}
                         </TypographyPreset>
                     </div>
-                    <div aria-hidden="true" className={`
-                        hidden self-start rounded-md border border-current/30
-                        bg-(--event-artwork-color) px-3 py-5 text-center
-                        md:grid
-                    `}>
-                        <span className="font-display text-[4rem] leading-none">
-                            {dateParts.day}
-                        </span>
-                        <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
-                            {dateParts.month}
-                        </span>
-                        <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
-                            {dateParts.year}
-                        </span>
+                    <div className="hidden md:relative md:block md:self-start md:translate-x-[30px] md:-translate-y-[10px]">
+                        <EventArtwork sourceId={event.sourceId} banner />
+                        <div aria-hidden="true" className={`
+                            relative hidden rounded-md border border-current/30
+                            bg-(--event-artwork-color) px-3 py-5 text-center
+                            md:grid
+                        `}>
+                            <span className="font-display text-[4rem] leading-none">
+                                {dateParts.day}
+                            </span>
+                            <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
+                                {dateParts.month}
+                            </span>
+                            <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
+                                {dateParts.year}
+                            </span>
+                        </div>
                     </div>
                 </div>
             </header>

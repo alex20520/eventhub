@@ -868,9 +868,9 @@ for (const [id, locale] of ['catalog-one', 'catalog-long', 'catalog-empty-texts'
 test('время мероприятия: диапазон, длительность и неизвестное окончание', async ({ page }) => {
     await page.goto('/ru/events/catalog-one')
     await expect(page.locator('[data-event-interval]')).toHaveText('02:30–05:30')
-    await expect(page.locator('[data-event-duration]')).toHaveText('3 ч')
+    await expect(page.locator('[data-event-interval]').locator('..')).not.toContainText('3 ч')
     await page.goto('/en/events/catalog-one')
-    await expect(page.locator('[data-event-duration]')).toHaveText('3 h')
+    await expect(page.locator('[data-event-interval]').locator('..')).not.toContainText('3 h')
 
     for (const width of widths) {
         await page.setViewportSize({ width, height: 900 })
@@ -884,7 +884,7 @@ test('время мероприятия: диапазон, длительнос�
     await expect(page.locator('[data-event-duration]')).toHaveCount(0)
 })
 
-test('обложка мероприятия: один SVG и реальные цвета при переходе, смене локали и темы', async ({
+test('обложка мероприятия: цвет каталога и орнамент баннера при переходе, смене локали и темы', async ({
     page,
 }) => {
     test.setTimeout(90_000)
@@ -902,15 +902,12 @@ test('обложка мероприятия: один SVG и реальные ц
         ).toBe(artwork)
     }
 
+    const art = page.locator('[data-event-id="catalog-one"] [data-event-artwork]')
+    const color = await art.locator('rect').getAttribute('fill')
+
     await page.getByRole('link', { name: 'English event', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('English event')
     await expect(page.locator('article:visible > header [data-event-artwork]')).toHaveCount(1)
-    expect(
-        await page
-            .locator('article:visible > header [data-event-artwork]')
-            .evaluate((element) => element.outerHTML),
-    ).toBe(artwork)
-
     for (const locale of ['ru', 'en']) {
         await page.goto(`/${locale}/events/catalog-one`)
 
@@ -922,7 +919,7 @@ test('обложка мероприятия: один SVG и реальные ц
             for (const width of widths) {
                 await page.setViewportSize({ width, height: 900 })
                 const hero = page.locator('article:visible > header')
-                const fill = await hero.locator('[data-event-artwork] rect').getAttribute('fill')
+                const fill = color
                 const screenshot = await hero.screenshot()
                 const palette = await page.evaluate(
                     async ({ bytes, color }) => {
@@ -963,11 +960,15 @@ test('обложка мероприятия: один SVG и реальные ц
                 // Compare rendered pixels, not just SVG source: a dark scrim must fail this check.
                 expect(palette.background).toBeGreaterThan(0.5)
                 expect(palette.ink).toBeGreaterThan(0.005)
-                expect(
-                    await page
-                        .locator('article:visible > header [data-event-artwork]')
-                        .evaluate((element) => element.outerHTML),
-                ).toBe(artwork)
+                const ornament = hero.locator('[data-event-artwork]')
+                await expect(ornament).toHaveCSS('position', 'absolute')
+                await expect(ornament).toHaveCSS('border-top-color', 'rgb(32, 33, 29)')
+                if (width >= 768) {
+                    const ring = await ornament.boundingBox()
+                    const date = await ornament.locator('..').locator(':scope > [aria-hidden=true]').last().boundingBox()
+                    expect(Math.abs(ring!.x + ring!.width / 2 - date!.x - date!.width / 2)).toBeLessThan(1)
+                    expect(Math.abs(ring!.y + ring!.height / 2 - date!.y - date!.height / 2)).toBeLessThan(1)
+                }
                 expect(
                     await page.evaluate(
                         () => document.documentElement.scrollWidth <= window.innerWidth,

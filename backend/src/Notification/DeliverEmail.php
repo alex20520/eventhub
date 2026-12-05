@@ -307,9 +307,11 @@ final readonly class DeliverEmail
             $subject = 'EventHub login code';
             $text = "Your EventHub login code is: {$payload['code']}\n\nThe code can be used only once.\n";
         } elseif ('event_rescheduled' === $delivery['template']) {
-            $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
-            $subject = 'EventHub event rescheduled';
-            $text = "{$payload['event_title']}\n\nThe event has been rescheduled.\nNew start: {$when}\n";
+            $title = $payload['event_title'];
+            $subject = 'Перенос мероприятия «'.preg_replace('/\s+/u', ' ', $title).'»';
+            $when = $this->formatRussianEventMoment($payload['starts_at'], $payload['timezone']);
+            $text = "Мероприятие «{$title}» перенесли.\nНовое начало — {$when}.\n"
+                ."Часовой пояс мероприятия: {$payload['timezone']}.\n";
         } elseif ('payment_refunded' === $delivery['template']) {
             $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
             $subject = 'Оплата возвращена';
@@ -321,18 +323,27 @@ final readonly class DeliverEmail
         } else {
             $when = $this->formatEventMoment($payload['starts_at'], $payload['timezone']);
             $summary = 'registration_group_summary' === $delivery['template'];
-            $subject = $summary ? 'EventHub group confirmation' : 'EventHub registration confirmed';
             $names = $summary ? implode(', ', $payload['participant_names']) : $payload['participant_name'];
-            $text = "{$payload['event_title']}\n{$when}\n{$names}\nGroup: {$payload['group_id']}\n";
-            if (!$summary) {
-                $text .= "Registration: {$payload['registration_id']}\n";
-            }
             if (true === ($payload['payment_confirmed'] ?? false)) {
                 $subject = $summary ? 'Оплата заявки подтверждена' : 'Ваше место подтверждено';
                 $confirmation = $summary
                     ? "Оплата получена. Подтверждённые участники: {$names}."
                     : "{$names}, ваше место подтверждено. Оплата получена.";
                 $text = "{$confirmation}\n\nМероприятие: {$payload['event_title']}\nНачало: {$when}\n";
+            } else {
+                $title = $payload['event_title'];
+                $subjectTitle = preg_replace('/\s+/u', ' ', $title);
+                $subject = ($summary ? 'Заявка подтверждена' : 'Вы записаны').' на «'.$subjectTitle.'»';
+                $date = $this->formatRussianEventMoment($payload['starts_at'], $payload['timezone']);
+                $text = $summary
+                    ? "Ваша заявка на «{$title}» подтверждена.\nУчастники: {$names}.\n"
+                    : "{$names}, вы записаны на «{$title}». Ваше место подтверждено.\n";
+                $text .= "\nНачало — {$date}. Участие бесплатное.\n"
+                    ."Детали записи доступны на сайте EventHub в разделе «Мои события».\n"
+                    ."\nНомер заявки: {$payload['group_id']}\n";
+                if (!$summary) {
+                    $text .= "Номер записи: {$payload['registration_id']}\n";
+                }
             }
         }
 
@@ -341,6 +352,14 @@ final readonly class DeliverEmail
             ->to(new Address($delivery['recipient_email']))
             ->subject($subject)
             ->text($text);
+    }
+
+    private function formatRussianEventMoment(string $startsAt, string $timezone): string
+    {
+        $local = (new \DateTimeImmutable($startsAt))->setTimezone(new \DateTimeZone($timezone));
+        $formatter = new \IntlDateFormatter('ru_RU', \IntlDateFormatter::NONE, \IntlDateFormatter::NONE, $timezone, null, "d MMMM y 'года в' HH:mm");
+
+        return $formatter->format($local).' (UTC'.$local->format('P').')';
     }
 
     /** The stored moment is absolute, so the local text depends only on the snapshot IANA timezone. */

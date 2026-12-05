@@ -39,6 +39,16 @@ const snapshot: RegistrationHistoryPage = {
         financial: null,
         payment: [
             {
+                paymentId: '019b1000-0000-7000-8000-000000000009',
+                amountMinor: 490_000,
+                currency: 'RUB',
+                status: 'failed',
+                capturedAt: null,
+                accountedAt: null,
+                signedSuccessReceivedAt: null,
+                reviewStatus: 'not_required',
+            },
+            {
                 paymentId: '019b1000-0000-7000-8000-000000000010',
                 amountMinor: 490_000,
                 currency: 'RUB',
@@ -293,7 +303,7 @@ it.each([
         await expect
             .element(
                 page.getByRole('region', {
-                    name: `${labels.management.payment} ${snapshot.registration.payment![0]!.paymentId}`,
+                    name: `${labels.management.payment} ${snapshot.registration.payment!.at(-1)!.paymentId}`,
                 }),
             )
             .toHaveTextContent(labels.management.paymentStates.succeeded)
@@ -314,6 +324,10 @@ it.each([
         expect(page.getByRole('region', { name: text.details }).element().textContent).toContain(
             'original-creator',
         )
+        expect(page.getByRole('region', {
+            name: `${labels.management.payment} ${snapshot.registration.payment![0]!.paymentId}`,
+        }).query()).toBeNull()
+        expect(money.element().textContent).toContain(labels.management.paymentStates.failed)
         expect(money.element().textContent).toContain(labels.management.paymentStates.succeeded)
         expect(money.element().textContent).toContain(
             labels.cabinet.cancellationResult.refundStatuses.reserved,

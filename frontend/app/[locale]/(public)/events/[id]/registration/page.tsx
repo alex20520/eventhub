@@ -42,12 +42,8 @@ export default async function RegistrationPage({ params, searchParams }: Registr
     const event = result && 'title' in result ? result : undefined
     const booking = event ? await readInitialEventBooking(event) : undefined
 
-    return (
-        <TypographyPreset
-            as="div"
-            preset="body"
-            className="mx-auto grid w-full max-w-[1216px] min-w-0 gap-6 wrap-anywhere"
-        >
+    const registrationHeading = (
+        <>
             <Link className={cn(typographyPresetVariants({ preset: 'label' }), `
                 inline-flex w-fit items-center gap-2 text-muted-foreground
                 hover:text-foreground
@@ -57,16 +53,26 @@ export default async function RegistrationPage({ params, searchParams }: Registr
             <TypographyPreset as="h1" preset="page-title">
                 {labels.registration.title}
             </TypographyPreset>
+        </>
+    )
 
-            <p className={`
-                hidden
-                noscript:block
-            `}>{labels.registration.javascriptRequired}</p>
+    return (
+        <TypographyPreset
+            as="div"
+            preset="body"
+            className="mx-auto grid w-full max-w-[1216px] min-w-0 gap-6 wrap-anywhere"
+        >
             <ParticipantSessionBoundary
                 loadingFallback={
-                    <div className="noscript:hidden">
-                        <SessionLoading label={labels.auth.checkingSession} />
-                    </div>
+                    <>
+                        <div className="hidden noscript:contents">
+                            {registrationHeading}
+                            <p>{labels.registration.javascriptRequired}</p>
+                        </div>
+                        <div className="noscript:hidden">
+                            <SessionLoading label={labels.auth.checkingSession} />
+                        </div>
+                    </>
                 }
                 labels={labels.auth}
                 returnPath={
@@ -74,6 +80,7 @@ export default async function RegistrationPage({ params, searchParams }: Registr
                     (initialMode === 'group' ? '?mode=group' : '')
                 }
             >
+                {registrationHeading}
                 <QuerySnapshot
                     queryKey={participantKeys.booking(booking?.own.owner ?? null, locale, id)}
                     data={booking}

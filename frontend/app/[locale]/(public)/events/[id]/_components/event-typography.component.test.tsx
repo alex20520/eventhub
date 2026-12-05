@@ -159,7 +159,7 @@ it.each(['ru', 'en'] as const)(
         const view = await render(<BookingPanel {...booking} />)
         expectText(view.getByText(t.perPerson).element(), 14, 20)
         expectText(view.getByText(t.updated).element(), 14, 20)
-        expectText(view.getByText(t.honestSeats).element(), 14, 20)
+        expectText(view.getByText(`${t.honestSeats} ${t.paymentTime}`).element(), 14, 20)
         expectText(view.getByText(`7 ${t.seatsLeft}`).element(), 14, 20, 700)
         expect(
             view

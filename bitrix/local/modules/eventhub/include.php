@@ -8,6 +8,18 @@ AddEventHandler('iblock', 'OnIBlockPropertyBuildList', [
     \EventHub\Property\ProgrammeItemsProperty::class,
     'description',
 ]);
+AddEventHandler('iblock', 'OnIBlockPropertyBuildList', [
+    \EventHub\Property\DateTimeProperty::class, 'description',
+]);
+AddEventHandler('iblock', 'OnIBlockPropertyBuildList', [
+    \EventHub\Property\DateTimeProperty::class, 'timezoneDescription',
+]);
+AddEventHandler('iblock', 'OnIBlockPropertyBuildList', [
+    \EventHub\Property\RublePriceProperty::class, 'description',
+]);
+AddEventHandler('iblock', 'OnIBlockPropertyBuildList', [
+    \EventHub\Property\RublePriceProperty::class, 'currencyDescription',
+]);
 foreach (['description', 'longDescription', 'inheritDescription'] as $description) {
     AddEventHandler('iblock', 'OnIBlockPropertyBuildList', [
         \EventHub\Property\ContentTextProperty::class, $description,

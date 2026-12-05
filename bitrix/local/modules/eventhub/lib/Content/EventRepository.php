@@ -128,7 +128,10 @@ final class EventRepository
             $fields = $entry['fields'];
             $properties = $entry['properties'];
             $priceAmountMinor = $this->integerValue($properties['PRICE_AMOUNT_MINOR'] ?? null);
-            $priceCurrencyRaw = (string) ($properties['PRICE_CURRENCY']['VALUE'] ?? '');
+            $priceCurrency = strtoupper(trim((string) ($properties['PRICE_CURRENCY']['VALUE'] ?? '')));
+            if ($priceAmountMinor !== null && ($priceCurrency === '' || preg_match('/^(?:руб\.?|₽)$/iu', $priceCurrency))) {
+                $priceCurrency = 'RUB';
+            }
             $registrationOpensAt = (string) ($properties['REGISTRATION_OPENS_AT']['VALUE'] ?? '');
             $coverImageUrl = (string) ($properties['COVER_IMAGE_URL']['VALUE'] ?? '');
             $programmeRu = (string) ($properties['PROGRAM_RU']['VALUE'] ?? '');
@@ -166,7 +169,7 @@ final class EventRepository
                 'cityCode' => $this->enumCode($properties['CITY_CODE'] ?? null, $enumCodes),
                 'topicCode' => $this->enumCode($properties['TOPIC_CODE'] ?? null, $enumCodes),
                 'priceAmountMinor' => $priceAmountMinor,
-                'priceCurrency' => $priceCurrencyRaw === '' ? null : strtoupper($priceCurrencyRaw),
+                'priceCurrency' => $priceAmountMinor === null ? null : $priceCurrency,
                 'registrationOpensAt' => $registrationOpensAt === '' ? null : $registrationOpensAt,
                 'organizerId' => $this->integerValue($properties['ORGANIZER_ID'] ?? null) !== null
                     ? (string) $this->integerValue($properties['ORGANIZER_ID'] ?? null)

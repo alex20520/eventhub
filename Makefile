@@ -91,7 +91,7 @@ bootstrap:
 
 ## Запустить подготовленный полный стенд и дождаться готовности, без установки зависимостей.
 app-up: .env
-	$(APP_COMPOSE) up -d --wait --wait-timeout 120
+	$(APP_COMPOSE) up -d --wait --wait-timeout 720
 	@bash scripts/app-urls.sh
 
 ## Остановить полный стенд и удалить его контейнеры и сеть, сохранив тома с данными.
@@ -110,7 +110,7 @@ app-ps:
 frontend-deps:
 	$(APP_COMPOSE) stop frontend
 	$(APP_COMPOSE) run --rm --no-deps frontend npm ci
-	$(APP_COMPOSE) up -d --wait --wait-timeout 120 frontend
+	$(APP_COMPOSE) up -d --wait --wait-timeout 720 frontend
 
 ## Установить зависимости backend по lock-файлу и перезапустить API после bootstrap.
 backend-deps:

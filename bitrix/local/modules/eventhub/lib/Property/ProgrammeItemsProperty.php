@@ -215,7 +215,7 @@ final class ProgrammeItemsProperty
         $html = '<fieldset data-programme-row><legend>Пункт программы</legend>';
         $html .= '<input type="hidden" name="'.$base.'[id]" value="'.self::escape($item['id']).'">';
         $html .= '<input type="hidden" name="'.$base.'[enPresent]" value="'.(array_key_exists('en', $item['translations']) ? '1' : '0').'">';
-        $html .= '<label>Начало (RFC3339) <input type="text" name="'.$base.'[startsAt]" value="'.self::escape($item['startsAt']).'"></label>';
+        $html .= '<div>Начало пункта '.DateTimeProperty::input($name.'[items]['.$index.'][startsAt]', $item['startsAt']).'</div>';
         foreach (['ru' => 'RU', 'en' => 'EN'] as $locale => $label) {
             foreach (['title' => 'Название', 'description' => 'Описание'] as $field => $caption) {
                 $text = $item['translations'][$locale][$field] ?? null;

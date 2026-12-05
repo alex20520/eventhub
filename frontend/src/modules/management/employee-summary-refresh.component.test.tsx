@@ -224,7 +224,7 @@ const presentations = (['ru', 'en'] as const).flatMap((locale) =>
     ),
 )
 
-function expectStateTypography(element: HTMLElement) {
+function expectStateTypography(element: Element) {
     const style = getComputedStyle(element)
     expect(style.fontSize).toBe('14px')
     expect(style.lineHeight).toBe('20px')
@@ -232,7 +232,7 @@ function expectStateTypography(element: HTMLElement) {
     expect(style.fontWeight).toBe('400')
 }
 
-function expectAlertTypography(element: HTMLElement) {
+function expectAlertTypography(element: Element) {
     expectStateTypography(element)
     const style = getComputedStyle(element)
     expect(style.paddingTop).toBe('16px')

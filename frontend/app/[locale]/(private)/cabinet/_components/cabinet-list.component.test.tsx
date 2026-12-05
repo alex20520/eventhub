@@ -128,6 +128,21 @@ function interactiveList({
 }
 
 describe('Состояния чтения списка', () => {
+    it('обновляет ожидающее оплаты место до подтверждения без возврата фокуса', async () => {
+        const original = seat(1, { status: 'pending_payment' })
+        const waiting = response([original])
+        const paid = response([seat(1)])
+        const request = vi.mocked(fetch)
+            .mockResolvedValueOnce(Response.json(waiting))
+            .mockResolvedValueOnce(Response.json(paid))
+        const screen = await render(interactiveList({ data: waiting }))
+        await expect.element(screen.getByText('Ожидает оплаты', { exact: true })).toBeVisible()
+        await expect
+            .element(screen.getByText('Место подтверждено', { exact: true }), { timeout: 8000 })
+            .toBeVisible()
+        expect(request).toHaveBeenCalledTimes(2)
+    }, 10000)
+
     it('при возврате фокуса сохраняет карточку до ответа и применяет свежие данные', async () => {
         const original = seat(1)
         const pending = Promise.withResolvers<Response>()

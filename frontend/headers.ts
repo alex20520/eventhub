@@ -1,11 +1,14 @@
 import type { NextConfig } from 'next/dist/server/config-shared'
 
 import { isDev } from '#/constants/env'
+import { clientEnvironment } from '#/env/client'
 
 export const headers: NextConfig['headers'] = async () => {
     if (isDev) {
         return []
     }
+
+    const isHttps = new URL(clientEnvironment.NEXT_PUBLIC_FRONT_URL).protocol === 'https:'
 
     return [
         {
@@ -58,7 +61,7 @@ export const headers: NextConfig['headers'] = async () => {
                             base-uri 'self';
                             form-action 'self';
                             frame-ancestors 'none';
-                            upgrade-insecure-requests;
+                            ${isHttps ? 'upgrade-insecure-requests;' : ''}
                             connect-src 'self' data: wss: ws:;
                         `.replaceAll('\n', ''),
                 },

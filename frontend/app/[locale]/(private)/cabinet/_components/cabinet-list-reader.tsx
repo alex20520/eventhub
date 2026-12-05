@@ -14,6 +14,14 @@ import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
 import { CabinetList } from '@/[locale]/(private)/cabinet/_components/cabinet-list'
 
+function hasPendingPayment(data: CabinetEvents | undefined) {
+    return data?.items.some(
+        (item) =>
+            item.status === 'pending_payment' ||
+            data.groups[item.groupId]?.some((seat) => seat.status === 'pending_payment'),
+    ) === true
+}
+
 export function CabinetListReader({
     locale,
     page,
@@ -45,7 +53,9 @@ function CabinetListReading({ locale, page, period }: Parameters<typeof CabinetL
         gcTime: 0,
         staleTime: 0,
         retry: false,
-        refetchOnMount: (resource) => resource.state.isInvalidated,
+        refetchOnMount: ({ state }) => state.isInvalidated || hasPendingPayment(state.data),
+        refetchInterval: ({ state }) =>
+            state.status !== 'error' && hasPendingPayment(state.data) ? 5_000 : false,
         refetchOnReconnect: false,
         queryFn: async ({ signal }) => readCabinetEvents(session, { locale, period, page, signal }),
     })

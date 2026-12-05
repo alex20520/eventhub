@@ -42,7 +42,7 @@ describe('диапазон и фактическая длительность м
             'en',
         )
         expect(value).toStrictEqual({
-            range: '01:30 GMT+01:00\u201304:30 GMT+02:00',
+            range: '01:30 (UTC+1)\u201304:30 (UTC+2)',
             duration: '2 h',
         })
     })

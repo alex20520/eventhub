@@ -56,7 +56,7 @@ test('verifies participant confirmation and representative summary in the real M
         while (Date.now() < deadline) {
             messages = await listMessages(request)
             const registrationMessages = messages.filter((message) =>
-                /registration confirmed|group confirmation/i.test(message.Subject ?? ''),
+                /^Вы записаны на|^Заявка подтверждена на/i.test(message.Subject ?? ''),
             )
 
             if (registrationMessages.length === 2) {
@@ -69,7 +69,7 @@ test('verifies participant confirmation and representative summary in the real M
         }
 
         const registrationMessages = messages.filter((message) =>
-            /registration confirmed|group confirmation/i.test(message.Subject ?? ''),
+            /^Вы записаны на|^Заявка подтверждена на/i.test(message.Subject ?? ''),
         )
         expect(registrationMessages).toHaveLength(2)
 
@@ -100,20 +100,20 @@ test('verifies participant confirmation and representative summary in the real M
             ),
         )
 
-        expect(participant?.Subject).toMatch(/registration confirmed/i)
+        expect(participant?.Subject).toMatch(/^Вы записаны на/i)
         const { participantName } = state
         expect(participantName).toBeTruthy()
         expect(participant?.Text).toContain(participantName)
         expect(participant?.Text).toContain(state.groupId)
         expect(participant?.Text).toContain(state.seatIds[0])
-        expect(representative?.Subject).toMatch(/group confirmation/i)
+        expect(representative?.Subject).toMatch(/^Заявка подтверждена на/i)
         expect(representative?.Text).toContain(participantName)
         expect(representative?.Text).toContain(state.groupId)
 
         const finalMessages = await listMessages(request)
         expect(
             finalMessages.filter((message) =>
-                /registration confirmed|group confirmation/i.test(message.Subject ?? ''),
+                /^Вы записаны на|^Заявка подтверждена на/i.test(message.Subject ?? ''),
             ),
         ).toHaveLength(2)
     } finally {

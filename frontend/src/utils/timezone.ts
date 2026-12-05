@@ -15,7 +15,7 @@ const zoneAbbreviations: Partial<Record<string, Record<Locale, string>>> = {
     'Europe/Kaliningrad': { ru: 'КЛН', en: 'KALT' },
 }
 
-function utcOffset(timeZone: string, date: Date): string {
+export function formatUtcOffset(timeZone: string, date: Date): string {
     const parts = new Intl.DateTimeFormat('ru-RU', {
         timeZone,
         timeZoneName: 'shortOffset',
@@ -33,8 +33,8 @@ export function formatTimezoneLabel(timeZone: string, date: Date, locale: Locale
     const abbr = zoneAbbreviations[timeZone]?.[locale]
 
     if (abbr !== undefined) {
-        return `${abbr} (${utcOffset(timeZone, date)})`
+        return `${abbr} (${formatUtcOffset(timeZone, date)})`
     }
 
-    return utcOffset(timeZone, date)
+    return formatUtcOffset(timeZone, date)
 }

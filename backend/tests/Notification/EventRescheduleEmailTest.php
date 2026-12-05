@@ -54,11 +54,11 @@ final class EventRescheduleEmailTest extends KernelTestCase
         self::assertTrue((new DeliverEmail($this->db, $mailer, codeAttempts: 2))->deliverNext());
 
         $letter = $sent[0];
-        self::assertSame('EventHub event rescheduled', $letter->getSubject());
+        self::assertSame('Перенос мероприятия «EventHub meetup»', $letter->getSubject());
         self::assertSame('alice@example.org', $letter->getTo()[0]->getAddress());
         $text = (string) $letter->getTextBody();
         self::assertStringContainsString('EventHub meetup', $text);
-        self::assertStringContainsString('2030-05-04 15:30', $text);
+        self::assertStringContainsString('Новое начало — 4 мая 2030 года в 15:30', $text);
         self::assertStringContainsString('Europe/Moscow', $text);
         self::assertStringContainsString('+03:00', $text);
 
@@ -102,16 +102,16 @@ final class EventRescheduleEmailTest extends KernelTestCase
         self::assertFalse($worker->deliverNext());
 
         self::assertStringContainsString('EventHub meetup', $byRecipient['alice@example.org']);
-        self::assertStringContainsString('2030-05-04 22:30', $byRecipient['alice@example.org']);
+        self::assertStringContainsString('4 мая 2030 года в 22:30', $byRecipient['alice@example.org']);
         self::assertStringContainsString('Asia/Vladivostok', $byRecipient['alice@example.org']);
         self::assertStringContainsString('+10:00', $byRecipient['alice@example.org']);
-        self::assertStringNotContainsString('2030-06-11', $byRecipient['alice@example.org']);
+        self::assertStringNotContainsString('11 июня', $byRecipient['alice@example.org']);
 
         self::assertStringContainsString('EventHub meetup second move', $byRecipient['bob@example.org']);
-        self::assertStringContainsString('2030-06-11 09:00', $byRecipient['bob@example.org']);
+        self::assertStringContainsString('11 июня 2030 года в 09:00', $byRecipient['bob@example.org']);
         self::assertStringContainsString('Europe/Moscow', $byRecipient['bob@example.org']);
         self::assertStringContainsString('+03:00', $byRecipient['bob@example.org']);
-        self::assertStringNotContainsString('2030-05-04', $byRecipient['bob@example.org']);
+        self::assertStringNotContainsString('4 мая', $byRecipient['bob@example.org']);
 
         self::assertSame(2, (int) $this->db->fetchOne("SELECT count(*) FROM email_delivery WHERE status = 'sent' AND payload::text = '{}'"));
         self::assertSame(
@@ -154,7 +154,7 @@ final class EventRescheduleEmailTest extends KernelTestCase
 
         self::assertCount(2, $bodies);
         self::assertSame($bodies[0], $bodies[1]);
-        self::assertStringContainsString('2030-05-04 22:30', $bodies[0]);
+        self::assertStringContainsString('4 мая 2030 года в 22:30', $bodies[0]);
         self::assertStringContainsString('Asia/Vladivostok', $bodies[0]);
         self::assertStringContainsString('+10:00', $bodies[0]);
     }

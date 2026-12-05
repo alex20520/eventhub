@@ -248,9 +248,11 @@ export function BookingPanel({
                     registrationHref={registrationHref}
                     ownBooking={ownBooking}
                 />
-                <TypographyPreset as="p" preset="body" className="mt-3 text-muted-foreground">
-                    {t.honestSeats}
-                </TypographyPreset>
+                {availability !== 'closed' && (
+                    <TypographyPreset as="p" preset="body" className="mt-3 text-muted-foreground">
+                        {t.honestSeats}{availability === 'open' && ` ${t.paymentTime}`}
+                    </TypographyPreset>
+                )}
             </div>
         </aside>
     )

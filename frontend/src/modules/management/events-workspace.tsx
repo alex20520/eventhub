@@ -39,7 +39,7 @@ export function EventsWorkspace({
             sm:-mt-6
         `}>
             <Breadcrumb aria-label={messages.event.breadcrumb}>
-                <BreadcrumbList className="items-start gap-2">
+                <BreadcrumbList className="gap-2">
                     <BreadcrumbItem>
                         {currentPage === 'events' ? (
                             <BreadcrumbPage>{labels.events}</BreadcrumbPage>

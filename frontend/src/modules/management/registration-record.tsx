@@ -35,6 +35,7 @@ export function ManagementRegistrationRecord({
     const { cabinet, management: labels } = getMessages(locale)
     const text = getHistoryMessages(locale)
     const seat = snapshot.registration
+    const lastPayment = seat.payment?.at(-1)
     const creation = snapshot.timeline.find(
         (fact) => fact.kind === 'registration' && fact.fromStatus === null,
     )
@@ -105,18 +106,13 @@ export function ManagementRegistrationRecord({
                                 {labels.statuses[seat.status]}
                             </Badge>
                         </section>
-                        {seat.payment?.map((payment) => (
-                            <section
-                                key={payment.paymentId}
-                                aria-label={`${labels.payment} ${payment.paymentId}`}
-                            >
-                                <Badge
-                                    variant={payment.status === 'succeeded' ? 'success' : 'outline'}
-                                >
-                                    {labels.paymentStates[payment.status]}
+                        {lastPayment && (
+                            <section aria-label={`${labels.payment} ${lastPayment.paymentId}`}>
+                                <Badge variant={lastPayment.status === 'succeeded' ? 'success' : 'outline'}>
+                                    {labels.paymentStates[lastPayment.status]}
                                 </Badge>
                             </section>
-                        ))}
+                        )}
                         {seat.refund?.map((refund) => (
                             <section
                                 key={refund.refundId}

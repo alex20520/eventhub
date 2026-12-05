@@ -364,8 +364,9 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
             const request = vi.fn<typeof fetch>()
             vi.stubGlobal('fetch', request)
             await render(reader(locale, initial))
+            const seatsTable = page.getByRole('table', { name: labels.cabinet.groupDetails.participants })
             vi.setSystemTime(boundary + 1000)
-            expect(page.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(
+            expect(seatsTable.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(
                 2,
             )
             expect(request).not.toHaveBeenCalled()
@@ -384,7 +385,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
             globalThis.dispatchEvent(new Event('focus'))
             await expect
                 .poll(
-                    () => page.getByText(states.bookingExpired, { exact: true }).elements().length,
+                    () => seatsTable.getByText(states.bookingExpired, { exact: true }).elements().length,
                 )
                 .toBe(2)
             const resolved = groupData(true)
@@ -416,7 +417,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
             const resultState =
                 outcome === 'confirmed' ? states.placeConfirmed : states.bookingExpired
             await expect
-                .poll(() => page.getByText(resultState, { exact: true }).elements().length)
+                .poll(() => seatsTable.getByText(resultState, { exact: true }).elements().length)
                 .toBe(2)
             request.mockRejectedValueOnce(new TypeError('Failed to fetch'))
             globalThis.dispatchEvent(new Event('focus'))
@@ -424,7 +425,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
                 .element(page.getByRole('alert'))
                 .toHaveTextContent(labels.cabinet.refreshFailed)
             await expect
-                .poll(() => page.getByText(resultState, { exact: true }).elements().length)
+                .poll(() => seatsTable.getByText(resultState, { exact: true }).elements().length)
                 .toBe(2)
             expect(request).toHaveBeenCalledTimes(3)
             expect(request.mock.calls.every(([, options]) => options?.method === 'GET')).toBe(true)
@@ -445,6 +446,9 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
         await expect
             .element(page.getByText(labels.paymentResult.waitingConfirmation, { exact: true }))
             .toBeVisible()
+        await expect
+            .element(page.getByText(labels.cabinet.pendingFinancialRefresh, { exact: true }))
+            .not.toBeInTheDocument()
         await expect.poll(() => request.mock.calls.length, { timeout: 5000 }).toBe(1)
         await expect
             .poll(() => page.getByText(states.placeConfirmed, { exact: true }).elements().length)

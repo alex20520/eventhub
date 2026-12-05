@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 
+import { AuthCard } from '#/modules/participant-session/auth/auth-card'
 import { AuthFlow } from '#/modules/participant-session/auth/auth-flow'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
 import { SessionLoading } from '#/modules/participant-session/session-loading'
@@ -30,13 +31,15 @@ interface ParticipantSessionBoundaryProps {
 export function ParticipantSessionBoundary(props: ParticipantSessionBoundaryProps) {
     const refreshedOwners = useRef(new Set<string>())
     // Новые серверные данные другого владельца требуют новой проверки, даже при сохранённом дереве маршрута.
-    return (
+    const content = (
         <ParticipantSessionContent
             key={props.snapshotId ?? props.expectedOwnerUserId}
             {...props}
             refreshedOwners={refreshedOwners}
         />
     )
+
+    return props.children === undefined ? <AuthCard labels={props.labels}>{content}</AuthCard> : content
 }
 
 function ParticipantOwnerMismatch({
@@ -128,9 +131,10 @@ function ParticipantSessionContent({
         unavailable: labels.sessionUnavailable,
     }[state.status]
 
-    return (
+    const signIn = (
         <TypographyPreset as="div" preset="body" className="grid gap-4 wrap-anywhere">
             <p
+                className={state.status === 'signedOut' && authHref === undefined ? 'sr-only' : undefined}
                 role={
                     state.status === 'revokeUnconfirmed' || state.status === 'unavailable'
                         ? 'alert'
@@ -152,5 +156,15 @@ function ParticipantSessionContent({
                 />
             )}
         </TypographyPreset>
+    )
+
+    if (children === undefined || authHref !== undefined) {
+        return signIn
+    }
+
+    return (
+        <div className="flex justify-center pt-4 sm:pt-10 md:pt-8">
+            <AuthCard labels={labels}>{signIn}</AuthCard>
+        </div>
     )
 }

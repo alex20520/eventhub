@@ -1,7 +1,5 @@
 import type { Metadata } from 'next'
 
-import { Card, CardContent } from '@repo/core/card'
-import { TypographyPreset } from '@repo/core/typography'
 import { Suspense } from 'react'
 
 import { getLocale } from '#/i18n/locale'
@@ -42,28 +40,14 @@ async function LocalizedAuthPage({ searchParams }: AuthPageProps) {
             eventhub-container flex flex-1 items-start justify-center py-10
             sm:py-16
         `}>
-            <Card className="w-full max-w-[500px]">
-                <CardContent className="grid">
-                    <TypographyPreset as="p" preset="label" className="text-primary">
-                        {labels.eyebrow}
-                    </TypographyPreset>
-                    <ParticipantSessionBoundary
-                        labels={labels}
-                        reloadAfterVerification={/^\/(?:ru|en)\/(?:cabinet|organizer|admin)(?:[/?]|$)/.test(
-                            returnPath,
-                        )}
-                        requireVerification={search.reauth === '1'}
-                        returnPath={returnPath}
-                    />
-                    <TypographyPreset
-                        as="p"
-                        preset="body"
-                        className="rounded-md bg-muted p-4 text-muted-foreground"
-                    >
-                        {labels.privacy}
-                    </TypographyPreset>
-                </CardContent>
-            </Card>
+            <ParticipantSessionBoundary
+                labels={labels}
+                reloadAfterVerification={/^\/(?:ru|en)\/(?:cabinet|organizer|admin)(?:[/?]|$)/.test(
+                    returnPath,
+                )}
+                requireVerification={search.reauth === '1'}
+                returnPath={returnPath}
+            />
         </div>
     )
 }

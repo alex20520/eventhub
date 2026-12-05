@@ -3,7 +3,6 @@ import type { EventCatalogItem } from '@repo/api'
 import type { Locale } from '#/i18n/messages'
 
 import { TypographyPreset } from '@repo/core/typography'
-import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
@@ -58,7 +57,7 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                     </TypographyPreset>
                 </div>
                 {event ? (
-                    <Link
+                    <a
                         href={localizedPath(
                             `/events/${encodeURIComponent(event.sourceId)}`,
                             locale,
@@ -89,7 +88,7 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                         >
                             {event.title}
                         </TypographyPreset>
-                    </Link>
+                    </a>
                 ) : null}
             </div>
         </section>

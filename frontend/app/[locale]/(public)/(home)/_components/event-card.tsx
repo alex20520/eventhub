@@ -6,7 +6,6 @@ import { Card, CardContent, CardFooter } from '@repo/core/card'
 import { cn } from '@repo/core/cn'
 import { TypographyPreset } from '@repo/core/typography'
 import { CalendarDaysIcon, MapPinIcon } from 'lucide-react'
-import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
@@ -30,7 +29,7 @@ export function EventCard({ event, locale }: { event: EventCatalogItem; locale: 
                 motion-safe:hover:scale-[1.015]
                 motion-reduce:transition-none
             `}>
-                <Link
+                <a
                     aria-label={event.title}
                     href={localizedPath(`/events/${encodeURIComponent(event.sourceId)}`, locale)}
                     className="absolute inset-0 z-3 rounded-[inherit]"

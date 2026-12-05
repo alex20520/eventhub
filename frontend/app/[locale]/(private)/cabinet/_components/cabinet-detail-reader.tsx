@@ -175,11 +175,11 @@ function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: Detai
     )
 
     const paymentText = getMessages(locale).paymentResult
-    const paymentNotice = checking && (
+    const paymentNotice = unresolved && (
         <div role="status" className="flex items-center gap-3">
             <Spinner className="size-6 rounded-full bg-warning-soft text-warning" />
             <TypographyPreset as="strong" preset="label">
-                {paymentText.waitingConfirmation}
+                {checking ? paymentText.waitingConfirmation : labels.pendingFinancialRefresh}
             </TypographyPreset>
         </div>
     )
@@ -208,7 +208,6 @@ function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: Detai
                         ).toLocaleString(locale)}`}
                 </p>
             )}
-            {unresolved && <p>{labels.pendingFinancialRefresh}</p>}
             {query.data === null ? <p role="status">{labels.unavailable}</p> : null}
             <CabinetDetailContent
                 paymentNotice={paymentNotice}

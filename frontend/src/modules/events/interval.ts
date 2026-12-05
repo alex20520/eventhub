@@ -1,5 +1,7 @@
 import type { Locale } from '#/i18n/messages'
 
+import { formatUtcOffset } from '#/utils/timezone'
+
 export function formatDuration(seconds: number, locale: Locale): string {
     const units = locale === 'ru' ? ['д', 'ч', 'мин', 'с'] : ['d', 'h', 'min', 's']
     let remaining = seconds
@@ -32,15 +34,12 @@ export function formatEventInterval(
     }
 
     const end = new Date(endsAt)
-    const offset = (date: Date) =>
-        new Intl.DateTimeFormat('en', { timeZone: timezone, timeZoneName: 'longOffset' })
-            .formatToParts(date)
-            .find((part) => part.type === 'timeZoneName')?.value ?? ''
+    const offset = (date: Date) => formatUtcOffset(timezone, date)
     const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: timezone })
     const changesDay = date.format(start) !== date.format(end)
     const changesOffset = offset(start) !== offset(end)
-    const startLabel = `${clock.format(start)}${changesOffset ? ` ${offset(start)}` : ''}`
-    const endLabel = `${changesDay ? `${date.format(end)}, ` : ''}${clock.format(end)}${changesOffset ? ` ${offset(end)}` : ''}`
+    const startLabel = `${clock.format(start)}${changesOffset ? ` (${offset(start)})` : ''}`
+    const endLabel = `${changesDay ? `${date.format(end)}, ` : ''}${clock.format(end)}${changesOffset ? ` (${offset(end)})` : ''}`
     return {
         range: `${startLabel}\u2013${endLabel}`,
         duration: formatDuration((end.getTime() - start.getTime()) / 1000, locale),

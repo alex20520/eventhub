@@ -44,7 +44,7 @@ async function registrationMessageCount(request: APIRequestContext) {
     expect(response.ok()).toBe(true)
     const value = (await response.json()) as { messages?: { Subject?: string }[] }
     return (value.messages ?? []).filter((message) =>
-        /registration confirmed|group confirmation/i.test(message.Subject ?? ''),
+        /^Вы записаны на|^Заявка подтверждена на/i.test(message.Subject ?? ''),
     ).length
 }
 
