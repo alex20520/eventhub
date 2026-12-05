@@ -19,7 +19,10 @@ export default function EventNotFound({
             actions={
                 <>
                     <Link
-                        className={buttonVariants({ className: 'hover:bg-primary-hover' })}
+                        className={buttonVariants({
+                            className: 'hover:bg-primary-hover',
+                            typography: 'legacy',
+                        })}
                         href={localizedPath(navigation.catalog.href, locale)}
                     >
                         {labels.catalog}
@@ -27,6 +30,7 @@ export default function EventNotFound({
                     <Link
                         className={buttonVariants({
                             className: 'hover:bg-muted',
+                            typography: 'legacy',
                             variant: 'outline',
                         })}
                         href={localizedPath(navigation.cabinet.href, locale)}

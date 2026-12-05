@@ -7,6 +7,7 @@ import type { Locale } from '#/i18n/messages'
 import { zRegistrationHistoryPage } from '@repo/api/schemas'
 import { Button, buttonVariants } from '@repo/core/button'
 import { NumberedPagination } from '@repo/core/pagination'
+import { TypographyPreset } from '@repo/core/typography'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
@@ -129,6 +130,8 @@ export function RegistrationHistoryReader({
     const empty = snapshot?.timeline.length === 0
     const from = pagination && !empty ? (pagination.page - 1) * pagination.pageSize + 1 : 0
     const to = snapshot && !empty ? from + snapshot.timeline.length - 1 : 0
+    const showHistoryNavigation =
+        (empty && page > 1) || (page !== lastPage && (pagination?.totalItems ?? 0) > 0)
     const number = new Intl.NumberFormat(locale)
     const hrefForPage = (nextPage: number) =>
         registrationCardHref(locale, registrationId, listPage, status, nextPage)
@@ -139,28 +142,37 @@ export function RegistrationHistoryReader({
             currentPage="registration"
             participantsHref={backHref}
         >
-            <div className="grid min-w-0 gap-4 text-sm wrap-anywhere" aria-busy={query.isFetching}>
+            <TypographyPreset
+                as="div"
+                preset="body"
+                className="grid min-w-0 gap-4 wrap-anywhere"
+                aria-busy={query.isFetching}
+            >
                 {snapshot && acceptedResult && (
                     <p ref={resultRef} tabIndex={-1} role="status" className="sr-only">
                         {getMessages(locale).status.states.bookingCancelled}
                     </p>
                 )}
-                {!snapshot && <h1 className="font-display text-3xl">{text.title}</h1>}
+                {!snapshot && (
+                    <TypographyPreset as="h1" preset="page-title">
+                        {text.title}
+                    </TypographyPreset>
+                )}
                 {query.isPending && <p role="status">{text.loading}</p>}
                 {query.isError && (
                     <p role="alert" className={`
-                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-sm text-warning
+                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-warning
                     `}>
                         {snapshot ? text.stale : text.failed}
                     </p>
                 )}
                 {query.data === 'forbidden' && (
-                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                    <p role="alert" className="rounded-md border bg-card p-6">
                         {labels.forbidden}
                     </p>
                 )}
                 {query.data === 'missing' && (
-                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                    <p role="alert" className="rounded-md border bg-card p-6">
                         {cabinet.unavailable}
                     </p>
                 )}
@@ -187,38 +199,45 @@ export function RegistrationHistoryReader({
                         }
                         historyStartHref={hrefForPage(1)}
                     >
-                        <div className="grid gap-3 border-t pt-4 text-sm text-muted-foreground">
-                            <p>
-                                {text.order} {snapshot.registration.event.timezone}
-                            </p>
-                            {empty && <p>{text.empty}</p>}
-                            <p role="status">
-                                {text.range
-                                    .replace('{from}', number.format(from))
-                                    .replace('{to}', number.format(to))
-                                    .replace(
-                                        '{total}',
-                                        number.format(snapshot.pagination.totalItems),
-                                    )}
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                {empty && page > 1 && (
-                                    <Link
-                                        prefetch={false}
-                                        href={hrefForPage(1)}
-                                        className={buttonVariants({ variant: 'outline' })}
-                                    >
-                                        {labels.first}
-                                    </Link>
-                                )}
-                                {page !== lastPage && snapshot.pagination.totalItems > 0 && (
-                                    <Link
-                                        prefetch={false}
-                                        href={hrefForPage(lastPage)}
-                                        className={buttonVariants({ variant: 'outline' })}
-                                    >
-                                        {text.latest}
-                                    </Link>
+                        <div className="border-t pt-4 text-muted-foreground">
+                            <div className="grid gap-3">
+                                <p>
+                                    {text.order} {snapshot.registration.event.timezone}
+                                </p>
+                                {empty && <p>{text.empty}</p>}
+                                <p role="status">
+                                    {text.range
+                                        .replace('{from}', number.format(from))
+                                        .replace('{to}', number.format(to))
+                                        .replace(
+                                            '{total}',
+                                            number.format(snapshot.pagination.totalItems),
+                                        )}
+                                </p>
+                                {showHistoryNavigation && (
+                                    <div className="flex flex-wrap gap-2">
+                                        {empty && page > 1 && (
+                                            <Link
+                                                prefetch={false}
+                                                href={hrefForPage(1)}
+                                                className={buttonVariants({ variant: 'outline' })}
+                                            >
+                                                {labels.first}
+                                            </Link>
+                                        )}
+                                        {page !== lastPage &&
+                                            snapshot.pagination.totalItems > 0 && (
+                                                <Link
+                                                    prefetch={false}
+                                                    href={hrefForPage(lastPage)}
+                                                    className={buttonVariants({
+                                                        variant: 'outline',
+                                                    })}
+                                                >
+                                                    {text.latest}
+                                                </Link>
+                                            )}
+                                    </div>
                                 )}
                             </div>
                             <NumberedPagination
@@ -247,7 +266,7 @@ export function RegistrationHistoryReader({
                         {cabinet.retryRead}
                     </Button>
                 )}
-            </div>
+            </TypographyPreset>
         </EventsWorkspace>
     )
 }

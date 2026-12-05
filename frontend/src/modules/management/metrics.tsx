@@ -1,5 +1,8 @@
 import type { Locale } from '#/i18n/messages'
 
+import { Card, CardContent } from '@repo/core/card'
+import { TypographyPreset } from '@repo/core/typography'
+
 import { cn } from '#/utils/cn'
 
 export function ManagementMetrics({
@@ -13,23 +16,32 @@ export function ManagementMetrics({
 }) {
     const number = new Intl.NumberFormat(locale)
     return (
-        <dl className={cn(`
+        <div className={cn(`
             grid grid-cols-2 gap-3
             lg:grid-cols-4 lg:gap-4
         `, className)}>
             {metrics.map(([label, value]) => (
-                <div key={label} className={`
-                    min-w-0 rounded-md border bg-card p-4
-                    lg:p-5
-                `}>
-                    <dt className="text-xs font-bold wrap-anywhere text-muted-foreground">
-                        {label}
-                    </dt>
-                    <dd className="mt-2 font-display text-2xl/tight wrap-anywhere tabular-nums">
-                        {number.format(value)}
-                    </dd>
-                </div>
+                <Card key={label}>
+                    <CardContent>
+                        <dl>
+                            <TypographyPreset
+                                as="dt"
+                                preset="metric-label"
+                                className="wrap-anywhere text-muted-foreground"
+                            >
+                                {label}
+                            </TypographyPreset>
+                            <TypographyPreset
+                                as="dd"
+                                preset="metric-value"
+                                className="mt-2 wrap-anywhere"
+                            >
+                                {number.format(value)}
+                            </TypographyPreset>
+                        </dl>
+                    </CardContent>
+                </Card>
             ))}
-        </dl>
+        </div>
     )
 }

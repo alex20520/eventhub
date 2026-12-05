@@ -5,6 +5,7 @@ import type { Scope } from '#/modules/management/participant-query'
 
 import { zErrorResponse } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
+import { cn } from '@repo/core/cn'
 import {
     Dialog,
     DialogClose,
@@ -16,6 +17,8 @@ import {
     DialogTrigger,
 } from '@repo/core/dialog'
 import { Input } from '@repo/core/input'
+import { TypographyPreset } from '@repo/core/typography'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { DownloadIcon, InfoIcon, XIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 
@@ -197,7 +200,7 @@ export function ManagementExport({
     }
 
     return (
-        <section className="grid gap-2">
+        <section className={cn(typographyPresetVariants({ preset: 'body' }), 'grid gap-2')}>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogTrigger render={<Button type="button" className={`
                             w-full
@@ -206,12 +209,9 @@ export function ManagementExport({
                     <DownloadIcon aria-hidden="true" />
                     {labels.exportOpen}
                 </DialogTrigger>
-                <DialogContent className={`
-                    max-w-[680px] gap-5 p-5
-                    sm:p-6
-                `} showCloseButton={false}>
+                <DialogContent className="max-w-[680px] wrap-anywhere" showCloseButton={false}>
                     <DialogHeader>
-                        <DialogTitle className="text-2xl/snug">{labels.exportTitle}</DialogTitle>
+                        <DialogTitle>{labels.exportTitle}</DialogTitle>
                     </DialogHeader>
                     <DialogClose
                         render={
@@ -237,40 +237,47 @@ export function ManagementExport({
                             role="group"
                             aria-labelledby={`${id}-status`}
                         >
-                            <p id={`${id}-status`} className="text-sm font-bold">
+                            <TypographyPreset as="p" id={`${id}-status`} preset="label">
                                 {labels.statusLabel}
-                            </p>
+                            </TypographyPreset>
                             <p className={`
                                 flex min-h-12 items-center rounded-md border bg-muted px-3 py-2
-                                text-sm wrap-anywhere
+                                wrap-anywhere
                             `}>{filterLabel}</p>
                         </div>
                         <div className="grid min-w-0 gap-2">
-                            <label htmlFor={`${id}-format`} className="text-sm font-bold">
+                            <TypographyPreset as="label" htmlFor={`${id}-format`} preset="label">
                                 {labels.exportFormat}
-                            </label>
+                            </TypographyPreset>
                             <Input id={`${id}-format`} value={labels.exportEncoding} disabled />
                         </div>
                     </div>
                     <div className="grid min-w-0 gap-2">
-                        <p className="text-sm font-bold">{labels.exportSchema}</p>
-                        <pre className={`
-                            rounded-md border bg-muted p-4 font-mono text-xs/relaxed wrap-anywhere
+                        <TypographyPreset as="p" preset="label">
+                            {labels.exportSchema}
+                        </TypographyPreset>
+                        <pre
+                            className={cn(typographyPresetVariants({ preset: 'technical-value' }), `
+                            rounded-md border bg-muted p-4
                             whitespace-pre-wrap
-                        `} aria-label={labels.exportSchema}>
+                        `)}
+                            aria-label={labels.exportSchema}
+                        >
                             e-mail;имя;дата записи;статус записи
                         </pre>
-                        <p className="text-xs text-muted-foreground">{labels.exportDates}</p>
+                        <TypographyPreset as="p" preset="body" className="text-muted-foreground">
+                            {labels.exportDates}
+                        </TypographyPreset>
                     </div>
                     <div className={`
                         flex items-start gap-3 rounded-sm border border-info/30 bg-info-soft p-4
-                        text-sm text-info
+                        text-info
                     `}>
                         <InfoIcon aria-hidden="true" className="size-5 shrink-0" />
                         <p>{labels.exportNotice}</p>
                     </div>
                     {open && (
-                        <p role="status" aria-atomic="true" className="text-sm wrap-anywhere">
+                        <p role="status" aria-atomic="true" className="wrap-anywhere">
                             {pending ? [labels.exportPending, filterLabel].join(' ') : message}
                         </p>
                     )}
@@ -292,11 +299,7 @@ export function ManagementExport({
                 </DialogContent>
             </Dialog>
             {!open && (
-                <p
-                    role="status"
-                    aria-atomic="true"
-                    className="text-sm wrap-anywhere text-muted-foreground"
-                >
+                <p role="status" aria-atomic="true" className="wrap-anywhere text-muted-foreground">
                     {pending ? [labels.exportPending, filterLabel].join(' ') : message}
                 </p>
             )}

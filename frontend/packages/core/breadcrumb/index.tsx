@@ -6,6 +6,8 @@ import { cn } from '@repo/core/cn'
 import { ChevronRightIcon } from 'lucide-react'
 import * as React from 'react'
 
+import { typographyPresetVariants } from '../typography/preset-variants'
+
 function Breadcrumb({ className, ...props }: React.ComponentProps<'nav'>) {
     return (
         <nav aria-label="breadcrumb" data-slot="breadcrumb" className={cn(className)} {...props} />
@@ -16,10 +18,10 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<'ol'>) {
     return (
         <ol
             data-slot="breadcrumb-list"
-            className={cn(
-                'flex flex-wrap items-center gap-1.5 text-sm wrap-break-word text-muted-foreground sm:gap-2.5',
-                className,
-            )}
+            className={cn(typographyPresetVariants({ preset: 'body' }), `
+                flex flex-wrap items-center gap-1.5 wrap-break-word text-muted-foreground
+                sm:gap-2.5
+            `, className)}
             {...props}
         />
     )
@@ -40,7 +42,10 @@ function BreadcrumbLink({ className, render, ...props }: useRender.ComponentProp
         defaultTagName: 'a',
         props: mergeProps<'a'>(
             {
-                className: cn('transition-colors hover:text-foreground', className),
+                className: cn(`
+                    transition-colors
+                    hover:text-foreground
+                `, className),
             },
             props,
         ),
@@ -80,9 +85,9 @@ function BreadcrumbSeparator({ children, className, ...props }: React.ComponentP
 
 export {
     Breadcrumb,
-    BreadcrumbList,
     BreadcrumbItem,
     BreadcrumbLink,
+    BreadcrumbList,
     BreadcrumbPage,
     BreadcrumbSeparator,
 }

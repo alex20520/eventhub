@@ -5,6 +5,7 @@ import type { Locale } from '#/i18n/messages'
 import { Badge } from '@repo/core/badge'
 import { buttonVariants } from '@repo/core/button'
 import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import { ChevronRightIcon } from 'lucide-react'
 import Link from 'next/link'
 
@@ -15,8 +16,7 @@ import { OccupancySummaryLink } from '#/modules/management/occupancy-summary-lin
 
 const cell =
     'flex min-w-0 items-start justify-between gap-4 py-1.5 text-right lg:table-cell lg:p-4 lg:text-left lg:align-middle'
-const mobileLabel =
-    'shrink-0 text-2xs font-extrabold tracking-wide text-(--ink-tertiary) uppercase lg:hidden'
+const mobileLabel = 'max-w-[45%] text-left wrap-anywhere text-(--ink-tertiary) lg:hidden'
 
 function RegistrationStatus({ event, locale }: { event: ManagementEvent; locale: Locale }) {
     const labels = getMessages(locale).management
@@ -58,15 +58,17 @@ export function EventsTable({
     const number = new Intl.NumberFormat(locale)
 
     return (
-        <table aria-label={labels[scope]} className={`
-            block w-full text-sm
+        <table
+            aria-label={labels[scope]}
+            className={cn(typographyPresetVariants({ preset: 'table-cell' }), `
+            block w-full
             lg:table lg:table-fixed
-        `}>
-            <thead className={`
-                hidden bg-muted text-left text-2xs font-extrabold tracking-wide
-                text-muted-foreground uppercase
+        `)}
+        >
+            <thead className={cn(typographyPresetVariants({ preset: 'label' }), `
+                hidden bg-muted text-left text-muted-foreground
                 lg:table-header-group
-            `}>
+            `)}>
                 <tr className={`
                     border-b border-input
                     [&>th]:px-4 [&>th]:py-3
@@ -140,7 +142,7 @@ function EventRow({
                     block min-w-0 pb-3
                     lg:table-cell lg:p-4 lg:align-middle
                 `}>
-                    <h2 className="font-bold wrap-anywhere">
+                    <TypographyPreset as="h2" preset="label" className="wrap-anywhere">
                         <Link
                             prefetch={false}
                             href={href}
@@ -148,11 +150,7 @@ function EventRow({
                         >
                             {event.title}
                         </Link>
-                    </h2>
-                    <p className="mt-1 text-xs wrap-anywhere text-muted-foreground">
-                        <span className="sr-only">{labels.eventId}: </span>
-                        {event.eventId}
-                    </p>
+                    </TypographyPreset>
                     {!event.published && (
                         <Badge className="mt-2" variant="outline">
                             {labels.unpublished}
@@ -161,25 +159,31 @@ function EventRow({
                     <OccupancySummaryLink {...{ event, locale }} className="mt-2" />
                 </td>
                 <td className={cell}>
-                    <span className={mobileLabel}>{labels.eventDate}</span>
-                    <div className="min-w-0 text-xs wrap-anywhere">
-                        <time dateTime={event.startsAt}>{date}</time>
-                        <p className="mt-1 text-(--ink-tertiary)">{event.timezone}</p>
-                    </div>
-                </td>
-                <td className={cell}>
-                    <span className={mobileLabel}>{labels.occupied}</span>
+                    <TypographyPreset as="span" preset="label" className={mobileLabel}>
+                        {labels.eventDate}
+                    </TypographyPreset>
                     <div className="min-w-0 wrap-anywhere">
-                        <p className="font-mono tabular-nums">
-                            {number.format(event.occupiedSeats)} / {number.format(event.capacity)}
-                        </p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            {labels.available}: {number.format(event.availability.availableSeats)}
-                        </p>
+                        <time dateTime={event.startsAt}>{date}</time>
+                        <TypographyPreset as="p" preset="table-secondary" className="mt-1 text-(--ink-tertiary)">{event.timezone}</TypographyPreset>
                     </div>
                 </td>
                 <td className={cell}>
-                    <span className={mobileLabel}>{labels.registration}</span>
+                    <TypographyPreset as="span" preset="label" className={mobileLabel}>
+                        {labels.occupied}
+                    </TypographyPreset>
+                    <div className="min-w-0 wrap-anywhere">
+                        <TypographyPreset as="p" preset="technical-value" className="tabular-nums">
+                            {number.format(event.occupiedSeats)} / {number.format(event.capacity)}
+                        </TypographyPreset>
+                        <TypographyPreset as="p" preset="table-secondary" className="mt-1 text-muted-foreground">
+                            {labels.available}: {number.format(event.availability.availableSeats)}
+                        </TypographyPreset>
+                    </div>
+                </td>
+                <td className={cell}>
+                    <TypographyPreset as="span" preset="label" className={mobileLabel}>
+                        {labels.registration}
+                    </TypographyPreset>
                     <RegistrationStatus {...{ event, locale }} />
                 </td>
                 <td className={cn(cell, `
@@ -212,8 +216,7 @@ function EventRow({
                         lg:table-cell
                     `}>
                         <div className={`
-                            rounded-sm border border-warning/30 bg-warning-soft p-4 text-sm
-                            text-warning
+                            rounded-sm border border-warning/30 bg-warning-soft p-4 text-warning
                         `}>
                             <ManagementCapacityWarning {...{ event, locale, bitrixAdminUrl }} />
                         </div>

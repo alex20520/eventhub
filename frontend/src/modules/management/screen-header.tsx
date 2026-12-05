@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { TypographyPreset } from '@repo/core/typography'
+
 export function ManagementScreenHeader({
     actions,
     description,
@@ -17,16 +19,25 @@ export function ManagementScreenHeader({
             sm:flex-row
         `}>
             <div className="min-w-0">
-                {eyebrow !== undefined && <p className={`
-                    mb-2 flex items-center gap-2 text-2xs font-extrabold tracking-widest
-                    text-muted-foreground uppercase
-                    before:h-px before:w-5 before:bg-primary
-                `}>{eyebrow}</p>}
-                <h1 className="font-display text-3xl/tight wrap-anywhere">{title}</h1>
+                {eyebrow !== undefined && (
+                    <TypographyPreset as="p" preset="label" className={`
+                        mb-2 flex items-center gap-2 text-muted-foreground
+                        before:h-px before:w-5 before:bg-primary
+                    `}>
+                        {eyebrow}
+                    </TypographyPreset>
+                )}
+                <TypographyPreset as="h1" preset="page-title" className="wrap-anywhere">
+                    {title}
+                </TypographyPreset>
                 {description !== undefined && (
-                    <div className="mt-2 max-w-[65ch] text-sm text-muted-foreground">
+                    <TypographyPreset
+                        as="div"
+                        preset="body"
+                        className="mt-2 max-w-prose wrap-anywhere text-muted-foreground"
+                    >
                         {description}
-                    </div>
+                    </TypographyPreset>
                 )}
             </div>
             {actions}

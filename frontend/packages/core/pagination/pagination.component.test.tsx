@@ -3,6 +3,40 @@ import { expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page as browserPage } from 'vitest/browser'
 
+import { expectPaginationSpacing } from '#/tests/pagination-spacing'
+
+it('задаёт единый отступ и не оставляет места для скрытой пагинации', async () => {
+    const view = (totalPages: number) => (
+        <div className="grid gap-6">
+            <div data-results>
+                <p>Результаты</p>
+                <NumberedPagination
+                    page={1}
+                    totalPages={totalPages}
+                    label="Страницы"
+                    previousLabel="Назад"
+                    nextLabel="Вперёд"
+                    hrefForPage={(value) => `/results?page=${value}`}
+                    pageLabel={(value) => `Страница ${value}`}
+                    prefetch={false}
+                />
+            </div>
+            <p>Следующий раздел</p>
+        </div>
+    )
+    const screen = await render(view(2))
+    await expectPaginationSpacing(screen.getByRole('navigation', { name: 'Страницы' }).element())
+
+    for (const totalPages of [0, 1]) {
+        await screen.rerender(view(totalPages))
+        await expect.element(screen.getByRole('navigation')).not.toBeInTheDocument()
+        const results = screen.container.querySelector('[data-results]')!
+        expect(results.getBoundingClientRect().height).toBe(
+            results.firstElementChild!.getBoundingClientRect().height,
+        )
+    }
+})
+
 it('показывает границы, текущую и соседние страницы большого списка', async () => {
     await browserPage.viewport(1440, 900)
     const screen = await render(

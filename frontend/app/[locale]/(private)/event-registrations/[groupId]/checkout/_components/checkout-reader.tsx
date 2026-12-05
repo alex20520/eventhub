@@ -4,6 +4,8 @@ import type { Locale } from '#/i18n/messages'
 import type { CheckoutSnapshot } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 
 import { Button } from '@repo/core/button'
+import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -72,18 +74,25 @@ function CheckoutReading({ groupId, locale }: CheckoutReaderProps) {
     }
 
     return (
-        <div className="grid min-w-0 gap-4" aria-busy={query.isFetching}>
+        <TypographyPreset
+            as="div"
+            preset="body"
+            className="grid min-w-0 gap-4 wrap-anywhere"
+            aria-busy={query.isFetching}
+        >
             <header className="grid gap-6">
                 {query.data && (
-                    <Link className={`
-                        inline-flex w-fit items-center gap-2 text-sm font-bold text-muted-foreground
+                    <Link className={cn(typographyPresetVariants({ preset: 'label' }), `
+                        inline-flex w-fit items-center gap-2 text-muted-foreground
                         hover:text-foreground
-                    `} href={localizedPath(`/events/${encodeURIComponent(query.data.eventId)}`, locale)}>
+                    `)} href={localizedPath(`/events/${encodeURIComponent(query.data.eventId)}`, locale)}>
                         <ArrowLeft aria-hidden="true" size={18} />
                         {getMessages(locale).registration.backToEvent}
                     </Link>
                 )}
-                <h1 className="font-display text-3xl">{labels.title}</h1>
+                <TypographyPreset as="h1" preset="page-title">
+                    {labels.title}
+                </TypographyPreset>
                 <p className="max-w-xl text-muted-foreground">{labels.intro}</p>
             </header>
             {query.isFetching && snapshot === undefined ? (
@@ -116,7 +125,7 @@ function CheckoutReading({ groupId, locale }: CheckoutReaderProps) {
             >
                 {labels.retry}
             </Button>
-        </div>
+        </TypographyPreset>
     )
 }
 

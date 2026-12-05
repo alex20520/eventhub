@@ -2,6 +2,7 @@ import type { EventCatalogItem } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { TypographyPreset } from '@repo/core/typography'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
@@ -26,14 +27,15 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                 min-[56.3125rem]:gap-16
             `}>
                 <div>
-                    <p className={`
-                        mb-3 flex items-center gap-2 text-xs font-extrabold tracking-widest
-                        text-muted-foreground uppercase
+                    <TypographyPreset as="p" preset="label" className={`
+                        mb-3 flex items-center gap-2 tracking-widest text-muted-foreground uppercase
                         before:h-px before:w-5.5 before:bg-primary before:content-['']
-                    `}>{labels.eyebrow}</p>
+                    `}>
+                        {labels.eyebrow}
+                    </TypographyPreset>
                     <h1 className={`
-                        mb-5.5 max-w-195 font-display text-hero-mobile
-                        leading-[1.08] tracking-[-.045em]
+                        mb-5.5 max-w-195 font-display text-hero-mobile leading-[1.08]
+                        tracking-[-.045em]
                         md:text-display
                     `}>
                         {labels.meet}
@@ -47,10 +49,13 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                         <br />
                         {labels.create}
                     </h1>
-                    <p className={`
-                        max-w-147.5 text-base text-muted-foreground
-                        md:text-lg
-                    `}>{labels.intro}</p>
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
+                        className="max-w-147.5 text-muted-foreground"
+                    >
+                        {labels.intro}
+                    </TypographyPreset>
                 </div>
                 {event ? (
                     <Link
@@ -74,13 +79,16 @@ export function CatalogHero({ event, locale }: { event?: EventCatalogItem; local
                         <p className="relative z-1 mb-17.5 text-xs font-extrabold tracking-[.16em]">
                             EVENTHUB
                         </p>
-                        <p className="relative z-1 mb-2.5 text-sm font-extrabold">
+                        <TypographyPreset as="p" preset="label" className="relative z-1 mb-2.5">
                             {formatDate(new Date(event.startsAt), locale, event.timezone)}
-                        </p>
-                        <h2 className={`
-                            relative z-1 max-w-57.5 font-display text-2xl leading-[1.15]
-                            tracking-[-.035em] wrap-anywhere
-                        `}>{event.title}</h2>
+                        </TypographyPreset>
+                        <TypographyPreset
+                            as="h2"
+                            preset="section-title"
+                            className="relative z-1 max-w-57.5 wrap-anywhere"
+                        >
+                            {event.title}
+                        </TypographyPreset>
                     </Link>
                 ) : null}
             </div>

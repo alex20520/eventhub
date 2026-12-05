@@ -2,6 +2,8 @@
 
 import type { Locale } from '#/i18n/messages'
 
+import { cn } from '@repo/core/cn'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
@@ -32,7 +34,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
             <div className={`
                 eventhub-container flex h-16 items-center gap-3
                 min-[1121px]:gap-8
-                md:h-19 md:gap-[18px]
+                md:h-19 md:gap-4.5
             `}>
                 <Link aria-label="EventHub" className={`
                     inline-flex shrink-0 items-center gap-2 font-extrabold
@@ -59,12 +61,18 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                     hidden items-center gap-1
                     min-[901px]:flex
                 `}>
-                    <HeaderNavLinks links={links} locale={locale} className={`
-                        rounded-full px-[13px] py-2.5 text-sm font-semibold text-muted-foreground
-                        hover:bg-muted hover:text-foreground
-                        aria-[current=location]:bg-secondary
-                        aria-[current=location]:text-secondary-foreground
-                    `} />
+                    <HeaderNavLinks
+                        links={links}
+                        locale={locale}
+                        className={cn(typographyPresetVariants({ preset: 'label' }), `
+                            rounded-full px-3 py-2.5 text-muted-foreground
+                            hover:bg-muted hover:text-foreground
+                            aria-[current=location]:bg-secondary
+                            aria-[current=location]:text-secondary-foreground
+                            [body:has([data-eventhub-system-state]:not([hidden],[hidden]_*,[style*="display:_none"],[style*="display:_none"]_*))_&]:px-[13px]
+                            [body:has([data-eventhub-system-state]:not([hidden],[hidden]_*,[style*="display:_none"],[style*="display:_none"]_*))_&]:font-semibold
+                        `)}
+                    />
                 </nav>
                 <div className={`
                     ms-auto flex shrink-0 items-center gap-1.5

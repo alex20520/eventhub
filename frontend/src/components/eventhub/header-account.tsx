@@ -4,13 +4,18 @@ import type { Locale } from '#/i18n/messages'
 import type { useParticipantSessionController } from '#/modules/participant-session/use-participant-session-controller'
 import type { NavigationLink } from '#/navigation/routes'
 
+import { cn } from '@repo/core/cn'
 import { Menu } from '@repo/core/menu'
 import { LogOutIcon, UserRoundIcon } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRef } from 'react'
 
-import { headerIconButtonVariants } from '#/components/eventhub/site-header-variants'
+import {
+    headerIconButtonVariants,
+    headerMenuItemVariants,
+    headerSignInClassName,
+} from '#/components/eventhub/site-header-variants'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { activeNavHref, navigation } from '#/navigation/routes'
@@ -62,14 +67,12 @@ export function HeaderAccount({
                 </button>
             )}
             {!loading && !authenticated && (
-                <Link ref={loginRef} className={`
-                    hidden h-9.5 shrink-0 items-center justify-center
-                    rounded-(--eventhub-radius-pill) border border-border bg-card px-3 text-xs
-                    font-bold whitespace-nowrap text-foreground
-                    hover:border-input hover:bg-(--neutral-soft)
-                    min-[901px]:inline-flex
-                    md:h-10.5 md:px-4 md:text-sm
-                `} href={localizedPath(navigation.auth.href, locale)} prefetch={false}>
+                <Link
+                    ref={loginRef}
+                    className={headerSignInClassName}
+                    href={localizedPath(navigation.auth.href, locale)}
+                    prefetch={false}
+                >
                     {labels.shell[navigation.auth.labelKey]}
                 </Link>
             )}
@@ -89,6 +92,7 @@ export function HeaderAccount({
                         <Menu.Popup aria-label={labels.shell.accountMenu} className={`
                             min-w-40 rounded-md border border-border bg-card p-1
                             text-card-foreground shadow-md outline-none
+                            [body:has([data-eventhub-system-state]:not([hidden],[hidden]_*,[style*="display:_none"],[style*="display:_none"]_*))_&]:text-base/[1.6]
                         `}>
                             {links.map(({ href, labelKey }) => (
                                 <Menu.LinkItem
@@ -97,14 +101,11 @@ export function HeaderAccount({
                                         <Link href={localizedPath(href, locale)} prefetch={false} />
                                     }
                                     aria-current={active === href ? 'location' : undefined}
-                                    className={`
-                                        block rounded-sm px-3 py-2 text-sm font-semibold
-                                        outline-none
+                                    className={cn(headerMenuItemVariants(), `
                                         aria-[current=location]:bg-secondary
                                         aria-[current=location]:text-secondary-foreground
-                                        data-highlighted:bg-muted
                                         min-[901px]:hidden
-                                    `}
+                                    `)}
                                     closeOnClick
                                 >
                                     {labels.shell[labelKey]}
@@ -118,11 +119,7 @@ export function HeaderAccount({
                                             prefetch={false}
                                         />
                                     }
-                                    className={`
-                                        block rounded-sm px-3 py-2 text-sm font-semibold
-                                        outline-none
-                                        data-highlighted:bg-muted
-                                    `}
+                                    className={headerMenuItemVariants()}
                                     closeOnClick
                                 >
                                     {labels.shell.signIn}
@@ -130,11 +127,7 @@ export function HeaderAccount({
                             )}
                             {authenticated && (
                                 <Menu.Item
-                                    className={`
-                                        flex cursor-pointer items-center gap-2 rounded-sm px-3 py-2
-                                        text-sm font-semibold outline-none
-                                        data-highlighted:bg-muted
-                                    `}
+                                    className={headerMenuItemVariants()}
                                     onClick={() => {
                                         void handleSignOut()
                                     }}

@@ -11,9 +11,12 @@ export const typographyPresetVariants = cva('', {
                 font-display text-section-title-mobile leading-[1.3] font-normal text-balance
                 md:text-xl
             `,
+            'metric-label': 'font-sans text-sm/5 font-normal',
+            'metric-value': 'font-display text-2xl/8 font-normal tabular-nums md:text-[1.875rem]/9',
             body: 'font-sans text-sm/5 font-normal',
             label: 'font-sans text-sm/5 font-bold',
-            'table-cell': 'font-sans text-xs/4.5 font-normal',
+            'table-cell': 'font-sans text-sm/5 font-normal',
+            'table-secondary': 'font-sans text-xs/4.5 font-normal',
             'technical-value': 'font-mono [font-size:inherit] leading-[inherit] wrap-anywhere',
             'typeset-event': [
                 'max-w-prose font-sans text-base/event-copy font-normal wrap-anywhere',

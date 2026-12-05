@@ -28,7 +28,7 @@ declare global {
             started: number
             release?: () => void
         }
-        managementRequestAborted: number
+        recordManagementAbort: () => Promise<void>
     }
 }
 
@@ -140,8 +140,11 @@ test('выход в соседней вкладке скрывает списо�
 }) => {
     test.setTimeout(90_000)
     const labels = getMessages('en')
+    let abortCount = 0
+    await page.exposeFunction('recordManagementAbort', () => {
+        abortCount += 1
+    })
     await page.addInitScript(() => {
-        window.managementRequestAborted = 0
         const fetch = window.fetch.bind(window)
 
         window.fetch = async (...args) => {
@@ -151,7 +154,7 @@ test('выход в соседней вкладке скрывает списо�
 
             if (url.includes('/api/participant/management-events/')) {
                 args[1]?.signal?.addEventListener('abort', () => {
-                    window.managementRequestAborted += 1
+                    void window.recordManagementAbort()
                 })
             }
             return fetch(...args)
@@ -178,17 +181,20 @@ test('выход в соседней вкладке скрывает списо�
         await resume.promise
         await route.fulfill({ response })
     })
-    await page.getByRole('button', { name: labels.management.refreshParticipants }).click()
+    await page.getByRole('combobox', { name: labels.management.statusLabel }).click()
+    await page
+        .getByRole('option', { name: labels.management.statuses.cancelled, exact: true })
+        .click()
+    await page.keyboard.press('Escape')
     await ready.promise
+    const previousAborts = abortCount
 
     try {
         await other.getByRole('button', { name: labels.shell.accountMenu }).click()
         await other.getByRole('menuitem', { name: labels.auth.signOut }).click()
-        await expect(page.getByRole('main').getByText(labels.auth.signedOut)).toBeVisible()
+        await expect(page.getByRole('button', { name: labels.shell.accountMenu })).toHaveCount(0)
         await expect(seat).toHaveCount(0)
-        await expect
-            .poll(async () => page.evaluate(() => window.managementRequestAborted))
-            .toBeGreaterThan(0)
+        await expect.poll(() => abortCount).toBeGreaterThan(previousAborts)
     } finally {
         resume.resolve(undefined)
     }
@@ -467,7 +473,8 @@ test('отказ назначения при обновлении останав
             .last()
             .click()
         await updateSession(request, current.url, { status: 403 })
-        await page.getByRole('button', { name: labels.management.refreshParticipants }).click()
+        await page.bringToFront()
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')))
         await expect(page.getByText(labels.management.forbidden)).toBeVisible()
         await expect(page.getByText('Management participant', { exact: true })).toHaveCount(0)
         await expect

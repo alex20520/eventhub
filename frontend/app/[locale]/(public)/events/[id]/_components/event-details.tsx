@@ -11,6 +11,7 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@repo/core/breadcrumb'
+import { TypographyPreset } from '@repo/core/typography'
 import { CalendarDaysIcon, ClockIcon, MapPinIcon } from 'lucide-react'
 import Link from 'next/link'
 
@@ -51,13 +52,12 @@ function EventClassification({ city, topic }: Pick<EventView, 'city' | 'topic'>)
                 ] as const
             ).map(([key, item]) =>
                 item === null ? null : (
-                    <span key={key} className={`
+                    <TypographyPreset key={key} as="span" preset="label" className={`
                         inline-flex min-h-6.5 w-fit max-w-full items-center rounded-full border
-                        border-transparent bg-[#20211d] px-2.25 py-1 text-2xs leading-[1.35]
-                        font-extrabold wrap-anywhere text-[#fffdf8]
+                        border-transparent bg-[#20211d] px-2.5 py-1 wrap-anywhere text-[#fffdf8]
                     `}>
                         {item.name}
-                    </span>
+                    </TypographyPreset>
                 ),
             )}
         </div>
@@ -100,7 +100,7 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
             md:pb-0
         `}>
             <Breadcrumb aria-label={labels.event.breadcrumb} className="mb-6">
-                <BreadcrumbList className="items-start gap-2 text-xs">
+                <BreadcrumbList className="items-start gap-2">
                     <BreadcrumbItem>
                         <BreadcrumbLink
                             className="hover:underline"
@@ -134,21 +134,21 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                     <div className="flex min-w-0 flex-col">
                         <EventClassification city={event.city} topic={event.topic} />
                         <h1 className={`
-                            mb-4 max-w-212.5 font-display text-hero-mobile leading-[1.13]
+                            mb-4 max-w-212.5 font-display text-event-title leading-[1.13]
                             font-normal tracking-(--eventhub-tracking-hero) wrap-anywhere
-                            md:text-hero
                         `}>{event.title}</h1>
                         {event.description !== '' ? (
                             <p className={`
                                 mb-7 max-w-175 text-base leading-[1.6] font-normal wrap-anywhere
                                 whitespace-pre-wrap
-                                md:text-lg
                             `} data-event-lead="">
                                 {event.description}
                             </p>
                         ) : null}
-                        <div
-                            className="mt-auto flex flex-wrap gap-x-6 gap-y-3 pt-3 text-sm"
+                        <TypographyPreset
+                            as="div"
+                            preset="body"
+                            className="mt-auto flex flex-wrap gap-x-6 gap-y-3 pt-3"
                             data-event-metadata=""
                         >
                             <p className="flex items-start gap-2">
@@ -190,14 +190,16 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                                     {event.venue.name}
                                 </p>
                             ) : null}
-                        </div>
+                        </TypographyPreset>
                     </div>
                     <div aria-hidden="true" className={`
                         hidden self-start rounded-md border border-current/30
                         bg-(--event-artwork-color) px-3 py-5 text-center
                         md:grid
                     `}>
-                        <span className="font-display text-hero leading-none">{dateParts.day}</span>
+                        <span className="font-display text-[4rem] leading-none">
+                            {dateParts.day}
+                        </span>
                         <span className="mt-2 text-xs font-extrabold tracking-[.12em] uppercase">
                             {dateParts.month}
                         </span>
@@ -209,30 +211,36 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
             </header>
             <div className={eventFactsGridClassName}>
                 <div className={`
-                    min-w-0 space-y-8.5
-                    md:space-y-11
+                    min-w-0 space-y-8
+                    md:space-y-12
                 `}>
                     {event.body !== '' ? (
                         <section aria-labelledby="event-about">
-                            <h2 className={`
-                                mb-4.5 font-display text-section-mobile
-                                md:text-2xl
-                            `} id="event-about">
+                            <TypographyPreset
+                                as="h2"
+                                preset="section-title"
+                                className="mb-4"
+                                id="event-about"
+                            >
                                 {labels.event.about}
-                            </h2>
-                            <p className={`
-                                max-w-prose wrap-anywhere whitespace-pre-wrap text-muted-foreground
-                            `}>{event.body}</p>
+                            </TypographyPreset>
+                            <TypographyPreset as="p" preset="typeset-event" className={`
+                                whitespace-pre-wrap text-muted-foreground
+                            `}>
+                                {event.body}
+                            </TypographyPreset>
                         </section>
                     ) : null}
                     {(event.programmeItems?.length ?? 0) > 0 ? (
                         <section aria-labelledby="event-programme">
-                            <h2 className={`
-                                mb-4.5 font-display text-section-mobile leading-[1.3] font-normal
-                                md:text-2xl
-                            `} id="event-programme">
+                            <TypographyPreset
+                                as="h2"
+                                preset="section-title"
+                                className="mb-4"
+                                id="event-programme"
+                            >
                                 {labels.event.programme}
-                            </h2>
+                            </TypographyPreset>
                             <EventProgramme
                                 items={event.programmeItems ?? []}
                                 locale={locale}
@@ -243,39 +251,49 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                     ) : null}
                     {speakers.length > 0 ? (
                         <section aria-labelledby="event-speakers">
-                            <h2 className={`
-                                mb-4.5 font-display text-section-mobile
-                                md:text-2xl
-                            `} id="event-speakers">
+                            <TypographyPreset
+                                as="h2"
+                                preset="section-title"
+                                className="mb-4"
+                                id="event-speakers"
+                            >
                                 {labels.event.speakers}
-                            </h2>
+                            </TypographyPreset>
                             <ul className={`
                                 grid gap-4
                                 md:grid-cols-2
                             `}>
                                 {speakers.map((speaker) => (
                                     <li key={`${speaker.sourceId}:${speaker.position}`} className={`
-                                        flex min-w-0 items-center gap-3.5 rounded-md border
+                                        flex min-w-0 items-center gap-4 rounded-md border
                                         border-border bg-card p-4
                                     `}>
-                                        <span aria-hidden="true" className={`
-                                            grid size-13 shrink-0 place-items-center
-                                            rounded-[50%_50%_50%_12px] bg-(--poster-blue)
-                                            font-display text-(--eventhub-hero-surface)
-                                        `}>
+                                        <TypographyPreset
+                                            as="span"
+                                            preset="label"
+                                            aria-hidden="true"
+                                            className={`
+                                                grid size-13 shrink-0 place-items-center
+                                                rounded-[50%_50%_50%_12px] bg-(--poster-blue)
+                                                text-(--eventhub-hero-surface)
+                                            `}
+                                        >
                                             {speaker.name
                                                 .split(/\s+/)
                                                 .slice(0, 2)
                                                 .map((part) => part[0])
                                                 .join('')}
-                                        </span>
+                                        </TypographyPreset>
                                         <div className="min-w-0 wrap-anywhere">
-                                            <h3 className="text-sm font-bold">{speaker.name}</h3>
+                                            <TypographyPreset as="h3" preset="label">
+                                                {speaker.name}
+                                            </TypographyPreset>
                                             {speaker.bio !== null && speaker.bio !== '' ? (
-                                                <p className={`
-                                                    mt-1 text-xs whitespace-pre-wrap
-                                                    text-muted-foreground
-                                                `}>{speaker.bio}</p>
+                                                <TypographyPreset as="p" preset="body" className={`
+                                                    mt-1 whitespace-pre-wrap text-muted-foreground
+                                                `}>
+                                                    {speaker.bio}
+                                                </TypographyPreset>
                                             ) : null}
                                         </div>
                                     </li>
@@ -285,18 +303,26 @@ export function EventDetails({ locale, unpublished = false, ...event }: EventDet
                     ) : null}
                     {event.venue ? (
                         <section aria-labelledby="event-venue">
-                            <h2 className={`
-                                mb-4.5 font-display text-section-mobile
-                                md:text-2xl
-                            `} id="event-venue">
+                            <TypographyPreset
+                                as="h2"
+                                preset="section-title"
+                                className="mb-4"
+                                id="event-venue"
+                            >
                                 {labels.event.venue}
-                            </h2>
-                            <div className="rounded-md bg-muted p-5.5 wrap-anywhere">
-                                <h3 className="mb-1.5 font-bold">{event.venue.name}</h3>
+                            </TypographyPreset>
+                            <div className="rounded-md bg-muted p-6 wrap-anywhere">
+                                <TypographyPreset as="h3" preset="label" className="mb-2">
+                                    {event.venue.name}
+                                </TypographyPreset>
                                 {event.venue.address !== null && event.venue.address !== '' ? (
-                                    <p className="text-sm text-muted-foreground">
+                                    <TypographyPreset
+                                        as="p"
+                                        preset="body"
+                                        className="text-muted-foreground"
+                                    >
                                         {event.venue.address}
-                                    </p>
+                                    </TypographyPreset>
                                 ) : null}
                             </div>
                         </section>

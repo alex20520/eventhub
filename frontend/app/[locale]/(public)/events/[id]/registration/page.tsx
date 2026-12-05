@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 
+import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { connection } from 'next/server'
@@ -41,14 +43,20 @@ export default async function RegistrationPage({ params, searchParams }: Registr
     const booking = event ? await readInitialEventBooking(event) : undefined
 
     return (
-        <div className="mx-auto grid w-full max-w-[1216px] min-w-0 gap-6">
-            <Link className={`
-                inline-flex w-fit items-center gap-2 text-sm font-bold text-muted-foreground
+        <TypographyPreset
+            as="div"
+            preset="body"
+            className="mx-auto grid w-full max-w-[1216px] min-w-0 gap-6 wrap-anywhere"
+        >
+            <Link className={cn(typographyPresetVariants({ preset: 'label' }), `
+                inline-flex w-fit items-center gap-2 text-muted-foreground
                 hover:text-foreground
-            `} href={localizedPath(eventPath, locale)}>
+            `)} href={localizedPath(eventPath, locale)}>
                 <ArrowLeft aria-hidden="true" size={18} /> {labels.registration.backToEvent}
             </Link>
-            <h1 className="font-display text-3xl">{labels.registration.title}</h1>
+            <TypographyPreset as="h1" preset="page-title">
+                {labels.registration.title}
+            </TypographyPreset>
 
             <p className={`
                 hidden
@@ -89,6 +97,6 @@ export default async function RegistrationPage({ params, searchParams }: Registr
                     />
                 </QuerySnapshot>
             </ParticipantSessionBoundary>
-        </div>
+        </TypographyPreset>
     )
 }

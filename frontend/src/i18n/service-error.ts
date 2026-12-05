@@ -1,6 +1,6 @@
 import type { Locale } from '#/i18n/messages'
 
 export const serviceErrorTitle = {
-    ru: 'Не удалось загрузить данные',
-    en: 'Could not load data',
+    ru: 'Ошибка сервера',
+    en: 'Server error',
 } satisfies Record<Locale, string>

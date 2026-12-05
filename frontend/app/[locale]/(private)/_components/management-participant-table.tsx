@@ -6,6 +6,8 @@ import type { Scope } from '#/modules/management/participant-query'
 import { Badge } from '@repo/core/badge'
 import { cn } from '@repo/core/cn'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@repo/core/table'
+import { TypographyPreset } from '@repo/core/typography'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
@@ -50,19 +52,18 @@ export function ManagementParticipantTable({
         labels.refund,
     ]
     return (
-        <Table className={`
-            block w-full min-w-0 text-xs
+        <Table className={cn(typographyPresetVariants({ preset: 'table-secondary' }), `
+            block w-full min-w-0
             xl:table xl:table-fixed
-        `} aria-label={labels.participants}>
+        `)} aria-label={labels.participants}>
             <TableHeader className={`
-                sr-only bg-muted text-left text-2xs font-extrabold tracking-wide
-                text-muted-foreground uppercase
+                sr-only bg-muted text-left tracking-wide text-muted-foreground uppercase
                 xl:not-sr-only xl:table-header-group
             `}>
                 <TableRow className="border-input">
                     {columns.map((label, index) => (
                         <TableHead key={label} className={`
-                            px-3 text-2xs font-extrabold
+                            px-3
                             ${index === 0 ? 'w-[22%]' : ''}
                         `}>
                             {label}
@@ -87,35 +88,80 @@ export function ManagementParticipantTable({
                     const values = [
                         <>
                             <p className="font-bold">{seat.participantName}</p>
-                            <p className="mt-1 text-muted-foreground">{seat.participantEmail}</p>
+                            <TypographyPreset
+                                as="p"
+                                preset="table-secondary"
+                                className="mt-1 text-muted-foreground"
+                            >
+                                {seat.participantEmail}
+                            </TypographyPreset>
                         </>,
                         <>
                             {scope === 'admin' ? (
-                                <Link className={`
-                                    inline-flex min-h-11 items-center font-mono text-primary
-                                    underline underline-offset-4
-                                `} prefetch={false} href={registrationCardHref(locale, seat.registrationId, page, status)}>
+                                <Link
+                                    className={cn(
+                                        typographyPresetVariants({ preset: 'technical-value' }),
+                                        `
+                                            inline-flex min-h-11 items-center text-primary underline
+                                            underline-offset-4
+                                        `,
+                                    )}
+                                    prefetch={false}
+                                    href={registrationCardHref(
+                                        locale,
+                                        seat.registrationId,
+                                        page,
+                                        status,
+                                    )}
+                                >
                                     {seat.registrationId}
                                 </Link>
                             ) : (
-                                <span className="font-mono">{seat.registrationId}</span>
+                                <TypographyPreset as="span" preset="technical-value">
+                                    {seat.registrationId}
+                                </TypographyPreset>
                             )}
-                            <p className="mt-1 font-mono text-muted-foreground">{seat.groupId}</p>
+                            <TypographyPreset
+                                as="p"
+                                preset="table-secondary"
+                                className="mt-1 font-mono text-muted-foreground"
+                            >
+                                {seat.groupId}
+                            </TypographyPreset>
                         </>,
                         <>
                             <time dateTime={seat.createdAt}>
                                 {time.format(new Date(seat.createdAt))}
                             </time>
-                            <p className="mt-1 text-muted-foreground">{data.event.timezone}</p>
+                            <TypographyPreset
+                                as="p"
+                                preset="table-secondary"
+                                className="mt-1 text-muted-foreground"
+                            >
+                                {data.event.timezone}
+                            </TypographyPreset>
                         </>,
-                        <span key="price" className="font-mono tabular-nums">
+                        <TypographyPreset
+                            key="price"
+                            as="span"
+                            preset="technical-value"
+                            className="tabular-nums"
+                        >
                             {eventPrice(seat, locale)}
-                        </span>,
-                        <Badge key="status" variant={statusVariants[seat.status]}>
+                        </TypographyPreset>,
+                        <Badge
+                            key="status"
+                            typography="inherit"
+                            variant={statusVariants[seat.status]}
+                        >
                             {labels.statuses[seat.status]}
                         </Badge>,
                         latestPayment ? (
-                            <Badge key="payment" variant={paymentVariants[latestPayment.status]}>
+                            <Badge
+                                key="payment"
+                                typography="inherit"
+                                variant={paymentVariants[latestPayment.status]}
+                            >
                                 {labels.paymentStates[latestPayment.status]}
                             </Badge>
                         ) : (
@@ -127,7 +173,7 @@ export function ManagementParticipantTable({
                                     mb-1
                                     last:mb-0
                                 `}>
-                                    <Badge variant="info">
+                                    <Badge typography="inherit" variant="info">
                                         {cabinet.cancellationResult.refundStatuses[r.status]}
                                     </Badge>
                                 </div>
@@ -150,7 +196,7 @@ export function ManagementParticipantTable({
                                     xl:table-cell xl:px-3 xl:py-4 xl:text-left
                                 `, index === 0 ? 'block pb-3 text-left' : 'flex items-start justify-between gap-4 text-right')}>
                                     <span aria-hidden="true" className={`
-                                        shrink-0 text-2xs font-extrabold tracking-wide
+                                        max-w-1/2 shrink-0 text-left font-bold tracking-wide
                                         text-muted-foreground uppercase
                                         ${index === 0 ? 'hidden' : ''}
                                         xl:hidden

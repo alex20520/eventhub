@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@repo/core/button'
 import { Field, FieldError, FieldLabel } from '@repo/core/field'
 import { Input } from '@repo/core/input'
+import { TypographyPreset } from '@repo/core/typography'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
@@ -105,9 +106,11 @@ export function AuthEmail({
     const labelId = `${controlId}-label`
 
     return (
-        <div className="grid min-w-0 gap-6">
+        <TypographyPreset as="div" preset="body" className="grid min-w-0 gap-6 wrap-anywhere">
             <div className="grid gap-3">
-                <h1 className="font-display text-3xl">{labels.title}</h1>
+                <TypographyPreset as="h1" preset="page-title">
+                    {labels.title}
+                </TypographyPreset>
                 <p className="text-muted-foreground">{labels.intro}</p>
             </div>
             <form noValidate onSubmit={submitForm}>
@@ -147,7 +150,7 @@ export function AuthEmail({
                         ) : null}
                     </Field>
                     {error !== null ? (
-                        <div className="grid gap-2 text-sm" role="alert">
+                        <div className="grid gap-2" role="alert">
                             <p>
                                 {
                                     {
@@ -177,6 +180,6 @@ export function AuthEmail({
                     ) : null}
                 </div>
             </form>
-        </div>
+        </TypographyPreset>
     )
 }

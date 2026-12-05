@@ -1,8 +1,11 @@
 import { cva } from 'class-variance-authority'
 
+import { typographyPresetVariants } from '../typography/preset-variants'
+
 export const badgeVariants = cva(`
     group/badge inline-flex min-h-6 w-fit max-w-full items-center justify-center gap-1 rounded-full
-    border border-transparent px-2.5 py-0.5 text-xs font-bold wrap-break-word transition-colors
+    border border-transparent px-2.5 py-0.5 wrap-break-word transition-colors
+    in-data-[slot=table]:[font-size:inherit] in-data-[slot=table]:leading-[inherit]
     has-data-[icon=inline-end]:pr-1.5
     has-data-[icon=inline-start]:pl-1.5
     aria-invalid:border-destructive aria-invalid:ring-destructive/20
@@ -10,9 +13,14 @@ export const badgeVariants = cva(`
     [&>svg]:pointer-events-none [&>svg]:size-3!
 `, {
     defaultVariants: {
+        typography: 'label',
         variant: 'default',
     },
     variants: {
+        typography: {
+            label: typographyPresetVariants({ preset: 'label' }),
+            inherit: 'font-sans [font-size:inherit] leading-[inherit] font-bold',
+        },
         variant: {
             default: `
                 bg-primary text-primary-foreground

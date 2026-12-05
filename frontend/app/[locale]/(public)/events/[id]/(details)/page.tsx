@@ -1,4 +1,5 @@
 import { buttonVariants } from '@repo/core/button'
+import { TypographyPreset } from '@repo/core/typography'
 import { connection } from 'next/server'
 
 import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
@@ -70,9 +71,13 @@ export default async function EventPage({ params }: EventPageProps) {
             <EventUnpublished locale={locale} />
         ) : (
             <>
-                <p className="mb-6 rounded-md border border-border bg-muted p-4 font-semibold">
+                <TypographyPreset
+                    as="p"
+                    preset="label"
+                    className="mb-6 rounded-md border border-border bg-muted p-4"
+                >
                     {labels.event.unpublished}
-                </p>
+                </TypographyPreset>
                 <EventDetails {...event.event} locale={locale} unpublished />
             </>
         )
@@ -98,7 +103,11 @@ export default async function EventPage({ params }: EventPageProps) {
                         {labels.registration.openApplication}
                     </a>
                 ) : null}
-                {status === 'failed' ? <p>{labels.booking.readFailed}</p> : null}
+                {status === 'failed' ? (
+                    <TypographyPreset as="p" preset="body">
+                        {labels.booking.readFailed}
+                    </TypographyPreset>
+                ) : null}
                 {event.availability.canRegister && (
                     <>
                         {status === 'ready' && !registration && (

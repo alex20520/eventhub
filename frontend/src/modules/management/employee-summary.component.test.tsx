@@ -1,13 +1,12 @@
 import type { EmployeeOccupancySummary } from '@repo/api'
 
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page, userEvent } from 'vitest/browser'
+import { page } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { EmployeeSummary } from '#/modules/management/employee-summary'
 import { ManagementScreenHeader } from '#/modules/management/screen-header'
-import { SummaryRefresh } from '#/modules/management/summary-refresh'
 
 const snapshot: EmployeeOccupancySummary = {
     eventId: '019b1000-0000-7000-8000-000000000001',
@@ -79,33 +78,33 @@ const presentations = (['ru', 'en'] as const).flatMap((locale) =>
 )
 
 it.each(presentations)(
-    'показывает все поля без персональных данных и обновляется с клавиатуры: $locale $theme $width',
+    'использует общие роли и отступы без персональных данных: $locale $theme $width',
     async ({ locale, theme, width }) => {
         document.documentElement.dataset.theme = theme
         await page.viewport(width, 900)
         const labels = getMessages(locale).management
         const privateExtras = {
             ...snapshot,
+            eventId: `${snapshot.eventId}-long-identifier-without-breaks-1234567890`,
             email: 'secret@example.test',
             name: 'SECRET NAME',
             paymentUrl: 'https://secret.test/pay',
             registrationId: 'SECRET SEAT',
         }
-        const refresh = vi.fn()
         const screen = await render(
             <main className="mx-auto grid max-w-7xl gap-6 p-4">
                 <ManagementScreenHeader
                     eyebrow={labels.summaryEmployee}
                     title={labels.occupancySummary}
                     description={labels.summaryDescription}
-                    actions={<SummaryRefresh locale={locale} onRefresh={refresh} />}
+                    actions={null}
                 />
                 <EmployeeSummary locale={locale} data={privateExtras} />
             </main>,
         )
 
         for (const [label, expected] of [
-            [labels.eventId, snapshot.eventId],
+            [labels.eventId, privateExtras.eventId],
             [labels.capacity, '10'],
             [labels.summaryConfirmed, '11'],
             [labels.summaryHeld, '2'],
@@ -127,14 +126,33 @@ it.each(presentations)(
         )
         expect(screen.container.querySelector('a, table')).toBeNull()
         await expect.element(page.getByText(labels.summarySnapshot)).toBeVisible()
-        await userEvent.keyboard('{Tab}')
-        const button = page.getByRole('button', { name: labels.summaryRefresh })
-        await expect.element(button).toHaveFocus()
-        expect(getComputedStyle(button.element()).outlineStyle).not.toBe('none')
-        expect(button.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
-        await userEvent.keyboard('{Enter}')
-        expect(refresh).toHaveBeenCalledTimes(1)
-        await expect.element(button).toHaveFocus()
-        await expect.element(page.getByRole('status')).toHaveTextContent(labels.summaryLoaded)
+        expect(screen.container.querySelector('button')).toBeNull()
+
+        for (const element of screen.container.querySelectorAll(
+            'dt:not([data-typography-preset="metric-label"]), dd:not([data-typography-preset="metric-value"]), time, p, strong, [role="alert"]',
+        )) {
+            const style = getComputedStyle(element)
+            expect(style.fontSize).toBe('14px')
+            expect(style.lineHeight).toBe('20px')
+            expect(style.fontFamily).toContain('Manrope')
+            expect(style.fontWeight).toBe(
+                element.matches('[data-typography-preset="label"], strong') ? '700' : '400',
+            )
+        }
+
+        const identifier = valueFor(labels.eventId)!.firstElementChild!
+        expect(getComputedStyle(identifier).fontFamily).toContain('mono')
+        expect(getComputedStyle(identifier).fontSize).toBe('14px')
+        expect(getComputedStyle(identifier).lineHeight).toBe('20px')
+
+        for (const card of screen.container.querySelectorAll('[data-slot="card"]')) {
+            const padding = card.querySelector('[data-typography-preset="metric-value"]') ? '24px' : '16px'
+            expect(getComputedStyle(card).paddingTop).toBe(padding)
+            expect(getComputedStyle(card).paddingBottom).toBe(padding)
+            expect(getComputedStyle(card.firstElementChild!).paddingLeft).toBe(padding)
+            expect(getComputedStyle(card.firstElementChild!).paddingRight).toBe(padding)
+        }
+
+        expect(getComputedStyle(page.getByRole('region').element()).gap).toBe('16px')
     },
 )

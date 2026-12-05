@@ -6,6 +6,8 @@ import type {
 } from '#/modules/registration/registration-status'
 
 import { Badge } from '@repo/core/badge'
+import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 
 import { PlaceStatus } from '#/components/eventhub/place-status'
 import { getMessages } from '#/i18n/messages'
@@ -34,33 +36,47 @@ export function BookingStatus({
     const paymentDescription = paymentDetail(payment, t.details)
 
     return (
-        <section aria-label={t.place} className={`
-            w-[360px] max-w-full rounded-lg border border-input bg-card p-[26px] text-sm shadow-sm
-        `}>
-            <h2 className="mb-4 font-display text-2xl">{t.place}</h2>
+        <section aria-label={t.place} className={cn(typographyPresetVariants({ preset: 'body' }), `
+            w-[360px] max-w-full rounded-lg border border-input bg-card p-6 wrap-anywhere shadow-sm
+        `)}>
+            <TypographyPreset as="h2" preset="section-title" className="mb-4">
+                {t.place}
+            </TypographyPreset>
             <dl aria-live="polite" className="grid gap-4">
                 <div className="grid gap-1.5">
-                    <dt className="font-bold">{t.place}</dt>
+                    <TypographyPreset as="dt" preset="label">
+                        {t.place}
+                    </TypographyPreset>
                     <dd className="grid gap-1">
                         <PlaceStatus state={registration} locale={locale} />
                         {registrationDescription !== undefined && (
-                            <p className="text-xs text-muted-foreground">
+                            <TypographyPreset
+                                as="p"
+                                preset="body"
+                                className="text-muted-foreground"
+                            >
                                 {registrationDescription}
-                            </p>
+                            </TypographyPreset>
                         )}
                     </dd>
                 </div>
                 {payment && (
                     <div className="grid gap-1.5 border-t border-border pt-4">
-                        <dt className="font-bold">{t.payment}</dt>
+                        <TypographyPreset as="dt" preset="label">
+                            {t.payment}
+                        </TypographyPreset>
                         <dd className="grid gap-1">
                             <Badge variant={paymentTones[payment]}>
                                 {paymentLabel(payment, t.states)}
                             </Badge>
                             {paymentDescription !== undefined && (
-                                <p className="text-xs text-muted-foreground">
+                                <TypographyPreset
+                                    as="p"
+                                    preset="body"
+                                    className="text-muted-foreground"
+                                >
                                     {paymentDescription}
-                                </p>
+                                </TypographyPreset>
                             )}
                         </dd>
                     </div>

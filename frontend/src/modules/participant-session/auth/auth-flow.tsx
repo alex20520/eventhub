@@ -3,6 +3,7 @@
 import type { Messages } from '#/i18n/messages'
 import type { AuthCodeStep } from '#/modules/participant-session/auth/auth-email'
 
+import { TypographyPreset } from '@repo/core/typography'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -28,17 +29,23 @@ export function AuthFlow({
 
     if (authenticated) {
         return (
-            <section aria-labelledby="auth-verified-title" className="grid gap-4">
-                <h1
+            <TypographyPreset
+                as="section"
+                preset="body"
+                aria-labelledby="auth-verified-title"
+                className="grid gap-4 wrap-anywhere"
+            >
+                <TypographyPreset
                     ref={(element) => element?.focus()}
+                    as="h1"
+                    preset="page-title"
                     id="auth-verified-title"
-                    className="font-display text-3xl"
                     tabIndex={-1}
                 >
                     {labels.signedInTitle}
-                </h1>
+                </TypographyPreset>
                 <p role="status">{labels.signedIn}</p>
-            </section>
+            </TypographyPreset>
         )
     }
 

@@ -28,11 +28,14 @@ export default function EventError({
                         action={localizedPath(`/events/${encodeURIComponent(id)}`, locale)}
                         method="get"
                     >
-                        <Button type="submit">{labels.retry}</Button>
+                        <Button typography="legacy" type="submit">
+                            {labels.retry}
+                        </Button>
                     </form>
                     <Link
                         className={buttonVariants({
                             className: 'hover:bg-muted',
+                            typography: 'legacy',
                             variant: 'outline',
                         })}
                         href={localizedPath(navigation.cabinet.href, locale)}

@@ -5,6 +5,7 @@ import type { GroupPaymentStatusResponse } from '@repo/api'
 import type { Messages } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
+import { TypographyPreset } from '@repo/core/typography'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useEffect, useEffectEvent } from 'react'
@@ -59,16 +60,23 @@ export function RegistrationCurrentState({
     }
 
     return (
-        <section
+        <TypographyPreset
+            as="section"
+            preset="body"
             aria-label={labels.currentStateTitle}
             aria-busy={query.isFetching}
-            className="grid gap-3"
+            className="grid min-w-0 gap-3 wrap-anywhere"
             role="status"
         >
-            <h2 className="font-display text-xl">{labels.currentStateTitle}</h2>
+            <TypographyPreset as="h2" preset="section-title">
+                {labels.currentStateTitle}
+            </TypographyPreset>
             <p>{labels.recoveryAccepted}</p>
             <p>
-                {labels.groupId}: <code>{groupId}</code>
+                {labels.groupId}:{' '}
+                <TypographyPreset as="code" preset="technical-value">
+                    {groupId}
+                </TypographyPreset>
             </p>
             {query.isFetching && current === null ? <p>{labels.readingCurrentState}</p> : null}
             {query.isError ? <p role="alert">{labels.currentStateUnavailable}</p> : null}
@@ -76,7 +84,11 @@ export function RegistrationCurrentState({
                 <ul className="grid gap-2">
                     {current.seats.map((seat) => (
                         <li key={seat.registrationId}>
-                            {labels.seatId}: <code>{seat.registrationId}</code> ·{' '}
+                            {labels.seatId}:{' '}
+                            <TypographyPreset as="code" preset="technical-value">
+                                {seat.registrationId}
+                            </TypographyPreset>{' '}
+                            ·{' '}
                             <PlaceStatus state={seatStates[seat.effectiveStatus]} locale={locale} />
                         </li>
                     ))}
@@ -107,6 +119,6 @@ export function RegistrationCurrentState({
                     {labels.startNewRegistration}
                 </Button>
             ) : null}
-        </section>
+        </TypographyPreset>
     )
 }

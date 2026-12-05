@@ -8,6 +8,7 @@ import { participantHref, registrationCardHref } from '#/modules/management/part
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
 import { nextNavigationMock } from '#/tests/mocks/next-navigation'
+import { expectPaginationSpacing } from '#/tests/pagination-spacing'
 import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
 
 import { ManagementParticipantsReader } from './management-participants-reader'
@@ -30,6 +31,58 @@ const cases = ([403, 404, 503] as const).map((statusCode) => ({
         runProtected: vi.fn(async () => new Response(null, { status: statusCode })),
     },
 }))
+
+it.each([
+    ['organizer', 'ru'],
+    ['organizer', 'en'],
+    ['admin', 'ru'],
+    ['admin', 'en'],
+] as const)(
+    'повторяет ошибку чтения и убирает кнопку после успеха: %s %s',
+    async (scope, locale) => {
+        const labels = getMessages(locale).management
+        const snapshot = {
+            event: {
+                ...event,
+                endsAt: null,
+                published: true,
+                warning: null,
+                availability: {
+                    availableSeats: 91,
+                    canRegister: true,
+                    reason: null,
+                    calculatedAt: '2026-12-01T10:00:00Z',
+                },
+            },
+            items: [],
+            pagination: { page: 1, pageSize: 20, totalItems: 0 },
+            calculatedAt: '2026-12-01T10:00:00Z',
+        }
+        const fetch = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(new Response(null, { status: 503 }))
+            .mockResolvedValueOnce(Response.json(snapshot))
+        await render(
+            <ParticipantSessionContext value={session}>
+                <ManagementParticipantsReader {...{ scope, locale }} eventId="23" />
+            </ParticipantSessionContext>,
+            new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } }),
+        )
+        await expect.element(page.getByRole('alert')).toHaveTextContent(labels.participantsFailed)
+        await page.getByRole('button', { name: labels.retry, exact: true }).click()
+        await expect
+            .element(page.getByText(labels.emptyParticipants, { exact: true }))
+            .toBeVisible()
+        await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+        await expect
+            .element(page.getByRole('button', { name: labels.retry, exact: true }))
+            .not.toBeInTheDocument()
+        await expect
+            .element(page.getByRole('button', { name: labels.refreshParticipants }))
+            .not.toBeInTheDocument()
+        expect(fetch).toHaveBeenCalledTimes(2)
+    },
+)
 
 it.each([
     ['admin', 'en'],
@@ -107,6 +160,9 @@ it.each([
             </ParticipantSessionContext>
         )
         const rendered = await render(view(), client)
+        await expectPaginationSpacing(
+            page.getByRole('navigation', { name: labels.participantPagination }).element(),
+        )
         const input = page.getByRole('combobox', { name: labels.statusLabel })
         const originalInput = input.element()
         await input.click()
@@ -278,6 +334,15 @@ it.each(cases)(
     'различает отказ и техническую ошибку при ответе $statusCode',
     async ({ context, statusCode }) => {
         const labels = getMessages('ru').management
+        const client = new QueryClient()
+        const queryKey = participantKeys.managementParticipants(
+            session.ownerUserId,
+            'organizer',
+            'ru',
+            '23',
+            1,
+            'confirmed',
+        )
         await render(
             <ParticipantSessionContext.Provider value={context}>
                 <TestQuerySnapshot
@@ -312,10 +377,17 @@ it.each(cases)(
                     <ManagementParticipantsReader scope="organizer" locale="ru" eventId="23" />
                 </TestQuerySnapshot>
             </ParticipantSessionContext.Provider>,
+            client,
         )
         const participant = page.getByText('participant@example.test', { exact: false })
         await expect.element(participant).toBeVisible()
-        await page.getByRole('button', { name: labels.refreshParticipants }).click()
+        await expect
+            .element(page.getByRole('button', { name: labels.refreshParticipants }))
+            .not.toBeInTheDocument()
+        await expect
+            .element(page.getByRole('button', { name: labels.retry, exact: true }))
+            .not.toBeInTheDocument()
+        await client.refetchQueries({ queryKey, exact: true })
         const message = {
             403: labels.forbidden,
             404: labels.missingEvent,
@@ -323,6 +395,16 @@ it.each(cases)(
         }[statusCode]
         await expect.element(page.getByRole('alert')).toHaveTextContent(message)
         expect(participant.query() !== null).toBe(statusCode === 503)
+        const retry = page.getByRole('button', { name: labels.retry, exact: true })
+
+        expect(retry.elements()).toHaveLength(statusCode === 503 ? 1 : 0)
+
+        for (const _button of retry.elements()) {
+            const calls = context.runProtected.mock.calls.length
+            await retry.click()
+            await vi.waitFor(() => expect(context.runProtected).toHaveBeenCalledTimes(calls + 1))
+            await expect.element(retry).toBeEnabled()
+        }
     },
 )
 

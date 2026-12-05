@@ -13,6 +13,7 @@ import * as React from 'react'
 
 import { Button } from '../button'
 import { cn } from '../cn'
+import { typographyPresetVariants } from '../typography/preset-variants'
 import { toast } from './toast-manager'
 
 function ToastProvider(props: ToastPrimitive.Provider.Props) {
@@ -87,7 +88,7 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
     return (
         <ToastPrimitive.Title
             data-slot="toast-title"
-            className={cn('text-sm font-medium', className)}
+            className={cn(typographyPresetVariants({ preset: 'label' }), className)}
             {...props}
         />
     )
@@ -97,7 +98,11 @@ function ToastDescription({ className, ...props }: ToastPrimitive.Description.Pr
     return (
         <ToastPrimitive.Description
             data-slot="toast-description"
-            className={cn('text-sm text-muted-foreground', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'body' }),
+                'text-muted-foreground',
+                className,
+            )}
             {...props}
         />
     )

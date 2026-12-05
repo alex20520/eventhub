@@ -1,10 +1,10 @@
 import type { ErrorBoundaryProps } from '@sentry/nextjs'
 
 import { Button } from '@repo/core/button'
-import { Typography } from '@repo/core/typography'
+import { cn } from '@repo/core/cn'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
+import { TypographyPreset } from '@repo/core/typography/typography-preset'
 import { ErrorBoundary as SentryBoundary } from '@sentry/nextjs'
-
-import { cn } from '~/src/utils/cn'
 
 interface ErrorFallbackProps {
     description?: string
@@ -21,16 +21,25 @@ const DEFAULT_ERROR_TEXT = `Извините, возникла неожидан�
 
 export function ErrorFallback({ description, error, resetError, title }: ErrorFallbackProps) {
     return (
-        <div className={`
-            flex max-h-80 max-w-(--breakpoint-sm) flex-col gap-4 rounded-2xl border border-solid p-4
-        `} data-testid="error-boundary">
-            <Typography className={cn('')} variant="h3">
+        <div className={cn(typographyPresetVariants({ preset: 'body' }), `
+            flex max-w-(--breakpoint-sm) flex-col gap-4 rounded-2xl border border-solid p-4
+        `)} data-testid="error-boundary">
+            <TypographyPreset as="h3" preset="section-title">
                 {title ?? DEFAULT_ERROR_TITLE}
-            </Typography>
+            </TypographyPreset>
 
-            <Typography variant="p">{description ?? DEFAULT_ERROR_TEXT}</Typography>
+            <TypographyPreset as="p" preset="body">
+                {description ?? DEFAULT_ERROR_TEXT}
+            </TypographyPreset>
 
-            <pre className={cn('')}>{error instanceof Error ? error.message : String(error)}</pre>
+            <pre
+                className={cn(
+                    typographyPresetVariants({ preset: 'technical-value' }),
+                    'whitespace-pre-wrap',
+                )}
+            >
+                {error instanceof Error ? error.message : String(error)}
+            </pre>
 
             <Button type="button" variant="outline" onClick={resetError}>
                 Попробовать еще

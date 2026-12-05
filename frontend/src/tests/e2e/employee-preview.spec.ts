@@ -162,7 +162,26 @@ test('одна сессия сотрудника: off → on → off сохра�
             )
 
             if (index === 2) {
-                await page.getByRole('button', { name: labels.summaryRefresh, exact: true }).click()
+                await expect(
+                    page.getByRole('button', { name: labels.summaryRefresh, exact: true }),
+                ).toHaveCount(0)
+                const initialDocument = await page.evaluate(() => performance.timeOrigin)
+                const endpoint = `/api/participant/management-events/${eventId}/occupancy-summary`
+                const read = page.waitForResponse(
+                    (response) => {
+                        const { pathname } = new URL(response.url())
+                        return (
+                            pathname === endpoint ||
+                            (pathname === summaryPath && response.request().headers().rsc === '1')
+                        )
+                    },
+                    { timeout: 30_000 },
+                )
+                await returnToTab()
+                const response = await read
+                expect(response.status()).toBe(
+                    new URL(response.url()).pathname === endpoint ? 404 : 200,
+                )
                 await expect(page.getByRole('main').getByRole('alert')).toHaveText(
                     labels.summaryUnavailable,
                 )
@@ -170,6 +189,7 @@ test('одна сессия сотрудника: off → on → off сохра�
                     page.getByRole('region', { name: labels.occupancySummary }),
                 ).toHaveCount(0)
                 await expect(page.getByRole('main').locator('dl')).toHaveCount(0)
+                expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument)
             }
 
             await privateDocument(summaryPath)
@@ -180,6 +200,23 @@ test('одна сессия сотрудника: off → on → off сохра�
         }
 
         return direct
+    }
+
+    async function returnToTab() {
+        const protocol = await context.newCDPSession(page)
+        // Playwright удерживает фокус вкладки; отключаем эмуляцию для настоящих blur/focus.
+        await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+        const { windowId } = await protocol.send('Browser.getWindowForTarget')
+        await protocol.send('Browser.setWindowBounds', {
+            windowId,
+            bounds: { windowState: 'minimized' },
+        })
+        await protocol.send('Browser.setWindowBounds', {
+            windowId,
+            bounds: { windowState: 'normal' },
+        })
+        await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+        await protocol.detach()
     }
 
     async function downloadCsv() {
@@ -234,6 +271,19 @@ test('одна сессия сотрудника: off → on → off сохра�
     }
 
     async function runStage(index: number, enabled: boolean, registrationIds: string[]) {
+        if (index === 1) {
+            await privateDocument(participantsPath)
+            await expect(
+                page.getByRole('region', { name: labels.participants, exact: true }),
+            ).toBeVisible()
+            await expect(
+                page.getByRole('button', { name: getMessages('en').shell.accountMenu }),
+            ).toBeEnabled()
+            await expect(
+                page.getByRole('link', { name: labels.occupancySummary, exact: true }),
+            ).toHaveCount(0)
+        }
+
         if (index > 0) {
             stand.apply(enabled)
         }
@@ -246,20 +296,37 @@ test('одна сессия сотрудника: off → on → off сохра�
             enabled,
         )
         expect(rows).toEqual(registrationIds)
-        await privateDocument('/en/organizer')
-        await expect(
-            page
-                .getByRole('main')
-                .getByRole('link', { name: labels.occupancySummary, exact: true }),
-        ).toHaveCount(enabled ? 1 : 0)
-        await privateDocument(participantsPath)
+
+        if (index !== 1) {
+            await privateDocument(participantsPath)
+        }
+
         const main = page.getByRole('main')
-        await expect(main.getByRole('button', { name: labels.refreshParticipants })).toBeEnabled()
-        const read = page.waitForResponse((response) =>
-            response.url().includes(`/management-events/${eventId}/participants?`),
+        await expect(
+            page.getByRole('button', { name: getMessages('en').shell.accountMenu, exact: true }),
+        ).toBeEnabled()
+        await expect(main.getByRole('button', { name: labels.refreshParticipants })).toHaveCount(0)
+        const initialDocument = await page.evaluate(() => performance.timeOrigin)
+        const endpoint = `/api/participant/management-events/${eventId}/participants`
+        const read = page.waitForResponse(
+            (response) => {
+                const { pathname } = new URL(response.url())
+                return (
+                    pathname === endpoint ||
+                    (pathname === participantsPath && response.request().headers().rsc === '1')
+                )
+            },
+            { timeout: 30_000 },
         )
-        await main.getByRole('button', { name: labels.refreshParticipants }).click()
-        expect(await numericWarning(await read, enabled)).toEqual(registrationIds)
+        await returnToTab()
+        const refreshedResponse = await read
+        expect(refreshedResponse.status()).toBe(200)
+        const participantsResponse =
+            new URL(refreshedResponse.url()).pathname === endpoint
+                ? refreshedResponse
+                : await apiRequest(`/organizer/events/${eventId}/participants`)
+        expect(await numericWarning(participantsResponse, enabled)).toEqual(registrationIds)
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument)
         const warning = main.getByRole('alert').filter({ hasText: labels.capacityConflict })
         await expect(warning).toBeVisible()
         await expect(warning).toContainText('2 / 1')
@@ -292,6 +359,11 @@ test('одна сессия сотрудника: off → on → off сохра�
         })
         await page.keyboard.press('Escape')
         await expect(dialog).not.toBeVisible()
+
+        await privateDocument('/en/organizer')
+        await expect(
+            main.getByRole('link', { name: labels.occupancySummary, exact: true }),
+        ).toHaveCount(enabled ? 1 : 0)
 
         if (enabled) {
             await expect(link).toHaveAttribute('href', summaryPath)

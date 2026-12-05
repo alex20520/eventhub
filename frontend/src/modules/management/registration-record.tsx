@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { Locale } from '#/i18n/messages'
 
 import { Badge } from '@repo/core/badge'
+import { TypographyPreset } from '@repo/core/typography'
 import Link from 'next/link'
 
 import {
@@ -40,7 +41,14 @@ export function ManagementRegistrationRecord({
     let initiator: ReactNode = text.noCreation
 
     if (creation) {
-        initiator = creation.actorId ?? text.system
+        initiator =
+            creation.actorId !== null ? (
+                <TypographyPreset as="span" preset="technical-value">
+                    {creation.actorId}
+                </TypographyPreset>
+            ) : (
+                text.system
+            )
     } else if (snapshot.pagination.page > 1) {
         initiator = (
             <Link
@@ -69,18 +77,18 @@ export function ManagementRegistrationRecord({
         {
             label: labels.seatGroup,
             value: (
-                <span className="font-mono">
+                <TypographyPreset as="span" preset="technical-value">
                     {seat.registrationId}
                     <br />
                     {seat.groupId}
-                </span>
+                </TypographyPreset>
             ),
         },
         { label: labels.price, value: eventPrice(seat, locale) },
         { label: text.initiator, value: initiator },
     ]
     return (
-        <div className="grid min-w-0 gap-5 wrap-anywhere">
+        <TypographyPreset as="div" preset="body" className="grid min-w-0 gap-6 wrap-anywhere">
             <RegistrationRecordHeader
                 action={action}
                 title={text.title}
@@ -93,10 +101,7 @@ export function ManagementRegistrationRecord({
                 statuses={
                     <>
                         <section aria-label={labels.statusLabel}>
-                            <Badge
-                                className="text-sm"
-                                variant={seat.status === 'confirmed' ? 'success' : 'outline'}
-                            >
+                            <Badge variant={seat.status === 'confirmed' ? 'success' : 'outline'}>
                                 {labels.statuses[seat.status]}
                             </Badge>
                         </section>
@@ -106,7 +111,6 @@ export function ManagementRegistrationRecord({
                                 aria-label={`${labels.payment} ${payment.paymentId}`}
                             >
                                 <Badge
-                                    className="text-sm"
                                     variant={payment.status === 'succeeded' ? 'success' : 'outline'}
                                 >
                                     {labels.paymentStates[payment.status]}
@@ -118,7 +122,7 @@ export function ManagementRegistrationRecord({
                                 key={refund.refundId}
                                 aria-label={`${labels.refund} ${refund.refundId}`}
                             >
-                                <Badge className="text-sm" variant="info">
+                                <Badge variant="info">
                                     {cabinet.cancellationResult.refundStatuses[refund.status]}
                                 </Badge>
                             </section>
@@ -133,18 +137,19 @@ export function ManagementRegistrationRecord({
                     emphasis="label"
                     stackFieldsOnMobile
                 >
-                    <section
-                        aria-label={text.money}
-                        className="grid min-w-0 gap-3 border-t pt-4 text-sm"
-                    >
+                    <section aria-label={text.money} className="grid min-w-0 gap-3 border-t pt-4">
                         <div className="grid gap-2">
-                            <h4 className="font-bold">{labels.payment}</h4>
+                            <TypographyPreset as="h4" preset="label">
+                                {labels.payment}
+                            </TypographyPreset>
                             {(seat.payment ?? []).length === 0 && (
                                 <p className="text-muted-foreground">{labels.noOperations}</p>
                             )}
                             {seat.payment?.map((payment) => (
                                 <div key={payment.paymentId} className="grid gap-1">
-                                    <span className="font-mono">{payment.paymentId}</span>
+                                    <TypographyPreset as="span" preset="technical-value">
+                                        {payment.paymentId}
+                                    </TypographyPreset>
                                     <p>
                                         {labels.paymentStates[payment.status]} ·{' '}
                                         {eventPrice(payment, locale)}
@@ -153,13 +158,17 @@ export function ManagementRegistrationRecord({
                             ))}
                         </div>
                         <div className="grid gap-2">
-                            <h4 className="font-bold">{labels.refund}</h4>
+                            <TypographyPreset as="h4" preset="label">
+                                {labels.refund}
+                            </TypographyPreset>
                             {(seat.refund ?? []).length === 0 && (
                                 <p className="text-muted-foreground">{labels.noOperations}</p>
                             )}
                             {seat.refund?.map((refund) => (
                                 <div key={refund.refundId} className="grid gap-1">
-                                    <span className="font-mono">{refund.refundId}</span>
+                                    <TypographyPreset as="span" preset="technical-value">
+                                        {refund.refundId}
+                                    </TypographyPreset>
                                     <p>
                                         {cabinet.cancellationResult.refundStatuses[refund.status]} ·{' '}
                                         {eventPrice(refund, locale)}
@@ -199,6 +208,6 @@ export function ManagementRegistrationRecord({
                     {children}
                 </RegistrationRecordHistory>
             </RegistrationRecordGrid>
-        </div>
+        </TypographyPreset>
     )
 }

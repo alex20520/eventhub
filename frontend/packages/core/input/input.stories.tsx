@@ -37,6 +37,13 @@ export const Email: Story = {
     },
 }
 
+export const Small: Story = {
+    args: {
+        size: 'sm',
+        placeholder: 'Компактное поле…',
+    },
+}
+
 export const Password: Story = {
     args: {
         type: 'password',

@@ -4,6 +4,8 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import type { FieldShellProps } from '../shared'
 
+import { TypographyPreset } from '@repo/core/typography/typography-preset'
+
 import { cn } from '../../../cn'
 import { Label } from '../../../label'
 import { RadioGroup, RadioGroupItem } from '../../../radio-group'
@@ -83,12 +85,14 @@ export function RadioGroupField({
                                 <div className="flex min-w-0 flex-col gap-1">
                                     <Label htmlFor={optionId}>{option.label}</Label>
                                     {hasDescription ? (
-                                        <span
-                                            className="text-sm text-muted-foreground"
+                                        <TypographyPreset
+                                            as="span"
+                                            preset="body"
+                                            className="text-muted-foreground"
                                             id={descriptionId}
                                         >
                                             {option.description}
-                                        </span>
+                                        </TypographyPreset>
                                     ) : null}
                                 </div>
                             </div>

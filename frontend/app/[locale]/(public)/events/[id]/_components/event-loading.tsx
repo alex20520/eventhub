@@ -20,8 +20,7 @@ export default function EventLoading() {
             <div className={eventHeroClassName}>
                 <div className={eventHeroGridClassName}>
                     <Skeleton aria-hidden="true" className={`
-                        h-lh w-4/5 rounded-md bg-white/20 text-hero-mobile leading-[1.13]
-                        md:text-hero
+                        h-lh w-4/5 rounded-md bg-white/20 text-event-title leading-[1.13]
                     `} />
                     <Skeleton aria-hidden="true" className={`
                             hidden h-[158px] w-full rounded-md bg-white/20

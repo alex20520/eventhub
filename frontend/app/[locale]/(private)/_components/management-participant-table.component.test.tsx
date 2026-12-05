@@ -1,10 +1,11 @@
 import type { CancellationPayment, ManagementParticipants } from '@repo/api'
 
-import { expect, it } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
+import { registrationCardHref } from '#/modules/management/participant-query'
 
 import { ManagementParticipantTable } from './management-participant-table'
 
@@ -79,6 +80,108 @@ const data: ManagementParticipants = {
         actions: { cancel: null },
     })),
 }
+
+afterEach(async () => {
+    delete document.documentElement.dataset.theme
+    await page.viewport(1280, 720)
+})
+
+const presentations = (['organizer', 'admin'] as const).flatMap((scope) =>
+    (['ru', 'en'] as const).flatMap((locale) =>
+        (['light', 'dark'] as const).map((theme) => ({ scope, locale, theme })),
+    ),
+)
+
+function expectParticipantTypography(table: Element) {
+    for (const element of table.querySelectorAll('th, td, p, a, span, time, td > div')) {
+        const style = getComputedStyle(element)
+        expect(style.fontSize).toBe('12px')
+        expect(style.lineHeight).toBe('18px')
+    }
+
+    for (const element of table.querySelectorAll('th, [aria-hidden="true"], [data-slot="badge"]')) {
+        expect(getComputedStyle(element).fontWeight).toBe('700')
+    }
+
+    for (const element of table.querySelectorAll(
+        'td, time, [data-typography-preset="table-secondary"], [data-typography-preset="technical-value"]',
+    )) {
+        expect(getComputedStyle(element).fontWeight).toBe('400')
+    }
+
+    for (const element of table.querySelectorAll(
+        '[data-typography-preset="technical-value"], td a',
+    )) {
+        expect(getComputedStyle(element).fontFamily).toContain('mono')
+    }
+}
+
+it.each(presentations)(
+    'сохраняет 12/18 у всех данных, переносы, границу xl и доступность ссылки: $scope $locale $theme',
+    async ({ locale, scope, theme }) => {
+        document.documentElement.dataset.theme = theme
+        const long = 'LongIdentifier'.repeat(12)
+        const snapshot: ManagementParticipants = {
+            ...data,
+            items: data.items.slice(1, 4).map((seat, index) => ({
+                ...seat,
+                participantName: 'ДлинноеИмяParticipant'.repeat(6),
+                participantEmail: `${long}@example.test`,
+                registrationId: `${long}-${index}`,
+                groupId: `group-${long}`,
+                amountMinor: '9007199254740993',
+                status: (['confirmed', 'pending_payment', 'cancelled'] as const)[index]!,
+            })),
+        }
+        await render(
+            <ManagementParticipantTable
+                data={snapshot}
+                {...{ locale, scope }}
+                page={2}
+                status="all"
+            />,
+        )
+        const table = page.getByRole('table').element()
+        const row = table.querySelector('tbody tr')!
+        const labels = getMessages(locale).management
+
+        for (const width of [320, 390, 768, 1279, 1280, 1440, 1920]) {
+            await page.viewport(width, 1200)
+            expect(getComputedStyle(table).display).toBe(width < 1280 ? 'block' : 'table')
+            expect(getComputedStyle(row).display).toBe(width < 1280 ? 'block' : 'table-row')
+
+            expectParticipantTypography(table)
+
+            for (const element of table.querySelectorAll('td > div')) {
+                expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(width)
+                expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1)
+            }
+
+            expect(row.textContent?.replaceAll(/\D/g, '')).toContain('9007199254740993')
+            expect(table.textContent).toContain(labels.statuses.confirmed)
+            expect(table.textContent).toContain(labels.statuses.pending_payment)
+            expect(table.textContent).toContain(labels.statuses.cancelled)
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+            const links = page.getByRole('link').elements()
+            expect(links).toHaveLength(scope === 'admin' ? snapshot.items.length : 0)
+
+            for (const [index, link] of links.entries()) {
+                expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+                expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(44)
+                expect(link.getAttribute('href')).toBe(
+                    registrationCardHref(locale, snapshot.items[index]!.registrationId, 2, 'all'),
+                )
+            }
+
+            for (const [index, link] of links.slice(0, -1).entries()) {
+                link.focus()
+                expect(document.activeElement).toBe(link)
+                await userEvent.tab()
+                expect(document.activeElement).toBe(links[index + 1])
+            }
+        }
+    },
+)
 
 it.each([
     ['admin', 'ru'],

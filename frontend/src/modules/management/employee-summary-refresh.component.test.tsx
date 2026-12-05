@@ -2,7 +2,7 @@ import type { EmployeeOccupancySummary } from '@repo/api'
 
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { EmployeeSummaryReader } from '#/modules/management/employee-summary-reader'
@@ -36,15 +36,17 @@ function clientWithSnapshot() {
     return client
 }
 
-afterEach(() => {
+afterEach(async () => {
     for (const client of clients.splice(0)) {
         client.clear()
     }
 
     sessionStorage.clear()
+    delete document.documentElement.dataset.theme
+    await page.viewport(1280, 720)
 })
 
-it('ручное обновление и focus заменяют снимок; технический сбой видимо сохраняет прежний', async () => {
+it('focus заменяет снимок без ручного обновления; технический сбой сохраняет снимок и даёт повтор', async () => {
     const client = clientWithSnapshot()
     const pending = Promise.withResolvers<Response>()
     vi.mocked(fetch).mockReturnValueOnce(pending.promise)
@@ -55,23 +57,42 @@ it('ручное обновление и focus заменяют снимок; т
         client,
     )
     expect(fetch).not.toHaveBeenCalled()
-    page.getByRole('button', { name: labels.summaryRefresh })
-        .element()
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    await expect.element(page.getByRole('status')).toHaveTextContent(labels.summaryRefreshing)
+    await expect.element(page.getByRole('button')).not.toBeInTheDocument()
     globalThis.dispatchEvent(new Event('focus'))
-    expect(fetch).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(document.querySelector('[aria-busy="true"]')).not.toBeNull())
+    await expect.element(page.getByRole('button')).not.toBeInTheDocument()
     pending.resolve(
         Response.json({ ...snapshot, calculatedAt: '2026-12-05T12:01:00Z', heldSeats: 0 }),
     )
-    await expect.element(page.getByRole('status')).toHaveTextContent(labels.summaryLoaded)
-    expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-05T12:01:00Z')
+    await vi.waitFor(() =>
+        expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-05T12:01:00Z'),
+    )
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
     globalThis.dispatchEvent(new Event('focus'))
     await expect.element(page.getByText(labels.summaryStale)).toBeVisible()
     await expect.element(page.getByRole('region', { name: labels.occupancySummary })).toBeVisible()
     expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-05T12:01:00Z')
     expect(fetch).toHaveBeenCalledTimes(2)
+
+    const retry = page.getByRole('button', { name: labels.retry, exact: true })
+    const retried = Promise.withResolvers<Response>()
+    vi.mocked(fetch).mockReturnValueOnce(retried.promise)
+    await userEvent.keyboard('{Tab}')
+    await expect.element(retry).toHaveFocus()
+    expect(getComputedStyle(retry.element()).outlineStyle).not.toBe('none')
+    expect(retry.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('status')).toHaveTextContent(labels.summaryRefreshing)
+    await expect.element(retry).toHaveFocus()
+    globalThis.dispatchEvent(new Event('focus'))
+    expect(fetch).toHaveBeenCalledTimes(3)
+    retried.resolve(Response.json({ ...snapshot, calculatedAt: '2026-12-05T12:02:00Z' }))
+    await vi.waitFor(() =>
+        expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-05T12:02:00Z'),
+    )
+    await expect.element(page.getByRole('button')).not.toBeInTheDocument()
+    await expect.element(page.getByText(labels.summaryStale)).not.toBeInTheDocument()
 })
 
 it.each([
@@ -135,9 +156,9 @@ it.each([
         await expect
             .element(page.getByRole('link', { name: labels.occupancySummary }))
             .toBeVisible()
-        page.getByRole('button', { name: labels.summaryRefresh })
-            .element()
-            .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        void client.refetchQueries({
+            queryKey: participantKeys.employeeSummary(session.ownerUserId, snapshot.eventId),
+        })
         await expect.element(page.getByText(message)).toBeVisible()
         await expect
             .element(page.getByRole('region', { name: labels.occupancySummary }))
@@ -177,10 +198,11 @@ it('401 через общую сессию скрывает закрытую с�
         </ParticipantSessionBoundary>,
         client,
     )
-    await expect.element(page.getByRole('button', { name: labels.summaryRefresh })).toBeVisible()
-    page.getByRole('button', { name: labels.summaryRefresh })
-        .element()
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await expect.element(page.getByRole('region', { name: labels.occupancySummary })).toBeVisible()
+    await expect
+        .element(page.getByRole('button', { name: labels.summaryRefresh }))
+        .not.toBeInTheDocument()
+    globalThis.dispatchEvent(new Event('focus'))
     await expect.element(page.getByText(auth.sessionExpired)).toBeVisible()
     await expect
         .element(page.getByRole('link', { name: auth.eyebrow }))
@@ -195,3 +217,92 @@ it('401 через общую сессию скрывает закрытую с�
         vi.mocked(fetch).mock.calls.filter(([url]) => url !== '/api/participant/session'),
     ).toHaveLength(1)
 })
+
+const presentations = (['ru', 'en'] as const).flatMap((locale) =>
+    (['light', 'dark'] as const).flatMap((theme) =>
+        [390, 1440].map((width) => ({ locale, theme, width })),
+    ),
+)
+
+function expectStateTypography(element: HTMLElement) {
+    const style = getComputedStyle(element)
+    expect(style.fontSize).toBe('14px')
+    expect(style.lineHeight).toBe('20px')
+    expect(style.fontFamily).toContain('Manrope')
+    expect(style.fontWeight).toBe('400')
+}
+
+function expectAlertTypography(element: HTMLElement) {
+    expectStateTypography(element)
+    const style = getComputedStyle(element)
+    expect(style.paddingTop).toBe('16px')
+    expect(style.paddingRight).toBe('16px')
+    expect(style.paddingBottom).toBe('16px')
+    expect(style.paddingLeft).toBe('16px')
+}
+
+it.each(presentations)(
+    'сохраняет общие стили loading/error/stale/denied/feature off: $locale $theme $width',
+    async ({ locale, theme, width }) => {
+        document.documentElement.dataset.theme = theme
+        await page.viewport(width, 1200)
+        const messages = getMessages(locale).management
+        const client = new QueryClient()
+        clients.push(client)
+        const pending = Promise.withResolvers<Response>()
+        vi.mocked(fetch).mockReturnValueOnce(pending.promise)
+        await render(
+            <main className="p-4">
+                <ParticipantSessionContext value={session}>
+                    <EmployeeSummaryReader locale={locale} eventId={snapshot.eventId} />
+                </ParticipantSessionContext>
+            </main>,
+            client,
+        )
+        await expect.element(page.getByRole('status')).toHaveTextContent(messages.summaryRefreshing)
+        expectStateTypography(page.getByRole('status').element())
+        await expect.element(page.getByRole('button')).not.toBeInTheDocument()
+
+        pending.resolve(new Response(null, { status: 503 }))
+        await expect.element(page.getByRole('alert')).toHaveTextContent(messages.summaryFailed)
+        expectAlertTypography(page.getByRole('alert').element())
+        const retry = page.getByRole('button', { name: messages.retry, exact: true })
+        await expect.element(retry).toBeVisible()
+        expect(getComputedStyle(retry.element()).fontSize).toBe('14px')
+        expect(getComputedStyle(retry.element()).lineHeight).toBe('20px')
+
+        const recovered = Promise.withResolvers<Response>()
+        vi.mocked(fetch).mockReturnValueOnce(recovered.promise)
+        retry.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        await expect.element(page.getByRole('status')).toHaveTextContent(messages.summaryRefreshing)
+        expectStateTypography(page.getByRole('status').element())
+        recovered.resolve(Response.json({ ...snapshot, capacityConflict: false }))
+        await expect.element(page.getByRole('region')).toBeVisible()
+        await expect.element(page.getByRole('button')).not.toBeInTheDocument()
+
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+        globalThis.dispatchEvent(new Event('focus'))
+        await expect.element(page.getByRole('alert')).toHaveTextContent(messages.summaryStale)
+        expectAlertTypography(page.getByRole('alert').element())
+        await expect.element(page.getByRole('region')).toBeVisible()
+
+        for (const [code, message] of [
+            ['feature_access_denied', messages.summaryForbidden],
+            ['feature_not_available', messages.summaryUnavailable],
+            ['event_not_found', messages.missingEvent],
+        ] as const) {
+            client.setQueryData(
+                participantKeys.employeeSummary(session.ownerUserId, snapshot.eventId),
+                code,
+            )
+            await expect.element(page.getByRole('alert')).toHaveTextContent(message)
+            expectAlertTypography(page.getByRole('alert').element())
+            await expect.element(page.getByRole('region')).not.toBeInTheDocument()
+            await expect.element(page.getByRole('button')).not.toBeInTheDocument()
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+        }
+
+        expect(fetch).toHaveBeenCalledTimes(3)
+        expect(getComputedStyle(document.querySelector('[aria-busy]')!).gap).toBe('24px')
+    },
+)

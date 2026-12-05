@@ -74,7 +74,10 @@ async function expectReady(page: Page, locale: Locale, route: Route) {
         await expect(main.getByText('Management participant', { exact: true })).toBeVisible()
         await expect(
             main.getByRole('button', { name: labels.management.refreshParticipants }),
-        ).toBeVisible()
+        ).toHaveCount(0)
+        await expect(
+            main.getByRole('button', { name: labels.management.retry, exact: true }),
+        ).toHaveCount(0)
     } else {
         await expect(
             main.getByText('Алексей Смирнов · a.smirnov@example.com', { exact: true }),

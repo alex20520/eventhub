@@ -298,10 +298,8 @@ test('фильтрует участников и CSV, теряет доступ 
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(main.getByRole('button', { name: labels.exportOpen })).toHaveCount(0)
     await expect(main.getByRole('table')).toHaveCount(0)
-    const listDenied = page.waitForResponse((response) => response.url().includes(`${handler}?`))
-    await main.getByRole('button', { name: labels.refreshParticipants }).click()
-    forbiddenHeaders(await listDenied)
-    denied.push({ operation: 'ui-list-refresh', status: 403 })
+    await expect(main.getByRole('button', { name: labels.refreshParticipants })).toHaveCount(0)
+    await expect(main.getByRole('button', { name: labels.retry, exact: true })).toHaveCount(0)
 
     for (const seat of seats) {
         await expect(main.getByText(seat.email, { exact: true })).toHaveCount(0)

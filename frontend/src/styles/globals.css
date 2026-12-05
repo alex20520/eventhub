@@ -19,6 +19,7 @@
     --text-xl: var(--eventhub-text-xl);
     --text-2xl: var(--eventhub-text-2xl);
     --text-3xl: var(--eventhub-text-3xl);
+    --text-event-title: clamp(1.75rem, 3.5vw, 3rem);
     --text-hero: var(--eventhub-text-hero);
     --text-hero-mobile: var(--eventhub-text-hero-mobile);
     --text-section-mobile: var(--eventhub-text-section-mobile);

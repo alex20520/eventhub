@@ -17,12 +17,15 @@ afterEach(() => {
     }
 })
 
-it.each([
-    ['admin', 'ru', 'light'],
-    ['organizer', 'en', 'dark'],
-] as const)(
-    'выбирает несколько, удаляет чипы и выбирает all без кнопки сброса: %s %s %s',
-    async (scope, locale, theme) => {
+const presentations = (['organizer', 'admin'] as const).flatMap((scope) =>
+    (['ru', 'en'] as const).flatMap((locale) =>
+        (['light', 'dark'] as const).map((theme) => ({ scope, locale, theme })),
+    ),
+)
+
+it.each(presentations)(
+    'выбирает несколько, удаляет чипы и выбирает all без кнопки сброса: $scope $locale $theme',
+    async ({ locale, scope, theme }) => {
         document.documentElement.setAttribute('data-theme', theme)
         const labels = getMessages(locale).management
         let setStatus: (value: string) => void
@@ -120,7 +123,7 @@ it.each([
         await page.getByRole('option', { name: labels.statuses.cancelled, exact: true }).click()
 
         try {
-            for (const width of [320, 390, 768]) {
+            for (const width of [320, 390, 768, 1440, 1920]) {
                 await page.viewport(width, 900)
                 await expect
                     .poll(() => document.documentElement.scrollWidth)
@@ -128,6 +131,21 @@ it.each([
                 const popup = page.getByRole('listbox').element().getBoundingClientRect()
                 expect(popup.left).toBeGreaterThanOrEqual(0)
                 expect(popup.right).toBeLessThanOrEqual(window.innerWidth)
+                const label = document.querySelector('label')!
+                expect(getComputedStyle(label).fontSize).toBe('14px')
+                expect(getComputedStyle(label).lineHeight).toBe('20px')
+                expect(getComputedStyle(label).fontWeight).toBe('700')
+
+                for (const element of document.querySelectorAll(
+                    '[data-slot="combobox-chip"], [role="option"]',
+                )) {
+                    expect(getComputedStyle(element).fontSize).toBe('14px')
+                    expect(getComputedStyle(element).lineHeight).toBe('20px')
+                }
+
+                expect(getComputedStyle(input.element()).fontSize).toBe(
+                    width < 768 ? '16px' : '14px',
+                )
             }
         } finally {
             await page.viewport(1280, 720)

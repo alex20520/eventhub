@@ -1,10 +1,12 @@
 'use client'
 
 import { Select as SelectPrimitive } from '@base-ui/react/select'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import * as React from 'react'
 
 import { cn } from '../cn'
+import { selectControlVariants } from './variants'
 
 export const Select = SelectPrimitive.Root
 
@@ -37,23 +39,19 @@ export function SelectTrigger({
     size?: 'default' | 'sm'
 }) {
     return (
-        <SelectPrimitive.Trigger data-slot="select-trigger" data-size={size} className={cn(`
-            flex w-fit items-center justify-between gap-1.5 rounded-md border border-input
-            bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap shadow-xs
-            transition-[color,box-shadow]
-            disabled:cursor-not-allowed disabled:opacity-50
-            aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20
-            data-placeholder:text-muted-foreground
-            data-[size=default]:h-9
-            data-[size=sm]:h-8
-            *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex
-            *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5
-            dark:bg-input/30
-            dark:hover:bg-input/50
-            dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40
-            [&_svg]:pointer-events-none [&_svg]:shrink-0
-            [&_svg:not([class*='size-'])]:size-4
-        `, className)} {...props}>
+        <SelectPrimitive.Trigger
+            data-slot="select-trigger"
+            data-size={size}
+            className={cn(selectControlVariants({ size }), `
+                flex w-fit items-center justify-between gap-1.5
+                data-placeholder:text-muted-foreground
+                *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex
+                *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5
+                [&_svg]:pointer-events-none [&_svg]:shrink-0
+                [&_svg:not([class*='size-'])]:size-4
+            `, className)}
+            {...props}
+        >
             {children}
             <SelectPrimitive.Icon render={<ChevronDownIcon className={`
        pointer-events-none size-4 text-muted-foreground
@@ -111,7 +109,11 @@ export function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.
     return (
         <SelectPrimitive.GroupLabel
             data-slot="select-label"
-            className={cn('px-2 py-1.5 text-xs text-muted-foreground', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'label' }),
+                'px-2 py-1.5 text-muted-foreground',
+                className,
+            )}
             {...props}
         />
     )
@@ -119,16 +121,20 @@ export function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.
 
 export function SelectItem({ children, className, ...props }: SelectPrimitive.Item.Props) {
     return (
-        <SelectPrimitive.Item data-slot="select-item" className={cn(`
-            relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2
-            text-sm outline-hidden select-none
-            focus:bg-accent focus:text-accent-foreground
-            not-data-[variant=destructive]:focus:**:text-accent-foreground
-            data-disabled:pointer-events-none data-disabled:opacity-50
-            [&_svg]:pointer-events-none [&_svg]:shrink-0
-            [&_svg:not([class*='size-'])]:size-4
-            *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2
-        `, className)} {...props}>
+        <SelectPrimitive.Item
+            data-slot="select-item"
+            className={cn(typographyPresetVariants({ preset: 'body' }), `
+                relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2
+                outline-hidden select-none
+                focus:bg-accent focus:text-accent-foreground
+                not-data-[variant=destructive]:focus:**:text-accent-foreground
+                data-disabled:pointer-events-none data-disabled:opacity-50
+                [&_svg]:pointer-events-none [&_svg]:shrink-0
+                [&_svg:not([class*='size-'])]:size-4
+                *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2
+            `, className)}
+            {...props}
+        >
             <SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
                 {children}
             </SelectPrimitive.ItemText>

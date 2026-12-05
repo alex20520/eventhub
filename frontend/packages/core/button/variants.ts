@@ -1,9 +1,9 @@
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { cva } from 'class-variance-authority'
 
 export const buttonVariants = cva(`
     group/button relative inline-flex shrink-0 items-center justify-center rounded-sm border
-    border-transparent bg-clip-padding text-sm font-bold whitespace-nowrap transition-colors
-    select-none
+    border-transparent bg-clip-padding transition-colors select-none
     enabled:cursor-pointer
     disabled:cursor-not-allowed disabled:opacity-50
     aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20
@@ -12,6 +12,14 @@ export const buttonVariants = cva(`
     [&_svg:not([class*='size-'])]:size-4
 `, {
     variants: {
+        typography: {
+            label: [
+                typographyPresetVariants({ preset: 'label' }),
+                'max-w-full min-w-0 text-center wrap-anywhere whitespace-normal',
+            ],
+            // Экраны 404 и 500 сохраняют оформление до миграции.
+            legacy: 'text-sm font-bold whitespace-nowrap',
+        },
         variant: {
             default: `
                 bg-primary text-primary-foreground shadow-[0_3px_0_var(--action-active)]
@@ -67,7 +75,7 @@ export const buttonVariants = cva(`
                 has-data-[icon=inline-start]:pl-2
             `,
             xs: `
-                h-6 gap-1 px-2 text-xs
+                h-6 gap-1 px-2
                 has-data-[icon=inline-end]:pr-1.5
                 has-data-[icon=inline-start]:pl-1.5
                 [&_svg:not([class*='size-'])]:size-3
@@ -87,13 +95,12 @@ export const buttonVariants = cva(`
                 size-6
                 [&_svg:not([class*='size-'])]:size-3
             `,
-            'icon-sm': `
-      size-8
-    `,
+            'icon-sm': `size-8`,
             'icon-lg': 'size-10',
         },
     },
     defaultVariants: {
+        typography: 'label',
         variant: 'default',
         size: 'default',
     },

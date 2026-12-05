@@ -9,6 +9,7 @@ import { badgeVariants } from './variants'
 export function Badge({
     className,
     render,
+    typography,
     variant = 'default',
     ...props
 }: useRender.ComponentProps<'span'> & VariantProps<typeof badgeVariants>) {
@@ -16,7 +17,7 @@ export function Badge({
         defaultTagName: 'span',
         props: mergeProps<'span'>(
             {
-                className: cn(badgeVariants({ className, variant })),
+                className: cn(badgeVariants({ className, variant, typography })),
             },
             props,
         ),

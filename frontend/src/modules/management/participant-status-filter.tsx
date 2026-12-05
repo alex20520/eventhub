@@ -15,6 +15,7 @@ import {
     ComboboxTrigger,
     ComboboxValue,
 } from '@repo/core/combobox'
+import { TypographyPreset } from '@repo/core/typography'
 import { useId, useRef } from 'react'
 
 import { getMessages } from '#/i18n/messages'
@@ -62,9 +63,9 @@ export function ParticipantStatusFilter({
                 grid w-full min-w-0 gap-2
                 sm:max-w-xl
             `}>
-                <label htmlFor={id} className="text-sm font-bold">
+                <TypographyPreset as="label" htmlFor={id} preset="label">
                     {labels.statusLabel}
-                </label>
+                </TypographyPreset>
                 <Combobox
                     items={options}
                     value={status === 'all' ? ['all'] : selected}

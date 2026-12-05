@@ -2,6 +2,8 @@ import type { EmployeeOccupancySummary, ManagementEvent } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { TypographyPreset } from '@repo/core/typography'
+
 import { getMessages } from '#/i18n/messages'
 
 type Props = {
@@ -22,7 +24,7 @@ export function ManagementCapacityWarning({ bitrixAdminUrl, event, locale, summa
         return null
     }
     return (
-        <p>
+        <TypographyPreset as="p" preset="body" className="wrap-anywhere">
             {labels.conflict} ({number.format(warning.occupiedSeats)} /{' '}
             {number.format(warning.capacity)}). {labels.available}: {number.format(availableSeats)}.{' '}
             {labels.capacityPreserved}{' '}
@@ -37,6 +39,6 @@ export function ManagementCapacityWarning({ bitrixAdminUrl, event, locale, summa
                     {labels.openBitrix}
                 </a>
             )}
-        </p>
+        </TypographyPreset>
     )
 }

@@ -2,6 +2,9 @@ import type { EmployeeOccupancySummary } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { Card, CardContent } from '@repo/core/card'
+import { TypographyPreset } from '@repo/core/typography'
+
 import { Notice } from '#/components/eventhub/notice'
 import { getMessages } from '#/i18n/messages'
 import { ManagementCapacityWarning } from '#/modules/management/capacity-warning'
@@ -30,24 +33,41 @@ export function EmployeeSummary({
 
     return (
         <section aria-label={labels.occupancySummary} className="grid min-w-0 gap-4">
-            <dl className={`
-                grid gap-4 rounded-md border bg-card p-4
-                sm:grid-cols-2
-                lg:p-5
-            `}>
-                <div className="min-w-0">
-                    <dt className="text-xs font-bold text-muted-foreground">{labels.eventId}</dt>
-                    <dd className="mt-2 font-mono text-sm wrap-anywhere">{data.eventId}</dd>
-                </div>
-                <div className="min-w-0">
-                    <dt className="text-xs font-bold text-muted-foreground">
-                        {labels.summaryCalculatedAt}
-                    </dt>
-                    <dd className="mt-2 text-sm">
-                        <time dateTime={data.calculatedAt}>{calculatedAt} · UTC</time>
-                    </dd>
-                </div>
-            </dl>
+            <Card size="sm">
+                <CardContent>
+                    <dl className={`
+                        grid gap-4
+                        sm:grid-cols-2
+                    `}>
+                        <div className="min-w-0">
+                            <TypographyPreset
+                                as="dt"
+                                preset="label"
+                                className="text-muted-foreground"
+                            >
+                                {labels.eventId}
+                            </TypographyPreset>
+                            <TypographyPreset as="dd" preset="body" className="mt-2">
+                                <TypographyPreset as="span" preset="technical-value">
+                                    {data.eventId}
+                                </TypographyPreset>
+                            </TypographyPreset>
+                        </div>
+                        <div className="min-w-0">
+                            <TypographyPreset
+                                as="dt"
+                                preset="label"
+                                className="text-muted-foreground"
+                            >
+                                {labels.summaryCalculatedAt}
+                            </TypographyPreset>
+                            <TypographyPreset as="dd" preset="body" className="mt-2 wrap-anywhere">
+                                <time dateTime={data.calculatedAt}>{calculatedAt} · UTC</time>
+                            </TypographyPreset>
+                        </div>
+                    </dl>
+                </CardContent>
+            </Card>
             <ManagementMetrics locale={locale} metrics={metrics} className="lg:grid-cols-5" />
             {data.capacityConflict ? (
                 <Notice role="alert" variant="warning" title={labels.capacityConflict}>
@@ -56,7 +76,9 @@ export function EmployeeSummary({
             ) : (
                 <Notice variant="success" title={labels.summaryNoConflict} />
             )}
-            <p className="text-sm text-muted-foreground">{labels.summarySnapshot}</p>
+            <TypographyPreset as="p" preset="body" className="text-muted-foreground">
+                {labels.summarySnapshot}
+            </TypographyPreset>
         </section>
     )
 }

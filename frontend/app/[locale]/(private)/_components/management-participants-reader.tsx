@@ -7,7 +7,9 @@ import type { ParticipantsSnapshot, Scope } from '#/modules/management/participa
 
 import { zManagementParticipants } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
+import { cn } from '@repo/core/cn'
 import { NumberedPagination } from '@repo/core/pagination'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCwIcon, TriangleAlertIcon } from 'lucide-react'
 import Link from 'next/link'
@@ -144,27 +146,32 @@ export function ManagementParticipantsReader({
                     )
                 }
                 actions={
-                    <Button
-                        variant="outline"
-                        type="button"
-                        className={`
-                            w-full shrink-0
-                            sm:w-auto
-                        `}
-                        loading={query.isFetching}
-                        disabled={status === null}
-                        onClick={() => {
-                            void query.refetch({ cancelRefetch: false })
-                        }}
-                    >
-                        <RefreshCwIcon aria-hidden="true" />
-                        {labels.refreshParticipants}
-                    </Button>
+                    query.isError && (
+                        <Button
+                            variant="outline"
+                            type="button"
+                            className={`
+                                w-full shrink-0
+                                sm:w-auto
+                            `}
+                            loading={query.isFetching}
+                            disabled={status === null}
+                            onClick={() => {
+                                void query.refetch({ cancelRefetch: false })
+                            }}
+                        >
+                            <RefreshCwIcon aria-hidden="true" />
+                            {labels.retry}
+                        </Button>
+                    )
                 }
             />
-            <div className="grid min-w-0 gap-4" aria-busy={query.isFetching}>
+            <div
+                className={cn(typographyPresetVariants({ preset: 'body' }), 'grid min-w-0 gap-4')}
+                aria-busy={query.isFetching}
+            >
                 {status === null && (
-                    <div role="alert" className="rounded-md border bg-card p-6 text-sm">
+                    <div role="alert" className="rounded-md border bg-card p-6">
                         <p>{labels.invalidStatus}</p>
                         <ListLink
                             className="inline-flex min-h-11 items-center text-primary underline"
@@ -179,7 +186,7 @@ export function ManagementParticipantsReader({
                         {snapshot.event.warning && (
                             <div role="alert" className={`
                                 flex items-start gap-3 rounded-sm border border-warning/30
-                                bg-warning-soft p-4 text-sm text-warning
+                                bg-warning-soft p-4 text-warning
                             `}>
                                 <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
                                 <div className="min-w-0">
@@ -196,7 +203,7 @@ export function ManagementParticipantsReader({
                     </>
                 )}
                 {status !== null && data !== 'missing' && data !== 'forbidden' && (
-                    <div className="text-sm">
+                    <div>
                         <ManagementExport
                             key={JSON.stringify([session.ownerUserId, scope, eventId])}
                             available={typeof data === 'object'}
@@ -210,14 +217,14 @@ export function ManagementParticipantsReader({
                 {status !== null && query.isPending && (
                     <p
                         role="status"
-                        className="rounded-md border bg-card p-6 text-sm text-muted-foreground"
+                        className="rounded-md border bg-card p-6 text-muted-foreground"
                     >
                         {labels.participantsLoading}
                     </p>
                 )}
                 {query.isError && (
                     <p role="alert" className={`
-                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-sm text-warning
+                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-warning
                     `}>
                         {typeof data === 'object'
                             ? labels.participantsStale
@@ -225,12 +232,12 @@ export function ManagementParticipantsReader({
                     </p>
                 )}
                 {data === 'missing' && (
-                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                    <p role="alert" className="rounded-md border bg-card p-6">
                         {labels.missingEvent}
                     </p>
                 )}
                 {data === 'forbidden' && (
-                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                    <p role="alert" className="rounded-md border bg-card p-6">
                         {labels.forbidden}
                     </p>
                 )}
@@ -248,14 +255,11 @@ export function ManagementParticipantsReader({
                                 {...{ locale, scope, page, status }}
                             />
                         ) : (
-                            <p className="px-6 py-10 text-sm text-muted-foreground">
+                            <p className="px-6 py-10 text-muted-foreground">
                                 {labels.emptyParticipants}
                             </p>
                         )}
-                        <div className={`
-                            flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3
-                            text-xs text-muted-foreground
-                        `}>
+                        <div className="border-t px-4 py-3 text-muted-foreground">
                             <p>
                                 {labels.shownParticipants
                                     .replace('{from}', number.format(rangeStart))

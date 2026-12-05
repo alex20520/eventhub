@@ -7,6 +7,7 @@ import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react'
 
 import { Button } from '../button'
 import { cn } from '../cn'
+import { typographyPresetVariants } from '../typography/preset-variants'
 
 export const Combobox = ComboboxPrimitive.Root
 export const ComboboxValue = ComboboxPrimitive.Value
@@ -17,10 +18,10 @@ export function ComboboxChips({
 }: ComponentPropsWithRef<typeof ComboboxPrimitive.Chips>) {
     return <ComboboxPrimitive.Chips data-slot="combobox-chips" className={cn(`
         flex min-h-12 min-w-0 flex-wrap items-center gap-1.5 rounded-md border border-input bg-card
-        p-1.5 text-sm shadow-xs
+        p-1.5 shadow-xs
         focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50
         dark:bg-input/30
-    `, className)} {...props} />
+    `, typographyPresetVariants({ preset: 'body' }), className)} {...props} />
 }
 
 export function ComboboxChip({
@@ -31,8 +32,8 @@ export function ComboboxChip({
 }: ComboboxPrimitive.Chip.Props & { removeLabel: string }) {
     return (
         <ComboboxPrimitive.Chip data-slot="combobox-chip" className={cn(`
-            flex max-w-full items-center gap-1 rounded-sm bg-muted pl-2 text-sm text-foreground
-        `, className)} {...props}>
+            flex max-w-full items-center gap-1 rounded-sm bg-muted pl-2 text-foreground
+        `, typographyPresetVariants({ preset: 'body' }), className)} {...props}>
             <span className="min-w-0 wrap-break-word">{children}</span>
             <ComboboxPrimitive.ChipRemove
                 data-slot="combobox-chip-remove"
@@ -83,7 +84,7 @@ export function ComboboxContent({
                     max-h-(--available-height) w-(--anchor-width) max-w-(--available-width)
                     overflow-y-auto overscroll-contain rounded-md bg-popover text-popover-foreground
                     shadow-md ring-1 ring-foreground/10
-                `, className)} {...props}>
+                `, typographyPresetVariants({ preset: 'body' }), className)} {...props}>
                     {children}
                 </ComboboxPrimitive.Popup>
             </ComboboxPrimitive.Positioner>
@@ -105,10 +106,10 @@ export function ComboboxItem({ children, className, ...props }: ComboboxPrimitiv
     return (
         <ComboboxPrimitive.Item data-slot="combobox-item" className={cn(`
             relative flex min-h-11 w-full cursor-default items-center rounded-sm py-2 pr-8 pl-2
-            text-sm outline-hidden select-none
+            outline-hidden select-none
             data-highlighted:bg-accent data-highlighted:text-accent-foreground
             data-disabled:pointer-events-none data-disabled:opacity-50
-        `, className)} {...props}>
+        `, typographyPresetVariants({ preset: 'body' }), className)} {...props}>
             {children}
             <ComboboxPrimitive.ItemIndicator className="pointer-events-none absolute right-2">
                 <CheckIcon aria-hidden="true" className="size-4" />
@@ -121,7 +122,11 @@ export function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.P
     return (
         <ComboboxPrimitive.Empty
             data-slot="combobox-empty"
-            className={cn('px-3 py-2 text-sm text-muted-foreground', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'body' }),
+                'px-3 py-2 text-muted-foreground',
+                className,
+            )}
             {...props}
         />
     )

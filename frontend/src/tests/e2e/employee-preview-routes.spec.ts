@@ -1,14 +1,14 @@
 import type { BrowserContext } from '@playwright/test'
 
 import { expect as playwrightExpect, test } from '@playwright/test'
-import { zGetSessionResponse } from '@repo/api/schemas'
+import { zEmployeeOccupancySummary, zGetSessionResponse } from '@repo/api/schemas'
 
 import { getMessages } from '#/i18n/messages'
 
 /* oxlint-disable vitest/prefer-each -- Playwright не предоставляет test.each. */
 
 const expect = playwrightExpect.configure({ timeout: 30_000 })
-const baseURL = 'http://localhost:3101'
+const baseURL = process.env.EMPLOYEE_PREVIEW_ROUTES_URL ?? 'http://localhost:3101'
 test.use({ baseURL })
 
 async function setSession(context: BrowserContext, token = 'cabinet-employee-organizer') {
@@ -143,7 +143,7 @@ test('401 защищённого SDK после проверки сессии т
     await expect(page.getByRole('textbox', { name: getMessages('en').auth.email })).toBeVisible()
 })
 
-test('обновляет сводку с клавиатуры без потери фокуса и сохраняет событие при смене языка', async ({
+test('возврат на вкладку перечитывает сводку без кнопки обновления и сохраняет событие при смене языка', async ({
     context,
     page,
 }) => {
@@ -154,35 +154,78 @@ test('обновляет сводку с клавиатуры без потер�
     await expect(
         page.getByRole('button', { name: labels.shell.accountMenu, exact: true }),
     ).toBeEnabled()
-    const refresh = page.getByRole('button', {
-        name: labels.management.summaryRefresh,
-        exact: true,
-    })
-    await refresh.focus()
-    const reads: string[] = []
-    page.on('request', (request) => {
-        if (new URL(request.url()).pathname === path && request.headers().rsc === '1') {
-            reads.push(request.url())
-        }
-    })
-    const response = page.waitForResponse(
-        (result) =>
-            new URL(result.url()).pathname === path && result.request().headers().rsc === '1',
+    const summary = page.getByRole('region', { name: labels.management.occupancySummary })
+    await expect(summary).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+    const initialDocument = await page.evaluate(() => performance.timeOrigin)
+    const endpoint = '/api/participant/management-events/preview-conflict/occupancy-summary'
+    const returned = page.waitForResponse(
+        (response) => {
+            const { pathname } = new URL(response.url())
+            return (
+                pathname === endpoint ||
+                (pathname === path && response.request().headers().rsc === '1')
+            )
+        },
+        { timeout: 30_000 },
     )
-    await page.keyboard.press('Enter')
-    await response
-    await expect(refresh).toBeEnabled()
-    await expect(
-        page.getByRole('region', { name: labels.management.occupancySummary }),
-    ).toBeVisible()
-    await expect(refresh).toBeFocused()
-    await expect(page.getByRole('main').getByRole('status')).toHaveText(
-        labels.management.summaryLoaded,
-    )
-    expect(reads).toHaveLength(1)
+    const protocol = await context.newCDPSession(page)
+    // Playwright удерживает фокус вкладки; отключаем эмуляцию для настоящих blur/focus.
+    await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+    const { windowId } = await protocol.send('Browser.getWindowForTarget')
+    await protocol.send('Browser.setWindowBounds', {
+        windowId,
+        bounds: { windowState: 'minimized' },
+    })
+    await protocol.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
+    await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await protocol.detach()
+    const restoredResponse = await returned
+    expect(restoredResponse.status()).toBe(200)
+    await expect(summary).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialDocument)
     await page.getByRole('button', { name: 'RU, Русский', exact: true }).click()
     await expect(page).toHaveURL(path.replace('/en/', '/ru/'))
     await expect(
         page.getByRole('region', { name: getMessages('ru').management.occupancySummary }),
     ).toBeVisible()
+})
+
+test('ошибка сводки допускает повтор с клавиатуры и убирает кнопку после успеха', async ({
+    context,
+    page,
+}) => {
+    await setSession(context)
+    const labels = getMessages('en').management
+    await page.goto('/en/management/events/preview-error/occupancy-summary')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(labels.summaryFailed)
+    const retry = page.getByRole('button', { name: labels.retry, exact: true })
+    await expect(retry).toBeEnabled()
+    const endpoint = '/api/participant/management-events/preview-error/occupancy-summary'
+    const snapshot = {
+        eventId: 'preview-error',
+        capacity: 10,
+        confirmedSeats: 1,
+        heldSeats: 0,
+        occupiedSeats: 1,
+        availableSeats: 9,
+        capacityConflict: false,
+        calculatedAt: '2026-12-05T12:01:00Z',
+    }
+    await page.route(`**${endpoint}`, async (route) => route.fulfill({ json: snapshot }))
+    await retry.focus()
+    const recovered = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === endpoint,
+        { timeout: 30_000 },
+    )
+    await page.keyboard.press('Enter')
+    const response = await recovered
+    expect(response.status()).toBe(200)
+    expect(zEmployeeOccupancySummary.parse(await response.json())).toEqual(snapshot)
+    const summary = page.getByRole('region', { name: labels.occupancySummary })
+    await expect(summary).toBeVisible()
+    await expect(summary.locator('time')).toHaveAttribute('datetime', snapshot.calculatedAt)
+    await expect(retry).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
 })

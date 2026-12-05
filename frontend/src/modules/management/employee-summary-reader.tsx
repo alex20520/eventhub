@@ -2,6 +2,7 @@
 
 import type { Locale } from '#/i18n/messages'
 
+import { TypographyPreset } from '@repo/core/typography'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
@@ -39,28 +40,41 @@ export function EmployeeSummaryReader({ eventId, locale }: { eventId: string; lo
                 title={labels.occupancySummary}
                 description={labels.summaryDescription}
                 actions={
-                    <SummaryRefresh
-                        locale={locale}
-                        pending={query.isFetching}
-                        onRefresh={() => {
-                            void query.refetch({ cancelRefetch: false })
-                        }}
-                    />
+                    query.isError && (
+                        <SummaryRefresh
+                            locale={locale}
+                            pending={query.isFetching}
+                            onRefresh={() => {
+                                void query.refetch({ cancelRefetch: false })
+                            }}
+                        />
+                    )
                 }
             />
-            {query.isPending && <p role="status">{labels.summaryRefreshing}</p>}
+            {query.isPending && (
+                <TypographyPreset as="p" preset="body" role="status">
+                    {labels.summaryRefreshing}
+                </TypographyPreset>
+            )}
             {query.isError && (
-                <p
+                <TypographyPreset
+                    as="p"
+                    preset="body"
                     role="alert"
-                    className="rounded-md border bg-warning-soft p-4 text-sm text-warning"
+                    className="rounded-md border bg-warning-soft p-4 wrap-anywhere text-warning"
                 >
                     {snapshot ? labels.summaryStale : labels.summaryFailed}
-                </p>
+                </TypographyPreset>
             )}
             {typeof query.data === 'string' && (
-                <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                <TypographyPreset
+                    as="p"
+                    preset="body"
+                    role="alert"
+                    className="rounded-md border bg-card p-4 wrap-anywhere"
+                >
                     {refusals[query.data]}
-                </p>
+                </TypographyPreset>
             )}
             {snapshot && <EmployeeSummary data={snapshot} locale={locale} />}
         </div>

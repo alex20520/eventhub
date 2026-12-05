@@ -27,7 +27,106 @@ function view(owner = session, status = 'confirmed') {
     )
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(async () => {
+    vi.restoreAllMocks()
+    delete document.documentElement.dataset.theme
+    await page.viewport(1280, 720)
+})
+
+const presentations = (['organizer', 'admin'] as const).flatMap((scope) =>
+    (['ru', 'en'] as const).flatMap((locale) =>
+        (['light', 'dark'] as const).map((theme) => ({ scope, locale, theme })),
+    ),
+)
+
+it.each(presentations)(
+    'использует общие роли и отступы диалога CSV: $scope $locale $theme',
+    async ({ locale, scope, theme }) => {
+        document.documentElement.dataset.theme = theme
+        const text = getMessages(locale).management
+        await render(
+            <ParticipantSessionContext value={session}>
+                <ManagementExport
+                    {...{ scope, locale }}
+                    eventId="23"
+                    status="confirmed,pending_payment,expired,cancelled"
+                    onForbidden={forbidden}
+                />
+            </ParticipantSessionContext>,
+        )
+        const trigger = page.getByRole('button', { name: text.exportOpen })
+        await trigger.click()
+        const dialog = page.getByRole('dialog', { name: text.exportTitle }).element()
+        const title = page.getByRole('heading', { name: text.exportTitle }).element()
+        const schema = dialog.querySelector('pre')!
+
+        for (const width of [320, 390, 768, 1440, 1920]) {
+            await page.viewport(width, 1200)
+            await expect
+                .poll(() => getComputedStyle(dialog).paddingTop)
+                .toBe(width < 640 ? '20px' : '24px')
+            const style = getComputedStyle(dialog)
+            expect(style.gap).toBe('24px')
+            expect(getComputedStyle(title).fontFamily).toContain('Prata')
+            expect(getComputedStyle(title).fontSize).toBe(width < 768 ? '20px' : '22px')
+            expect(getComputedStyle(schema).fontFamily).toContain('mono')
+
+            for (const element of dialog.querySelectorAll(
+                'p, label, pre, [data-slot="dialog-description"], [data-slot="button"]',
+            )) {
+                expect(getComputedStyle(element).fontSize).toBe('14px')
+                expect(getComputedStyle(element).lineHeight).toBe('20px')
+                expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1)
+            }
+
+            for (const element of dialog.querySelectorAll('[data-typography-preset="label"]')) {
+                expect(getComputedStyle(element).fontWeight).toBe('700')
+            }
+
+            expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(0)
+            expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width)
+            expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1)
+        }
+
+        await userEvent.keyboard('{Escape}')
+        await expect.element(trigger).toHaveFocus()
+    },
+)
+
+it('после ошибки повторяет экспорт с текущим фильтром и сообщает об успехе', async () => {
+    const body = 'e-mail;имя;дата записи;статус записи\r\n'
+    const fetch = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+            Response.json({ error: { code: 'export_unavailable' } }, { status: 503 }),
+        )
+        .mockResolvedValueOnce(
+            new Response(body, {
+                headers: {
+                    'Content-Type': 'text/csv',
+                    'X-Export-Bytes': String(new Blob([body]).size),
+                    'Content-Disposition':
+                        'attachment; filename="participants-12345678-1234-1234-1234-123456789abc.csv"',
+                },
+            }),
+        )
+    const file = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:retry')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const rendered = await render(view())
+    await page.getByRole('button', { name: labels.exportOpen }).click()
+    const download = page.getByRole('button', { name: labels.exportCsv, exact: true })
+    await download.click()
+    await expect.element(page.getByRole('status')).toHaveTextContent(labels.exportUnavailable)
+    expect(file).not.toHaveBeenCalled()
+    await expect.element(download).toBeEnabled()
+    await rendered.rerender(view(session, 'cancelled'))
+    await download.click()
+    await expect.element(page.getByRole('status')).toHaveTextContent(labels.exportDone)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1]?.[0]).toContain('status=cancelled')
+    expect(file).toHaveBeenCalledTimes(1)
+})
 
 it('открывает схему без запроса и возвращает фокус после Escape', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch')

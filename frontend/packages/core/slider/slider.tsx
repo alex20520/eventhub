@@ -1,6 +1,7 @@
 'use client'
 
 import { Slider as SliderPrimitive } from '@base-ui/react/slider'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 
 import { cn } from '../cn'
 
@@ -39,7 +40,7 @@ export function SliderLabel({ className, ...props }: SliderPrimitive.Label.Props
         <SliderPrimitive.Label
             data-slot="slider-label"
             className={mergeClassName<SliderPrimitive.Label.State>(
-                'text-sm font-medium',
+                typographyPresetVariants({ preset: 'label' }),
                 className,
             )}
             {...props}
@@ -52,7 +53,7 @@ export function SliderValue({ className, ...props }: SliderPrimitive.Value.Props
         <SliderPrimitive.Value
             data-slot="slider-value"
             className={mergeClassName<SliderPrimitive.Value.State>(
-                'text-sm text-muted-foreground',
+                cn(typographyPresetVariants({ preset: 'body' }), 'text-muted-foreground'),
                 className,
             )}
             {...props}

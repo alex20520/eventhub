@@ -2,6 +2,7 @@ import type { Locale } from '#/i18n/messages'
 
 import { buttonVariants } from '@repo/core/button'
 import { Card } from '@repo/core/card'
+import { TypographyPreset } from '@repo/core/typography'
 import { TriangleAlertIcon } from 'lucide-react'
 import Link from 'next/link'
 
@@ -12,16 +13,18 @@ import { navigation } from '#/navigation/routes'
 export function EventUnpublished({ locale }: { locale: Locale }) {
     const labels = getMessages(locale)
     return (
-        <Card className={`
-            mx-auto my-12 grid max-w-xl justify-items-center gap-6 px-7 py-12 text-center
-        `}>
+        <Card className="mx-auto my-12 grid max-w-xl justify-items-center px-6 text-center">
             <span aria-hidden="true" className={`
                 grid size-16 place-items-center rounded-full bg-warning-soft text-warning
             `}>
                 <TriangleAlertIcon className="size-8" />
             </span>
-            <h1 className="font-display text-3xl">{labels.event.unpublished}</h1>
-            <p className="max-w-[44ch] text-muted-foreground">{labels.event.unpublishedText}</p>
+            <TypographyPreset as="h1" preset="page-title" className="wrap-anywhere">
+                {labels.event.unpublished}
+            </TypographyPreset>
+            <TypographyPreset as="p" preset="body" className="max-w-[44ch] text-muted-foreground">
+                {labels.event.unpublishedText}
+            </TypographyPreset>
             <div className="flex flex-wrap justify-center gap-3">
                 <Link
                     className={buttonVariants()}

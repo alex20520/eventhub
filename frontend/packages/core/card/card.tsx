@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import { cn } from '../cn'
+import { typographyPresetVariants } from '../typography/preset-variants'
 
 export function Card({
     className,
@@ -9,12 +10,12 @@ export function Card({
 }: React.ComponentProps<'div'> & { size?: 'default' | 'sm' }) {
     return <div data-slot="card" data-size={size} className={cn(`
         group/card flex min-w-0 flex-col gap-6 overflow-hidden rounded-lg border border-border
-        bg-card py-6 text-sm text-card-foreground shadow-xs
+        bg-card py-6 text-card-foreground shadow-xs
         has-[>img:first-child]:pt-0
         data-[size=sm]:gap-4 data-[size=sm]:py-4
         *:[img:first-child]:rounded-t-lg
         *:[img:last-child]:rounded-b-lg
-    `, className)} {...props} />
+    `, typographyPresetVariants({ preset: 'body' }), className)} {...props} />
 }
 
 export function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
@@ -30,17 +31,24 @@ export function CardHeader({ className, ...props }: React.ComponentProps<'div'>)
 }
 
 export function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
-    return <div data-slot="card-title" className={cn(`
-     text-base/normal font-medium
-     group-data-[size=sm]/card:text-sm
-   `, className)} {...props} />
+    return (
+        <div
+            data-slot="card-title"
+            className={cn(typographyPresetVariants({ preset: 'section-title' }), className)}
+            {...props}
+        />
+    )
 }
 
 export function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {
     return (
         <div
             data-slot="card-description"
-            className={cn('text-sm text-muted-foreground', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'body' }),
+                'text-muted-foreground',
+                className,
+            )}
             {...props}
         />
     )
@@ -61,7 +69,7 @@ export function CardAction({ className, ...props }: React.ComponentProps<'div'>)
 
 export function CardContent({ className, ...props }: React.ComponentProps<'div'>) {
     return <div data-slot="card-content" className={cn(`
-        px-6
+        gap-[inherit] px-6
         group-data-[size=sm]/card:px-4
     `, className)} {...props} />
 }

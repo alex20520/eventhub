@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 
-import { Card } from '@repo/core/card'
+import { Card, CardContent } from '@repo/core/card'
 import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 
 export function RegistrationRecordHeader({
     action,
@@ -19,19 +20,27 @@ export function RegistrationRecordHeader({
     title: string
 }) {
     return (
-        <header className="grid min-w-0 gap-5">
+        <header className="grid min-w-0 gap-6 wrap-anywhere">
             {back}
             <div className={`
-                flex min-w-0 flex-col items-start justify-between gap-5
+                flex min-w-0 flex-col items-start justify-between gap-6
                 sm:flex-row
             `}>
-                <div className="grid min-w-0 gap-1.5">
+                <div className="grid min-w-0 gap-2">
                     {eyebrow != null && (
-                        <p className="font-mono text-sm text-muted-foreground">{eyebrow}</p>
+                        <TypographyPreset as="p" preset="body" className="text-muted-foreground">
+                            <TypographyPreset as="span" preset="technical-value">
+                                {eyebrow}
+                            </TypographyPreset>
+                        </TypographyPreset>
                     )}
-                    <h1 className="font-display text-3xl/tight">{title}</h1>
+                    <TypographyPreset as="h1" preset="page-title">
+                        {title}
+                    </TypographyPreset>
                     {identity != null ? (
-                        <p className="text-sm text-muted-foreground">{identity}</p>
+                        <TypographyPreset as="p" preset="body" className="text-muted-foreground">
+                            {identity}
+                        </TypographyPreset>
                     ) : null}
                 </div>
                 {action}
@@ -45,7 +54,7 @@ export function RegistrationRecordHeader({
 
 export function RegistrationRecordGrid({ children }: { children: ReactNode }) {
     return <div className={`
-        grid min-w-0 items-start gap-5
+        grid min-w-0 items-start gap-6
         lg:grid-cols-2
     `}>{children}</div>
 }
@@ -53,7 +62,7 @@ export function RegistrationRecordGrid({ children }: { children: ReactNode }) {
 export function RegistrationRecordDetails({
     children,
     compactFields = false,
-    emphasis = 'value',
+    emphasis = 'label',
     fields,
     stackFieldsOnMobile = false,
     title,
@@ -65,49 +74,55 @@ export function RegistrationRecordDetails({
     stackFieldsOnMobile?: boolean
     title: string
 }) {
-    const fieldClassName = cn(
-        'grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-baseline gap-5',
-        stackFieldsOnMobile && `
-            grid-cols-1 gap-1 wrap-anywhere
-            sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-5
-        `,
-    )
+    const fieldClassName = cn(`
+        grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-baseline gap-4 wrap-anywhere
+    `, stackFieldsOnMobile && `
+            grid-cols-1 gap-1
+            sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-4
+        `)
     const valueClassName = cn(
-        'min-w-0 text-sm',
+        typographyPresetVariants({ preset: emphasis === 'label' ? 'body' : 'label' }),
+        'min-w-0',
         !compactFields && !stackFieldsOnMobile && 'text-right',
         !compactFields && stackFieldsOnMobile && `
             text-left
             sm:text-right
         `,
-        emphasis === 'label' ? 'font-normal' : 'font-bold',
     )
     return (
         <section aria-label={title} className="min-w-0">
-            <Card className={cn(`
-                gap-5 p-5 shadow-none
-                sm:p-6
-            `, emphasis === 'label' && '[&_dt]:font-bold')}>
-                <h2 className="font-display text-xl">{title}</h2>
-                {fields.length > 0 && (
-                    <dl
-                        className={cn(
-                            'grid gap-3',
-                            compactFields && 'w-full max-w-xl',
-                            stackFieldsOnMobile && `
-                                gap-5
-                                sm:gap-3
-                            `,
-                        )}
-                    >
-                        {fields.map(({ key, label, value }) => (
-                            <div key={key ?? label} className={fieldClassName}>
-                                <dt className="text-sm text-muted-foreground">{label}</dt>
-                                <dd className={valueClassName}>{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                )}
-                {children}
+            <Card className="shadow-none">
+                <CardContent className="grid">
+                    <TypographyPreset as="h2" preset="section-title">
+                        {title}
+                    </TypographyPreset>
+                    {fields.length > 0 && (
+                        <dl
+                            className={cn(
+                                'grid gap-3',
+                                compactFields && 'w-full max-w-xl',
+                                stackFieldsOnMobile && `
+                                    gap-4
+                                    sm:gap-3
+                                `,
+                            )}
+                        >
+                            {fields.map(({ key, label, value }) => (
+                                <div key={key ?? label} className={fieldClassName}>
+                                    <TypographyPreset
+                                        as="dt"
+                                        preset={emphasis === 'label' ? 'label' : 'body'}
+                                        className="text-muted-foreground"
+                                    >
+                                        {label}
+                                    </TypographyPreset>
+                                    <dd className={valueClassName}>{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
+                    {children}
+                </CardContent>
             </Card>
         </section>
     )
@@ -132,36 +147,47 @@ export function RegistrationRecordHistory({
 }) {
     return (
         <section aria-label={title} className="min-w-0">
-            <Card className={`
-                gap-2 p-5 shadow-none
-                sm:p-6
-            `}>
-                <h2 className="mb-1 font-display text-xl">{title}</h2>
-                <ol>
-                    {facts.map((fact) => (
-                        <li key={fact.id} className={`
-                            grid grid-cols-[90px_minmax(0,1fr)] gap-3 border-b border-border py-3.5
-                            last:border-0
-                            sm:grid-cols-[116px_minmax(0,1fr)] sm:gap-4
-                        `}>
-                            <time
-                                dateTime={fact.dateTime}
-                                className="text-sm/relaxed font-bold text-muted-foreground"
-                            >
-                                {fact.time}
-                            </time>
-                            <div className="min-w-0">
-                                <span className="text-sm">{fact.title}</span>
-                                {fact.description !== undefined ? (
-                                    <p className="mt-1 text-sm text-muted-foreground">
-                                        {fact.description}
-                                    </p>
-                                ) : null}
-                            </div>
-                        </li>
-                    ))}
-                </ol>
-                {children}
+            <Card className="shadow-none">
+                <CardContent className="grid">
+                    <TypographyPreset as="h2" preset="section-title">
+                        {title}
+                    </TypographyPreset>
+                    <ol>
+                        {facts.map((fact) => (
+                            <li key={fact.id} className={`
+                                grid grid-cols-[90px_minmax(0,1fr)] gap-3 border-b border-border
+                                py-4
+                                last:border-0
+                                sm:grid-cols-[116px_minmax(0,1fr)] sm:gap-4
+                            `}>
+                                <time
+                                    dateTime={fact.dateTime}
+                                    className={cn(
+                                        typographyPresetVariants({ preset: 'label' }),
+                                        'text-muted-foreground',
+                                    )}
+                                >
+                                    {fact.time}
+                                </time>
+                                <div className="min-w-0">
+                                    <TypographyPreset as="span" preset="body">
+                                        {fact.title}
+                                    </TypographyPreset>
+                                    {fact.description !== undefined ? (
+                                        <TypographyPreset
+                                            as="p"
+                                            preset="body"
+                                            className="mt-1 text-muted-foreground"
+                                        >
+                                            {fact.description}
+                                        </TypographyPreset>
+                                    ) : null}
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    {children}
+                </CardContent>
             </Card>
         </section>
     )

@@ -1,5 +1,6 @@
 import type { EmployeeOccupancySummary } from '@repo/api'
 
+import { TypographyPreset } from '@repo/core/typography'
 import { Suspense } from 'react'
 
 import { QuerySnapshot } from '#/components/providers/query-provider/query-snapshot'
@@ -21,7 +22,13 @@ interface Props {
 export default async function Page(props: Props) {
     const locale = await getLocale()
     return (
-        <Suspense fallback={<p role="status">{getMessages(locale).auth.checkingSession}</p>}>
+        <Suspense
+            fallback={
+                <TypographyPreset as="p" preset="body" role="status">
+                    {getMessages(locale).auth.checkingSession}
+                </TypographyPreset>
+            }
+        >
             <OccupancySummaryRoute {...props} />
         </Suspense>
     )

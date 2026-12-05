@@ -14,7 +14,7 @@ export function EventSystemState({
     title: string
 }) {
     return (
-        <Card className={`
+        <Card data-eventhub-system-state={code} className={`
             mx-auto my-12 grid max-w-[580px] justify-items-center gap-3 px-7 py-[52px] text-center
         `}>
             <div aria-hidden="true" className="font-display text-[100px] leading-none text-primary">

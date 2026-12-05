@@ -3,6 +3,7 @@
 import type { Messages } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
+import { TypographyPreset } from '@repo/core/typography'
 import Link from 'next/link'
 
 /** The saved operation belongs to another event: only offer the way back. */
@@ -14,12 +15,18 @@ export function RegistrationOtherEventNotice({
     labels: Messages['registration']
 }) {
     return (
-        <section aria-label={labels.recoveryOtherEvent} className="grid gap-3" role="alert">
+        <TypographyPreset
+            as="section"
+            preset="body"
+            aria-label={labels.recoveryOtherEvent}
+            className="grid gap-3 wrap-anywhere"
+            role="alert"
+        >
             <p>{labels.recoveryOtherEvent}</p>
             <Link className="w-fit text-primary underline" href={href}>
                 {labels.recoverOperation}
             </Link>
-        </section>
+        </TypographyPreset>
     )
 }
 
@@ -36,7 +43,13 @@ export function RegistrationPendingRecovery({
     onRecover: () => void
 }) {
     return (
-        <section aria-label={labels.recoveryPending} className="grid gap-3" role="alert">
+        <TypographyPreset
+            as="section"
+            preset="body"
+            aria-label={labels.recoveryPending}
+            className="grid gap-3 wrap-anywhere"
+            role="alert"
+        >
             <p>{labels.recoveryPending}</p>
             {cooldownSeconds > 0 && !hasRetryError ? (
                 <p role="status">
@@ -46,7 +59,7 @@ export function RegistrationPendingRecovery({
             <Button type="button" onClick={onRecover}>
                 {labels.recoverOperation}
             </Button>
-        </section>
+        </TypographyPreset>
     )
 }
 
@@ -63,7 +76,13 @@ export function RegistrationConflictNotice({
     onStartNew: () => void
 }) {
     return (
-        <section aria-label={labels.idempotencyConflict} className="grid gap-3" role="status">
+        <TypographyPreset
+            as="section"
+            preset="body"
+            aria-label={labels.idempotencyConflict}
+            className="grid gap-3 wrap-anywhere"
+            role="status"
+        >
             <p>{labels.idempotencyConflict}</p>
             {canRecover ? (
                 <Button type="button" variant="outline" onClick={onRecover}>
@@ -73,7 +92,7 @@ export function RegistrationConflictNotice({
             <Button type="button" onClick={onStartNew}>
                 {labels.startNewRegistration}
             </Button>
-        </section>
+        </TypographyPreset>
     )
 }
 
@@ -99,7 +118,13 @@ export function RegistrationActiveRecovery({
     onRetry: () => void
 }) {
     return (
-        <section aria-label={labels.recoveryOriginal} className="grid gap-3" role="status">
+        <TypographyPreset
+            as="section"
+            preset="body"
+            aria-label={labels.recoveryOriginal}
+            className="grid gap-3 wrap-anywhere"
+            role="status"
+        >
             <p>{replayMatchesVisibleBody ? labels.recoveryOriginal : labels.recoveryChanged}</p>
             {!replayMatchesVisibleBody ? (
                 <Button type="button" variant="outline" onClick={onRestore}>
@@ -120,6 +145,6 @@ export function RegistrationActiveRecovery({
                     {labels.retrySubmission}
                 </Button>
             ) : null}
-        </section>
+        </TypographyPreset>
     )
 }

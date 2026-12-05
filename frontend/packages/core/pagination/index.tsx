@@ -7,13 +7,17 @@ import { Fragment } from 'react'
 
 import { buttonVariants } from '../button/variants'
 import { cn } from '../cn'
+import { typographyPresetVariants } from '../typography/preset-variants'
 
 function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
     return (
         <nav
             aria-label="pagination"
             data-slot="pagination"
-            className={cn('mx-auto flex w-full justify-center', className)}
+            className={cn(typographyPresetVariants({ preset: 'body' }), `
+                    mx-auto mt-4 flex w-full justify-center
+                    md:mt-8
+                `, className)}
             {...props}
         />
     )

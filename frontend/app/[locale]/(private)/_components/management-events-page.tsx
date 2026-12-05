@@ -1,5 +1,6 @@
 import type { ManagementEvents } from '@repo/api'
 
+import { TypographyPreset } from '@repo/core/typography'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -23,7 +24,13 @@ type Props = ManagementPageProps & { scope: 'admin' | 'organizer' }
 export async function ManagementEventsPage(props: Props) {
     const locale = await getLocale()
     return (
-        <Suspense fallback={<p role="status">{getMessages(locale).auth.checkingSession}</p>}>
+        <Suspense
+            fallback={
+                <TypographyPreset as="p" preset="body" role="status">
+                    {getMessages(locale).auth.checkingSession}
+                </TypographyPreset>
+            }
+        >
             <EventList {...props} />
         </Suspense>
     )

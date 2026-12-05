@@ -3,6 +3,7 @@
 import type { VariantProps } from 'class-variance-authority'
 
 import { Tabs as TabsPrimitive } from '@base-ui/react/tabs'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { cva } from 'class-variance-authority'
 
 import { cn } from '../cn'
@@ -20,10 +21,9 @@ export function Tabs({
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const tabsListVariants = cva(`
-    group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px]
+    group/tabs-list inline-flex w-fit max-w-full items-center justify-center rounded-lg p-1
     text-muted-foreground
     group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col
-    group-data-horizontal/tabs:h-9
     data-[variant=line]:rounded-none
 `, {
     variants: {
@@ -54,9 +54,9 @@ export function TabsList({
 
 export function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     return <TabsPrimitive.Tab data-slot="tabs-trigger" className={cn(`
-        relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5
-        rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap
-        text-foreground/60 transition-all
+        relative inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md
+        border border-transparent px-4 py-2 wrap-anywhere whitespace-normal text-foreground/60
+        transition-all
         group-data-[orientation=vertical]/tabs:w-full
         group-data-[orientation=vertical]/tabs:justify-start
         hover:text-foreground
@@ -84,14 +84,18 @@ export function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         group-data-[orientation=vertical]/tabs:after:-right-1
         group-data-[orientation=vertical]/tabs:after:w-0.5
         group-data-[variant=line]/tabs-list:data-active:after:opacity-100
-    `, className)} {...props} />
+    `, typographyPresetVariants({ preset: 'label' }), className)} {...props} />
 }
 
 export function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
     return (
         <TabsPrimitive.Panel
             data-slot="tabs-content"
-            className={cn('flex-1 text-sm outline-none', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'body' }),
+                'flex-1 outline-none',
+                className,
+            )}
             {...props}
         />
     )

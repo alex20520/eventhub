@@ -3,6 +3,7 @@
 import type { Locale } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
+import { TypographyPreset } from '@repo/core/typography'
 import { RefreshCwIcon } from 'lucide-react'
 
 import { getMessages } from '#/i18n/messages'
@@ -30,11 +31,13 @@ export function SummaryRefresh({
                 onClick={onRefresh}
             >
                 <RefreshCwIcon aria-hidden="true" />
-                {labels.summaryRefresh}
+                {labels.retry}
             </Button>
-            <p role="status" className="text-xs text-muted-foreground">
-                {pending ? labels.summaryRefreshing : labels.summaryLoaded}
-            </p>
+            {pending && (
+                <TypographyPreset as="p" preset="body" role="status">
+                    {labels.summaryRefreshing}
+                </TypographyPreset>
+            )}
         </div>
     )
 }

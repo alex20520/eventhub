@@ -6,6 +6,7 @@ import * as React from 'react'
 
 import { Button } from '../button'
 import { cn } from '../cn'
+import { typographyPresetVariants } from '../typography/preset-variants'
 
 export function Dialog({ ...props }: DialogPrimitive.Root.Props) {
     return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -48,11 +49,11 @@ export function DialogContent({
             <DialogPrimitive.Popup data-slot="dialog-content" className={cn(`
                 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)]
                 max-w-md -translate-1/2 gap-6 overflow-y-auto rounded-lg border border-border
-                bg-popover p-5 text-sm text-popover-foreground shadow-lg duration-200 outline-none
+                bg-popover p-5 text-popover-foreground shadow-lg duration-200 outline-none
                 sm:p-6
                 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95
                 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95
-            `, className)} {...props}>
+            `, typographyPresetVariants({ preset: 'body' }), className)} {...props}>
                 {children}
                 {showCloseButton && (
                     <DialogPrimitive.Close
@@ -111,7 +112,7 @@ export function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props
     return (
         <DialogPrimitive.Title
             data-slot="dialog-title"
-            className={cn('font-display text-xl/snug', className)}
+            className={cn(typographyPresetVariants({ preset: 'section-title' }), className)}
             {...props}
         />
     )
@@ -119,8 +120,8 @@ export function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props
 
 export function DialogDescription({ className, ...props }: DialogPrimitive.Description.Props) {
     return <DialogPrimitive.Description data-slot="dialog-description" className={cn(`
-        text-sm text-muted-foreground
+        text-muted-foreground
         *:[a]:underline *:[a]:underline-offset-3
         *:[a]:hover:text-foreground
-    `, className)} {...props} />
+    `, typographyPresetVariants({ preset: 'body' }), className)} {...props} />
 }

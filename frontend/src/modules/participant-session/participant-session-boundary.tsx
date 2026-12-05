@@ -5,6 +5,7 @@ import type { ReactNode, RefObject } from 'react'
 import type { Messages } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
+import { TypographyPreset } from '@repo/core/typography'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef } from 'react'
@@ -59,12 +60,12 @@ function ParticipantOwnerMismatch({
     }, [ownerUserId, refreshedOwners, router])
 
     return (
-        <div className="grid gap-4">
+        <TypographyPreset as="div" preset="body" className="grid gap-4 wrap-anywhere">
             <p role="status">{labels.sessionChanged}</p>
             <Button type="button" variant="outline" onClick={() => globalThis.location.reload()}>
                 {labels.refreshSession}
             </Button>
-        </div>
+        </TypographyPreset>
     )
 }
 
@@ -98,17 +99,24 @@ function ParticipantSessionContent({
 
         return (
             <ParticipantSessionContext value={access}>
-                <div key={`${state.ownerUserId}:${state.generation}`} className="grid gap-4">
+                <TypographyPreset
+                    key={`${state.ownerUserId}:${state.generation}`}
+                    as="div"
+                    preset="body"
+                    className="grid gap-4 wrap-anywhere"
+                >
                     {children ?? (
                         <>
-                            <h1 className="font-display text-3xl">{labels.signedInTitle}</h1>
+                            <TypographyPreset as="h1" preset="page-title">
+                                {labels.signedInTitle}
+                            </TypographyPreset>
                             <p role="status">{labels.signedIn}</p>
                             <Link className="text-primary underline" href={returnPath}>
                                 {labels.continue}
                             </Link>
                         </>
                     )}
-                </div>
+                </TypographyPreset>
             </ParticipantSessionContext>
         )
     }
@@ -121,7 +129,7 @@ function ParticipantSessionContent({
     }[state.status]
 
     return (
-        <div className="grid gap-4">
+        <TypographyPreset as="div" preset="body" className="grid gap-4 wrap-anywhere">
             <p
                 role={
                     state.status === 'revokeUnconfirmed' || state.status === 'unavailable'
@@ -143,6 +151,6 @@ function ParticipantSessionContent({
                     onAuthenticated={async () => (await readSession(true)) !== null}
                 />
             )}
-        </div>
+        </TypographyPreset>
     )
 }

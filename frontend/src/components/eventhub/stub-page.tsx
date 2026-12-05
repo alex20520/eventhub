@@ -17,7 +17,7 @@ export function StubPage({ backHref, backLabel, text, title }: StubPageProps) {
             sm:px-8
         `}>
             <Card className="mx-auto max-w-xl">
-                <CardContent className="grid gap-4">
+                <CardContent className="grid">
                     <h1 className="font-display text-2xl">{title}</h1>
                     <p className="text-muted-foreground">{text}</p>
                     <Link className={buttonVariants({ variant: 'outline' })} href={backHref}>

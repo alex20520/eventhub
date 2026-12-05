@@ -2,6 +2,9 @@ import type { ProgrammeItem } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
+
 import { formatDate } from '#/utils/date'
 
 export function EventProgramme({
@@ -25,35 +28,49 @@ export function EventProgramme({
     })
 
     return (
-        <div className="border-t border-input font-sans text-foreground">
+        <TypographyPreset as="div" preset="body" className="border-t border-input text-foreground">
             <ol>
                 {items.map(({ description, id, startsAt: itemStart, title }) => (
                     <li key={id} className={`
-                        grid grid-cols-[64px_minmax(0,1fr)] gap-3 border-b border-border py-4.5
+                        grid grid-cols-[64px_minmax(0,1fr)] gap-3 border-b border-border py-4
                         md:grid-cols-[88px_minmax(0,1fr)] md:gap-5
                     `}>
-                        <time className={`
-                            pt-0.5 font-mono text-sm leading-[1.6] font-bold text-primary-hover
-                        `} dateTime={itemStart}>
+                        <time
+                            className={cn(
+                                typographyPresetVariants({ preset: 'label' }),
+                                typographyPresetVariants({ preset: 'technical-value' }),
+                                'pt-0.5 text-primary-hover',
+                            )}
+                            dateTime={itemStart}
+                        >
                             {clock.format(new Date(itemStart))}
                             {date.format(new Date(itemStart)) !== startDay ? (
-                                <span className="mt-1 block text-xs font-normal wrap-anywhere">
+                                <TypographyPreset
+                                    as="span"
+                                    preset="body"
+                                    className="mt-1 block wrap-anywhere"
+                                >
                                     {formatDate(new Date(itemStart), locale, timezone)}
-                                </span>
+                                </TypographyPreset>
                             ) : null}
                         </time>
                         <div className="min-w-0 wrap-anywhere">
-                            <strong className={`
-                                mb-1 block text-base leading-[1.6] font-bold whitespace-pre-wrap
-                            `}>{title}</strong>
-                            {description !== null && description !== '' ? <p className={`
-                                text-sm leading-[1.6] font-normal whitespace-pre-wrap
-                                text-muted-foreground
-                            `}>{description}</p> : null}
+                            <TypographyPreset as="strong" preset="label" className={`
+                                mb-1 block whitespace-pre-wrap
+                            `}>
+                                {title}
+                            </TypographyPreset>
+                            {description !== null && description !== '' ? (
+                                <TypographyPreset as="p" preset="body" className={`
+                                whitespace-pre-wrap text-muted-foreground
+                            `}>
+                                    {description}
+                                </TypographyPreset>
+                            ) : null}
                         </div>
                     </li>
                 ))}
             </ol>
-        </div>
+        </TypographyPreset>
     )
 }

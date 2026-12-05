@@ -2,6 +2,9 @@
 
 import type { EventClassification } from '@repo/api'
 
+import { cn } from '@repo/core/cn'
+import { selectControlVariants } from '@repo/core/select/variants'
+import { TypographyPreset } from '@repo/core/typography'
 import { ChevronDownIcon } from 'lucide-react'
 
 export function ClassificationFilter({
@@ -23,17 +26,25 @@ export function ClassificationFilter({
 }) {
     const value = selected
     return (
-        <label
-            className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-bold"
+        <TypographyPreset
+            as="label"
+            preset="label"
+            className="flex min-w-0 flex-1 flex-col gap-1"
             htmlFor={`catalog-${kind}`}
         >
             {label}
             <span className="relative block min-w-0">
-                <select className={`
-                    peer h-12 w-full max-w-full min-w-0 appearance-none rounded-md border
-                    border-input bg-card pr-10 pl-3 text-sm
-                    disabled:cursor-not-allowed disabled:opacity-50
-                `} id={`catalog-${kind}`} name={value === '' ? undefined : kind} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+                <select
+                    className={cn(
+                        selectControlVariants({ size: 'default' }),
+                        'peer w-full max-w-full appearance-none pr-10',
+                    )}
+                    id={`catalog-${kind}`}
+                    name={value === '' ? undefined : kind}
+                    value={value}
+                    disabled={disabled}
+                    onChange={(event) => onChange(event.target.value)}
+                >
                     <option value="">{allLabel}</option>
                     {value !== '' && !choices.some(({ code }) => code === value) ? (
                         <option value={value}>{value}</option>
@@ -49,6 +60,6 @@ export function ClassificationFilter({
                     peer-disabled:opacity-50
                 `} />
             </span>
-        </label>
+        </TypographyPreset>
     )
 }

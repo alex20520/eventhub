@@ -4,6 +4,7 @@ import type { Messages } from '#/i18n/messages'
 import type { RegistrationErrorInterpretation } from '@/[locale]/(public)/events/[id]/registration/_components/registration-errors'
 
 import { Button } from '@repo/core/button'
+import { TypographyPreset } from '@repo/core/typography'
 
 export function RegistrationStorageUnavailable({
     labels,
@@ -13,12 +14,12 @@ export function RegistrationStorageUnavailable({
     onContinue: () => void
 }) {
     return (
-        <div role="alert" className="grid gap-3">
+        <TypographyPreset as="div" preset="body" role="alert" className="grid gap-3 wrap-anywhere">
             <p>{labels.storageUnavailable}</p>
             <Button type="button" onClick={onContinue}>
                 {labels.continueWithoutRecovery}
             </Button>
-        </div>
+        </TypographyPreset>
     )
 }
 
@@ -42,11 +43,14 @@ export function RegistrationFailure({
     const retryable = error.disposition === 'unknown' || error.disposition === 'rate-limited'
 
     return (
-        <div role="alert" className="grid gap-2">
+        <TypographyPreset as="div" preset="body" role="alert" className="grid gap-2 wrap-anywhere">
             <p>{error.message}</p>
             {error.requestId !== undefined ? (
                 <p>
-                    {labels.requestReference}: <code>{error.requestId}</code>
+                    {labels.requestReference}:{' '}
+                    <TypographyPreset as="code" preset="technical-value">
+                        {error.requestId}
+                    </TypographyPreset>
                 </p>
             ) : null}
             {error.disposition === 'rate-limited' &&
@@ -70,6 +74,6 @@ export function RegistrationFailure({
                     </Button>
                 </>
             ) : null}
-        </div>
+        </TypographyPreset>
     )
 }

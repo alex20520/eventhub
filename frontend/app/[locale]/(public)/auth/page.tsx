@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import { Card, CardContent } from '@repo/core/card'
+import { TypographyPreset } from '@repo/core/typography'
 import { Suspense } from 'react'
 
 import { getLocale } from '#/i18n/locale'
@@ -42,10 +43,10 @@ async function LocalizedAuthPage({ searchParams }: AuthPageProps) {
             sm:py-16
         `}>
             <Card className="w-full max-w-[500px]">
-                <CardContent className="grid gap-6">
-                    <p className="text-xs font-bold tracking-widest text-primary uppercase">
+                <CardContent className="grid">
+                    <TypographyPreset as="p" preset="label" className="text-primary">
                         {labels.eyebrow}
-                    </p>
+                    </TypographyPreset>
                     <ParticipantSessionBoundary
                         labels={labels}
                         reloadAfterVerification={/^\/(?:ru|en)\/(?:cabinet|organizer|admin)(?:[/?]|$)/.test(
@@ -54,9 +55,13 @@ async function LocalizedAuthPage({ searchParams }: AuthPageProps) {
                         requireVerification={search.reauth === '1'}
                         returnPath={returnPath}
                     />
-                    <p className="rounded-md bg-muted p-4 text-sm text-muted-foreground">
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
+                        className="rounded-md bg-muted p-4 text-muted-foreground"
+                    >
                         {labels.privacy}
-                    </p>
+                    </TypographyPreset>
                 </CardContent>
             </Card>
         </div>

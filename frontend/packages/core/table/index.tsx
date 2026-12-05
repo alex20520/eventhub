@@ -1,12 +1,17 @@
 import type { ComponentProps } from 'react'
 
 import { cn } from '../cn'
+import { typographyPresetVariants } from '../typography/preset-variants'
 
 export function Table({ className, ...props }: ComponentProps<'table'>) {
     return (
         <table
             data-slot="table"
-            className={cn('w-full text-start text-sm', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'table-cell' }),
+                'w-full text-start',
+                className,
+            )}
             {...props}
         />
     )
@@ -25,13 +30,7 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
 }
 
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
-    return (
-        <th
-            scope="col"
-            className={cn('px-4 py-3 text-start text-xs font-semibold uppercase', className)}
-            {...props}
-        />
-    )
+    return <th scope="col" className={cn('px-4 py-3 text-start font-bold', className)} {...props} />
 }
 
 export function TableCell({ className, ...props }: ComponentProps<'td'>) {

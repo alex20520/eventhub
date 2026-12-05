@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@repo/core/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@repo/core/field'
 import { Input } from '@repo/core/input'
+import { TypographyPreset } from '@repo/core/typography'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 
@@ -155,13 +156,26 @@ export function AuthCode({
     const labelId = `${controlId}-label`
 
     return (
-        <section aria-labelledby="auth-code-title" className="grid min-w-0 gap-4">
-            <h1 ref={titleRef} id="auth-code-title" className="font-display text-3xl" tabIndex={-1}>
+        <TypographyPreset
+            as="section"
+            preset="body"
+            aria-labelledby="auth-code-title"
+            className="grid min-w-0 gap-4 wrap-anywhere"
+        >
+            <TypographyPreset
+                ref={titleRef}
+                as="h1"
+                preset="page-title"
+                id="auth-code-title"
+                tabIndex={-1}
+            >
                 {labels.codeTitle}
-            </h1>
+            </TypographyPreset>
             <p role="status">{accepted ? labels.accepted : labels.networkError}</p>
-            <p className="font-semibold wrap-anywhere">{step.email}</p>
-            <p className="text-sm text-muted-foreground">{labels.notAuthenticated}</p>
+            <TypographyPreset as="p" preset="label" className="wrap-anywhere">
+                {step.email}
+            </TypographyPreset>
+            <p className="text-muted-foreground">{labels.notAuthenticated}</p>
             <form noValidate onSubmit={submitForm}>
                 <div aria-busy={isBusy} className="grid gap-5">
                     <Field data-invalid={Boolean(errors.code)}>
@@ -206,7 +220,7 @@ export function AuthCode({
                         {isSubmitting ? labels.verifying : labels.verifyCode}
                     </Button>
                     {resendError !== null ? (
-                        <div className="grid gap-2 text-sm" role="alert">
+                        <div className="grid gap-2" role="alert">
                             <p>
                                 {
                                     {
@@ -239,6 +253,6 @@ export function AuthCode({
                     </Button>
                 </div>
             </form>
-        </section>
+        </TypographyPreset>
     )
 }

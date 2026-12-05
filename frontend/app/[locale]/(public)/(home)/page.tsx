@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 
 import { listEvents } from '@repo/api'
 import { buttonVariants } from '@repo/core/button'
-import { Card } from '@repo/core/card'
+import { Card, CardContent } from '@repo/core/card'
 import { NumberedPagination } from '@repo/core/pagination'
+import { TypographyPreset } from '@repo/core/typography'
 import Link from 'next/link'
 import { connection } from 'next/server'
 
@@ -110,7 +111,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                     result.data.items.length > 0 ? (
                         <ul className={`
                             grid gap-4
-                            md:grid-cols-2 md:gap-5.5
+                            md:grid-cols-2 md:gap-6
                             min-[70.0625rem]:grid-cols-3
                         `}>
                             {result.data.items.map((event) => (
@@ -120,34 +121,40 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                             ))}
                         </ul>
                     ) : (
-                        <Card className={`
-                            mx-auto my-12 grid max-w-145 justify-items-center px-7 py-13 text-center
-                        `}>
-                            <div aria-hidden="true" className={`
-                                relative mb-6 h-25 w-29
-                                before:absolute before:inset-[8px_20px_12px_0] before:-rotate-8
-                                before:rounded-md before:border-2 before:border-foreground
-                                before:bg-(--poster-lime) before:content-['']
-                                after:absolute after:inset-[0_0_0_30px] after:rounded-full
-                                after:border-2 after:border-foreground after:bg-accent
-                                after:content-['']
-                            `} />
-                            <h2 className="font-display text-2xl" role="status">
-                                {labels.catalog.empty}
-                            </h2>
-                            <p className="max-w-[44ch] text-muted-foreground">
-                                {labels.catalog.emptyHint}
-                            </p>
-                            <Link
-                                className={buttonVariants()}
-                                href={localizedPath(navigation.catalog.href, locale)}
-                            >
-                                {labels.catalog.reset}
-                            </Link>
+                        <Card className="mx-auto mt-12 max-w-145 text-center">
+                            <CardContent className="grid justify-items-center">
+                                <div aria-hidden="true" className={`
+                                    relative h-25 w-29
+                                    before:absolute before:inset-[8px_20px_12px_0] before:-rotate-8
+                                    before:rounded-md before:border-2 before:border-foreground
+                                    before:bg-(--poster-lime) before:content-['']
+                                    after:absolute after:inset-[0_0_0_30px] after:rounded-full
+                                    after:border-2 after:border-foreground after:bg-accent
+                                    after:content-['']
+                                `} />
+                                <TypographyPreset as="h2" preset="section-title" role="status">
+                                    {labels.catalog.empty}
+                                </TypographyPreset>
+                                <TypographyPreset
+                                    as="p"
+                                    preset="body"
+                                    className="max-w-[44ch] text-muted-foreground"
+                                >
+                                    {labels.catalog.emptyHint}
+                                </TypographyPreset>
+                                <Link
+                                    className={buttonVariants()}
+                                    href={localizedPath(navigation.catalog.href, locale)}
+                                >
+                                    {labels.catalog.reset}
+                                </Link>
+                            </CardContent>
                         </Card>
                     )
                 ) : (
-                    <p role="alert">{labels.catalog.error}</p>
+                    <TypographyPreset as="p" preset="body" role="alert">
+                        {labels.catalog.error}
+                    </TypographyPreset>
                 )}
                 {pagination && (
                     <NumberedPagination

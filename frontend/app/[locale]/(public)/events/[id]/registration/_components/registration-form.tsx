@@ -7,11 +7,12 @@ import type { Messages } from '#/i18n/messages'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Badge } from '@repo/core/badge'
 import { Button } from '@repo/core/button'
-import { Card } from '@repo/core/card'
+import { Card, CardContent } from '@repo/core/card'
 import { Checkbox } from '@repo/core/checkbox'
 import { FieldLegend, FieldSet } from '@repo/core/field'
 import { Label } from '@repo/core/label'
 import { RadioGroup, RadioGroupItem } from '@repo/core/radio-group'
+import { TypographyPreset } from '@repo/core/typography'
 import { Info, UserRound, UsersRound } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -54,12 +55,12 @@ export function RegistrationForm({
     labels: Messages['registration']
     locale?: 'en' | 'ru'
     summary?: {
-        title: string
+        amountMinor: number | string
+        city?: string
+        currency: string | null
         startsAt: string
         timezone: string
-        city?: string
-        amountMinor: string | number
-        currency: string | null
+        title: string
     }
 }) {
     const router = useRouter()
@@ -196,10 +197,13 @@ export function RegistrationForm({
         if (submission.status !== 'success' || submission.recovered) {
             return
         }
+
         const { amountMinor, groupId, holdExpiresAt } = submission.response
+
         if (redirectedGroup.current === groupId) {
             return
         }
+
         redirectedGroup.current = groupId
         const checkout = holdExpiresAt !== null && BigInt(amountMinor) > 0n
         router.replace(
@@ -207,6 +211,7 @@ export function RegistrationForm({
                 ? `/${locale}/event-registrations/${encodeURIComponent(groupId)}/checkout`
                 : `/${locale}/cabinet/event-registrations/${encodeURIComponent(groupId)}`,
         )
+
         if (!checkout) {
             router.refresh()
         }
@@ -295,6 +300,7 @@ export function RegistrationForm({
     function submitRegistration(event: React.SubmitEvent<HTMLFormElement>) {
         event.preventDefault()
         event.stopPropagation()
+
         if (!consent || (mode === 'self' && selfUnavailable)) {
             return
         }
@@ -335,7 +341,11 @@ export function RegistrationForm({
                 submission.error.disposition === 'rate-limited'))
 
     if (submission.status === 'owner-changed') {
-        return <p role="alert">{labels.ownerChanged}</p>
+        return (
+            <TypographyPreset as="p" preset="body" role="alert">
+                {labels.ownerChanged}
+            </TypographyPreset>
+        )
     }
 
     let currentGroupId: string | null = null
@@ -377,12 +387,10 @@ export function RegistrationForm({
         )
     const paid = summary && BigInt(summary.amountMinor) > 0n
     return (
-        <div
-            className="
-            grid min-w-0 items-start gap-8
+        <TypographyPreset as="div" preset="body" className={`
+            grid min-w-0 items-start gap-8 wrap-anywhere
             lg:grid-cols-[minmax(0,1fr)_340px]
-        "
-        >
+        `}>
             <form
                 aria-label={labels.title}
                 className="grid min-w-0 gap-6 wrap-anywhere"
@@ -419,19 +427,12 @@ export function RegistrationForm({
                     />
                 ) : null}
                 <FieldSet className="min-w-0">
-                    <FieldLegend
-                        className="
-                        font-bold
-                        data-[variant=legend]:text-lg
-                    "
-                    >
-                        {labels.mode}
-                    </FieldLegend>
+                    <FieldLegend>{labels.mode}</FieldLegend>
                     <RadioGroup
-                        className="
+                        className={`
                             grid-cols-1
                             sm:grid-cols-2
-                        "
+                        `}
                         aria-label={labels.mode}
                         value={mode}
                         onValueChange={(value) => {
@@ -441,6 +442,7 @@ export function RegistrationForm({
                                 if (fields[0]) {
                                     clearServerEmailError(fields[0].id)
                                 }
+
                                 form.setValue('participants.0.email', sessionEmail ?? '', {
                                     shouldValidate: true,
                                 })
@@ -450,35 +452,21 @@ export function RegistrationForm({
                     >
                         {(['self', 'group'] as const).map((value) => (
                             <div key={value} className="relative min-w-0">
-                                <RadioGroupItem
-                                    className="
-                                        sr-only
-                                        after:hidden
-                                    "
-                                    aria-describedby={
-                                        value === 'self' && selfUnavailable
-                                            ? `${modeId}-hint`
-                                            : undefined
-                                    }
-                                    disabled={isLocked || (value === 'self' && selfUnavailable)}
-                                    id={`${modeId}-${value}`}
-                                    value={value}
-                                />
-                                <Label
-                                    className="
-                                        flex min-h-[68px] w-full cursor-pointer items-center gap-3
-                                        rounded-md border border-input bg-card px-4 font-bold
-                                        peer-focus-visible:outline-2
-                                        peer-focus-visible:outline-offset-2
-                                        peer-focus-visible:outline-ring
-                                        peer-data-checked:border-primary
-                                        peer-data-checked:bg-primary/10 peer-data-checked:ring-1
-                                        peer-data-checked:ring-primary peer-data-checked:ring-inset
-                                        peer-data-disabled:cursor-not-allowed
-                                        peer-data-disabled:opacity-50
-                                    "
-                                    htmlFor={`${modeId}-${value}`}
-                                >
+                                <RadioGroupItem className={`
+                                    sr-only
+                                    after:hidden
+                                `} aria-describedby={value === 'self' && selfUnavailable ? `${modeId}-hint` : undefined} disabled={isLocked || (value === 'self' && selfUnavailable)} id={`${modeId}-${value}`} value={value} />
+                                <Label className={`
+                                    flex min-h-16 w-full cursor-pointer items-center gap-3
+                                    rounded-md border border-input bg-card p-4
+                                    peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
+                                    peer-focus-visible:outline-ring
+                                    peer-data-checked:border-primary peer-data-checked:bg-primary/10
+                                    peer-data-checked:ring-1 peer-data-checked:ring-primary
+                                    peer-data-checked:ring-inset
+                                    peer-data-disabled:cursor-not-allowed
+                                    peer-data-disabled:opacity-50
+                                `} htmlFor={`${modeId}-${value}`}>
                                     {value === 'self' ? (
                                         <UserRound size={18} aria-hidden="true" />
                                     ) : (
@@ -489,11 +477,11 @@ export function RegistrationForm({
                             </div>
                         ))}
                     </RadioGroup>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-muted-foreground">
                         {mode === 'group' ? labels.groupHint : labels.selfHint}
                     </p>
                     {selfHint ? (
-                        <p className="text-sm text-muted-foreground" id={`${modeId}-hint`}>
+                        <p className="text-muted-foreground" id={`${modeId}-hint`}>
                             {selfHint}
                             {ownBooking.status === 'error' && (
                                 <Button
@@ -508,9 +496,11 @@ export function RegistrationForm({
                         </p>
                     ) : null}
                 </FieldSet>
-                <div className="grid min-w-0 gap-3.5">
-                    <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-bold">{labels.attendees}</h2>
+                <div className="grid min-w-0 gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <TypographyPreset as="h2" preset="section-title">
+                            {labels.attendees}
+                        </TypographyPreset>
                         {mode === 'group' && (
                             <Badge variant="outline" role="status">
                                 <span className="sr-only">
@@ -558,7 +548,7 @@ export function RegistrationForm({
                         {labels.add}
                     </Button>
                 ) : null}
-                <p className="text-sm text-muted-foreground">
+                <p className="text-muted-foreground">
                     {fields.length >= 5 ? labels.limit : labels.minimum}
                 </p>
                 {submission.status === 'storage-unavailable' ? (
@@ -583,7 +573,7 @@ export function RegistrationForm({
                     />
                 ) : null}
                 <div className="grid gap-5 border-t border-border pt-5">
-                    <Label className="flex items-center gap-2 text-sm">
+                    <Label className="flex items-center gap-2">
                         <Checkbox
                             checked={consent}
                             disabled={isLocked}
@@ -605,7 +595,7 @@ export function RegistrationForm({
                                 ? labels.freeAction
                                 : labels.submit}
                     </Button>
-                    <p className="flex justify-center gap-2 text-xs text-muted-foreground">
+                    <p className="flex justify-center gap-2 text-muted-foreground">
                         <Info aria-hidden="true" className="size-4 shrink-0" />
                         {labels.atomicNote}
                     </p>
@@ -615,64 +605,62 @@ export function RegistrationForm({
                 <Card
                     role="complementary"
                     aria-label={labels.summaryTitle}
-                    className="
-                        grid gap-4 p-6
-                        lg:sticky lg:top-[100px] lg:self-start
-                    "
+                    className="lg:sticky lg:top-[100px] lg:self-start"
                 >
-                    <h2
-                        className="
-                        flex items-center gap-2 text-xs font-bold tracking-widest uppercase
-                        before:h-px before:w-5 before:bg-primary
-                    "
-                    >
-                        {labels.summaryTitle}
-                    </h2>
-                    <div className="flex gap-3">
-                        <div
-                            className="
-                            grid shrink-0 place-content-center gap-1 rounded-sm bg-primary/10 p-2
-                            text-center text-primary
-                        "
-                        >
-                            <span className="font-display text-2xl leading-none">{date.day}</span>
-                            <span className="text-xs font-bold uppercase">{date.month}</span>
-                        </div>
-                        <div className="grid gap-1">
-                            <strong>{summary.title}</strong>
-                            <time
-                                className="text-xs text-muted-foreground"
-                                dateTime={summary.startsAt}
-                            >
-                                {formatDateTime(start, locale, summary.timezone)} ·{' '}
-                                {formatTimezoneLabel(summary.timezone, start, locale)}
-                            </time>
-                            {summary.city && (
-                                <span className="text-xs text-muted-foreground">
-                                    {summary.city}
+                    <CardContent className="grid">
+                        <TypographyPreset as="h2" preset="section-title" className={`
+                            flex items-center gap-2
+                            before:h-px before:w-5 before:bg-primary
+                        `}>
+                            {labels.summaryTitle}
+                        </TypographyPreset>
+                        <div className="flex gap-3">
+                            <div className={`
+                                grid shrink-0 place-content-center gap-1 rounded-sm bg-primary/10
+                                p-2 text-center text-primary
+                            `}>
+                                <span className="font-display text-2xl leading-none">
+                                    {date.day}
                                 </span>
-                            )}
+                                <span className="text-xs font-bold uppercase">{date.month}</span>
+                            </div>
+                            <div className="grid min-w-0 gap-1">
+                                <TypographyPreset as="strong" preset="label">
+                                    {summary.title}
+                                </TypographyPreset>
+                                <time className="text-muted-foreground" dateTime={summary.startsAt}>
+                                    {formatDateTime(start, locale, summary.timezone)} ·{' '}
+                                    {formatTimezoneLabel(summary.timezone, start, locale)}
+                                </time>
+                                {summary.city && (
+                                    <span className="text-muted-foreground">{summary.city}</span>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                    <dl className="grid gap-3 text-sm">
-                        <div className="flex justify-between">
-                            <dt>{labels.summaryCount}</dt>
-                            <dd>{fields.length}</dd>
-                        </div>
-                        <div className="flex justify-between">
-                            <dt>{labels.perPerson}</dt>
-                            <dd>{eventPrice(summary, locale)}</dd>
-                        </div>
-                        <div className="flex justify-between border-t border-border pt-3">
-                            <dt>{labels.total}</dt>
-                            <dd className="font-bold">{total}</dd>
-                        </div>
-                    </dl>
-                    <p className="border-t border-border pt-4 text-xs text-muted-foreground">
-                        {labels.fixedPrice}
-                    </p>
+                        <dl className="grid gap-3">
+                            <div className="flex justify-between gap-4">
+                                <dt>{labels.summaryCount}</dt>
+                                <dd>{fields.length}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4">
+                                <dt>{labels.perPerson}</dt>
+                                <dd>{eventPrice(summary, locale)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-4 border-t border-border pt-4">
+                                <dt>{labels.total}</dt>
+                                <TypographyPreset as="dd" preset="label">
+                                    {total}
+                                </TypographyPreset>
+                            </div>
+                        </dl>
+                        {paid && (
+                            <p className="border-t border-border pt-4 text-muted-foreground">
+                                {labels.fixedPrice}
+                            </p>
+                        )}
+                    </CardContent>
                 </Card>
             )}
-        </div>
+        </TypographyPreset>
     )
 }

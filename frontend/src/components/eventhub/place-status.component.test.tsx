@@ -35,7 +35,7 @@ describe.each(['ru', 'en'] as const)('Общий статус места: %s', (
             expect(svg).toHaveAttribute('aria-hidden', 'true')
             expect(svg).toHaveClass(`lucide-${icon}`)
             expect(getComputedStyle(svg).width).toBe('12px')
-            expect(getComputedStyle(badge).fontSize).toBe('12px')
+            expect(getComputedStyle(badge).fontSize).toBe('14px')
             expect(getComputedStyle(badge).minHeight).toBe('24px')
         },
     )

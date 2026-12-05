@@ -9,6 +9,7 @@ import { getHistoryMessages } from '#/modules/management/history-messages'
 import { participantHref, registrationCardHref } from '#/modules/management/participant-query'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { expectPaginationSpacing } from '#/tests/pagination-spacing'
 import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
 import { RegistrationHistoryReader } from '@/[locale]/(private)/admin/registrations/[registrationId]/registration-history-reader'
 
@@ -112,6 +113,94 @@ const snapshot: RegistrationHistoryPage = {
     ],
 }
 
+function expectRecordTypography(details: Element, history: Element, width: number) {
+    for (const element of [
+        ...details.querySelectorAll('dt, dd, p, h4, span'),
+        ...history.querySelectorAll('time, span, p'),
+        ...document.querySelectorAll('[data-slot="badge"]'),
+    ]) {
+        const style = getComputedStyle(element)
+        expect(style.fontSize).toBe('14px')
+        expect(style.lineHeight).toBe('20px')
+        expect(style.fontFamily).toContain(
+            element.matches('[data-typography-preset="technical-value"]') ? 'mono' : 'Manrope',
+        )
+    }
+
+    for (const element of details.querySelectorAll('dt, h4')) {
+        expect(getComputedStyle(element).fontWeight).toBe('700')
+    }
+
+    for (const element of details.querySelectorAll('dd')) {
+        expect(getComputedStyle(element).fontWeight).toBe('400')
+    }
+
+    for (const element of [details, history]) {
+        expect(getComputedStyle(element.querySelector('h2')!).fontSize).toBe(
+            width < 768 ? '20px' : '22px',
+        )
+        expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
+        const content = element.querySelector('[data-slot="card-content"]')!
+        expect(getComputedStyle(content).paddingLeft).toBe('24px')
+        expect(getComputedStyle(content).rowGap).toBe('24px')
+    }
+}
+
+it.each([
+    { currentPage: 1, totalItems: 3 },
+    { currentPage: 3, totalItems: 42 },
+])(
+    'не оставляет пустую строку действий в конце истории: $currentPage',
+    async ({ currentPage, totalItems }) => {
+        const session = testSession('admin-reader')
+        const text = getHistoryMessages('en')
+        await render(
+            <ParticipantSessionContext.Provider value={session}>
+                <TestQuerySnapshot
+                    queryKey={participantKeys.registrationHistory(
+                        session.ownerUserId,
+                        'en',
+                        id,
+                        currentPage,
+                    )}
+                    data={{
+                        ...snapshot,
+                        pagination: { ...snapshot.pagination, page: currentPage, totalItems },
+                    }}
+                >
+                    <RegistrationHistoryReader
+                        locale="en"
+                        registrationId={id}
+                        page={currentPage}
+                        listPage={1}
+                        status=""
+                    />
+                </TestQuerySnapshot>
+            </ParticipantSessionContext.Provider>,
+        )
+        const history = page.getByRole('region', { name: text.history })
+        const counter = history.getByRole('status').element()
+        expect(counter.parentElement!.lastElementChild).toBe(counter)
+
+        if (totalItems > 20) {
+            await expectPaginationSpacing(
+                history.getByRole('navigation', { name: text.pagination }).element(),
+            )
+
+            return
+        }
+
+        await expect.element(history.getByRole('navigation')).not.toBeInTheDocument()
+
+        for (const width of [390, 768]) {
+            await page.viewport(width, 900)
+            expect(counter.parentElement!.parentElement!.getBoundingClientRect().bottom).toBe(
+                counter.getBoundingClientRect().bottom,
+            )
+        }
+    },
+)
+
 it.each([
     ['ru', 'light'],
     ['ru', 'dark'],
@@ -127,11 +216,19 @@ it.each([
             ...snapshot,
             registration: {
                 ...snapshot.registration,
+                event: {
+                    ...snapshot.registration.event,
+                    title: 'EventHubConference'.repeat(20),
+                },
                 participant: {
                     name: 'Participant'.repeat(12),
                     email: `${'long'.repeat(22)}@example.test`,
                 },
             },
+            timeline: snapshot.timeline.map((fact) => ({
+                ...fact,
+                operationId: fact.operationId.repeat(15),
+            })),
         }
         await render(
             <main data-theme={theme} className="mx-auto max-w-7xl p-4">
@@ -157,6 +254,9 @@ it.each([
             </main>,
         )
         const history = page.getByRole('region', { name: text.history })
+        await expectPaginationSpacing(
+            history.getByRole('navigation', { name: text.pagination }).element(),
+        )
         expect(
             page
                 .getByRole('button', {
@@ -190,6 +290,20 @@ it.each([
             .element(page.getByRole('region', { name: labels.management.statusLabel }))
             .toHaveTextContent(labels.management.statuses.cancelled)
         const money = page.getByRole('region', { name: text.money })
+        await expect
+            .element(
+                page.getByRole('region', {
+                    name: `${labels.management.payment} ${snapshot.registration.payment![0]!.paymentId}`,
+                }),
+            )
+            .toHaveTextContent(labels.management.paymentStates.succeeded)
+        await expect
+            .element(
+                page.getByRole('region', {
+                    name: `${labels.management.refund} ${snapshot.registration.refund![0]!.refundId}`,
+                }),
+            )
+            .toHaveTextContent(labels.cabinet.cancellationResult.refundStatuses.reserved)
         await expect
             .element(
                 page.getByText(locale === 'ru' ? 'Кто создал запись' : 'Created by', {
@@ -237,6 +351,9 @@ it.each([
                     .element()
                     .getBoundingClientRect()
                 const historyBox = history.element().getBoundingClientRect()
+                const details = page.getByRole('region', { name: text.details }).element()
+
+                expectRecordTypography(details, history.element(), width)
                 expect(
                     width >= 1440
                         ? historyBox.left > detailsBox.right
@@ -294,16 +411,18 @@ it.each(failedSessions)(
         })
         const retry = page.getByRole('button', { name: labels.cabinet.retryRead })
 
-        if (statusCode === 503) {
-            await expect.element(retry).toBeVisible()
-            session.runProtected.mockResolvedValueOnce(Response.json(snapshot))
-            await retry.click()
-            await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
-            expect(retry.query()).toBeNull()
-            expect(session.runProtected).toHaveBeenCalledTimes(2)
-        } else {
-            expect(retry.query()).toBeNull()
+        expect(retry.query() !== null).toBe(statusCode === 503)
+
+        if (statusCode !== 503) {
+            return
         }
+
+        await expect.element(retry).toBeVisible()
+        session.runProtected.mockResolvedValueOnce(Response.json(snapshot))
+        await retry.click()
+        await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
+        expect(retry.query()).toBeNull()
+        expect(session.runProtected).toHaveBeenCalledTimes(2)
     },
 )
 

@@ -9,7 +9,8 @@ import type {
 import type { Locale } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
-import { Card } from '@repo/core/card'
+import { Card, CardContent } from '@repo/core/card'
+import { TypographyPreset } from '@repo/core/typography'
 import { LockKeyhole, Mail } from 'lucide-react'
 import Link from 'next/link'
 
@@ -94,19 +95,19 @@ export function Checkout({
     const amount = checkoutPrice(snapshot, locale)
 
     return (
-        <div className="grid min-w-0 gap-4 wrap-anywhere">
+        <TypographyPreset as="div" preset="body" className="grid min-w-0 gap-4 wrap-anywhere">
             {pending && remainingSeconds !== null && holdExpiresAt !== null && (
                 <section aria-label={labels.checkout.deadline} className={`
-                    flex items-center justify-between gap-4 rounded-md border border-warning/25
-                    bg-warning-soft p-4 text-warning
+                    flex flex-wrap items-center justify-between gap-4 rounded-md border
+                    border-warning/25 bg-warning-soft p-4 text-warning
                 `}>
                     <div>
-                        <strong>
+                        <TypographyPreset as="strong" preset="label">
                             {remainingSeconds > 0
                                 ? labels.checkout.reserved
                                 : labels.checkout.deadline}
-                        </strong>
-                        <p className="text-xs">
+                        </TypographyPreset>
+                        <p>
                             {labels.checkout.holdUntil.replace(
                                 '{count}',
                                 String(
@@ -126,103 +127,111 @@ export function Checkout({
                         </p>
                         {remainingSeconds === 0 && <p>{labels.checkout.deadlineReached}</p>}
                     </div>
-                    <span
+                    <TypographyPreset
+                        as="span"
+                        preset="technical-value"
                         role="timer"
                         aria-label={labels.checkout.remaining}
                         aria-live="off"
-                        className="font-mono text-2xl font-bold tabular-nums"
+                        className="font-bold tabular-nums"
                     >
                         {checkoutCountdown(remainingSeconds)}
-                    </span>
+                    </TypographyPreset>
                 </section>
             )}
-            <Card className={`
-                grid gap-4 p-4 shadow-sm
-                sm:p-6
-            `}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-lg font-bold">{labels.registration.summaryTitle}</h2>
-                    {pending && remainingSeconds !== 0 && (
-                        <PlaceStatus state="pendingPayment" locale={locale} />
-                    )}
-                </div>
-                {event && start && date && (
-                    <div className="flex items-start gap-3">
-                        <div className={`
-                            grid shrink-0 gap-1 rounded-sm bg-primary/10 p-2 text-center
-                            text-primary
-                        `}>
-                            <span className="font-display text-2xl leading-none">
-                                {date.day}
-                            </span>
-                            <span className="text-xs font-bold uppercase">{date.month}</span>
+            <Card className="shadow-sm">
+                <CardContent className="grid">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <TypographyPreset as="h2" preset="section-title">
+                            {labels.registration.summaryTitle}
+                        </TypographyPreset>
+                        {pending && remainingSeconds !== 0 && (
+                            <PlaceStatus state="pendingPayment" locale={locale} />
+                        )}
+                    </div>
+                    {event && start && date && (
+                        <div className="flex items-start gap-3">
+                            <div className={`
+                                grid shrink-0 gap-1 rounded-sm bg-primary/10 p-2 text-center
+                                text-primary
+                            `}>
+                                <span className="font-display text-2xl leading-none">
+                                    {date.day}
+                                </span>
+                                <span className="text-xs font-bold uppercase">{date.month}</span>
+                            </div>
+                            <div className="min-w-0">
+                                <TypographyPreset as="strong" preset="label">
+                                    {event.title}
+                                </TypographyPreset>
+                                <p className="mt-1 text-muted-foreground">
+                                    <time dateTime={event.startsAt}>
+                                        {formatDateTime(start, locale, event.timezone)} ·{' '}
+                                        {formatTimezoneLabel(event.timezone, start, locale)}
+                                    </time>
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <strong>{event.title}</strong>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                <time dateTime={event.startsAt}>
-                                    {formatDateTime(start, locale, event.timezone)} ·{' '}
-                                    {formatTimezoneLabel(event.timezone, start, locale)}
-                                </time>
+                    )}
+                    {seats.length === 0 && <p role="status">{emptyMessage}</p>}
+                    <ul aria-label={labels.checkout.participants} className="grid gap-3">
+                        {seats.map((seat) => (
+                            <li key={seat.registrationId} className={`
+                                flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2
+                            `}>
+                                <span className="min-w-0 text-muted-foreground">
+                                    {seat.participant.name || seat.participant.email}
+                                    {seat.effectiveStatus !== 'pending_payment' && (
+                                        <PlaceStatus
+                                            state={seatStates[seat.effectiveStatus]}
+                                            locale={locale}
+                                            className="ms-2 align-middle"
+                                        />
+                                    )}
+                                </span>
+                                <TypographyPreset as="strong" preset="label">
+                                    {checkoutPrice(seat, locale)}
+                                </TypographyPreset>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="flex flex-wrap justify-between gap-4 border-t border-border pt-4">
+                        <span>{labels.registration.total}</span>
+                        <TypographyPreset as="strong" preset="label">
+                            {amount}
+                        </TypographyPreset>
+                    </div>
+                    {canPay && (
+                        <div className="grid gap-3 border-t border-border pt-5">
+                            <p className="text-muted-foreground">{labels.checkout.holdNote}</p>
+                            <Button
+                                type="button"
+                                size="lg"
+                                loading={paying}
+                                disabled={refreshing}
+                                onClick={onPay}
+                            >
+                                {offer !== null ? labels.checkout.continuePayment : startLabel} ·{' '}
+                                {amount}
+                            </Button>
+                            <p className={`
+                                flex items-center justify-center gap-2 text-muted-foreground
+                            `}>
+                                <LockKeyhole className="size-4 shrink-0" aria-hidden="true" />
+                                {labels.checkout.secure}
                             </p>
                         </div>
-                    </div>
-                )}
-                {seats.length === 0 && <p role="status">{emptyMessage}</p>}
-                <ul aria-label={labels.checkout.participants} className="grid gap-3 text-sm">
-                    {seats.map((seat) => (
-                        <li
-                            key={seat.registrationId}
-                            className="flex items-baseline justify-between gap-4"
-                        >
-                            <span className="text-muted-foreground">
-                                {seat.participant.name || seat.participant.email}
-                                {seat.effectiveStatus !== 'pending_payment' && (
-                                    <PlaceStatus
-                                        state={seatStates[seat.effectiveStatus]}
-                                        locale={locale}
-                                        className="ms-2 align-middle"
-                                    />
-                                )}
-                            </span>
-                            <strong className="shrink-0">{checkoutPrice(seat, locale)}</strong>
-                        </li>
-                    ))}
-                </ul>
-                <div className="flex justify-between border-t border-border pt-3 text-sm">
-                    <span>{labels.registration.total}</span>
-                    <strong>{amount}</strong>
-                </div>
-                {canPay && (
-                    <div className="grid gap-3 border-t border-border pt-5">
-                        <p className="text-sm text-muted-foreground">{labels.checkout.holdNote}</p>
-                        <Button
-                            type="button"
-                            size="lg"
-                            loading={paying}
-                            disabled={refreshing}
-                            onClick={onPay}
-                        >
-                            {offer !== null ? labels.checkout.continuePayment : startLabel} ·{' '}
-                            {amount}
-                        </Button>
-                        <p className={`
-                            flex items-center justify-center gap-2 text-xs text-muted-foreground
-                        `}>
-                            <LockKeyhole className="size-4" aria-hidden="true" />
-                            {labels.checkout.secure}
-                        </p>
-                    </div>
-                )}
+                    )}
+                </CardContent>
             </Card>
             <p className={`
-                flex gap-3 rounded-md border border-border bg-card p-4 text-sm text-muted-foreground
+                flex gap-3 rounded-md border border-border bg-card p-4 text-muted-foreground
             `}>
                 <Mail aria-hidden="true" className="size-5 shrink-0" />
                 {labels.checkout.mailNote}
             </p>
             <Link
-                className="w-fit text-sm text-muted-foreground underline"
+                className="w-fit text-muted-foreground underline"
                 href={localizedPath(
                     `/cabinet/event-registrations/${encodeURIComponent(snapshot.groupId)}`,
                     locale,
@@ -231,6 +240,6 @@ export function Checkout({
             >
                 {labels.registration.openApplication}
             </Link>
-        </div>
+        </TypographyPreset>
     )
 }

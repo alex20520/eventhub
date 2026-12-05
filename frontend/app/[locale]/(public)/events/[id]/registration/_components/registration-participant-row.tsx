@@ -8,6 +8,7 @@ import type { Messages } from '#/i18n/messages'
 import { Button } from '@repo/core/button'
 import { Field, FieldError as FieldErrorMessage, FieldLabel, FieldSet } from '@repo/core/field'
 import { Input } from '@repo/core/input'
+import { TypographyPreset } from '@repo/core/typography'
 import { useId } from 'react'
 
 /**
@@ -16,8 +17,8 @@ import { useId } from 'react'
  */
 export function RegistrationParticipantRow({
     disabled,
-    form,
     emailReadOnly,
+    form,
     index,
     labels,
     onInputRef,
@@ -33,8 +34,8 @@ export function RegistrationParticipantRow({
     form: UseFormReturn<RegistrationCreateRequest>
     index: number
     labels: Messages['registration']
-    participantCount: number
     participant: { email?: string; name?: string } | undefined
+    participantCount: number
     removable: boolean
     serverEmailError: string | undefined
     onInputRef: (input: HTMLInputElement | null) => void
@@ -65,8 +66,10 @@ export function RegistrationParticipantRow({
         },
     }
     const emailField = form.register(emailPath, {
-        deps: Array.from({ length: participantCount }, (_, i) => `participants.${i}.email` as const)
-            .filter((path) => path !== emailPath),
+        deps: Array.from(
+            { length: participantCount },
+            (_, i) => `participants.${i}.email` as const,
+        ).filter((path) => path !== emailPath),
     })
     const emailRegistration = {
         ...emailField,
@@ -81,25 +84,32 @@ export function RegistrationParticipantRow({
     }
 
     return (
-        <FieldSet
-            aria-labelledby={headingId}
-            className="min-w-0 gap-4 rounded-md border border-border bg-card p-4 sm:p-[22px]"
-        >
+        <FieldSet aria-labelledby={headingId} className={`
+                min-w-0 gap-4 rounded-md border border-border bg-card p-4
+                sm:p-6
+            `}>
             <div className="flex min-h-7 items-center justify-between gap-3">
-                <h3 id={headingId} className="flex items-center gap-2.5 font-bold">
-                    <span
+                <TypographyPreset
+                    as="h3"
+                    preset="label"
+                    id={headingId}
+                    className="flex min-w-0 items-center gap-3"
+                >
+                    <TypographyPreset
+                        as="span"
+                        preset="label"
                         aria-hidden="true"
-                        className="grid size-7 place-items-center rounded-full bg-muted text-xs"
+                        className="grid size-7 shrink-0 place-items-center rounded-full bg-muted"
                     >
                         {number}
-                    </span>
+                    </TypographyPreset>
                     {labels.participant.replace('{number}', number)}
-                </h3>
+                </TypographyPreset>
                 {removable && (
                     <Button
                         size="sm"
                         variant="ghost"
-                        className="text-xs text-destructive"
+                        className="text-destructive"
                         type="button"
                         disabled={disabled}
                         aria-label={labels.remove.replace('{number}', number)}
@@ -109,7 +119,10 @@ export function RegistrationParticipantRow({
                     </Button>
                 )}
             </div>
-            <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2">
+            <div className={`
+                grid min-w-0 items-start gap-4
+                sm:grid-cols-2
+            `}>
                 <RegistrationTextField
                     registration={nameRegistration}
                     error={showNameError ? nameError : undefined}
@@ -166,11 +179,11 @@ function RegistrationTextField({
             <Input
                 {...registration}
                 {...inputProps}
-                className="rounded-sm"
                 ref={(input) => {
                     registration.ref(input)
                     onInputRef?.(input)
                 }}
+                className="rounded-sm"
                 id={inputId}
                 aria-describedby={hasError ? errorId : undefined}
                 aria-invalid={hasError}

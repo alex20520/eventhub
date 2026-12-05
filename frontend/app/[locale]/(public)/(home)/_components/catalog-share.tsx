@@ -75,7 +75,6 @@ export function CatalogShare({ disabled, locale }: { disabled: boolean; locale: 
                         aria-label={labels.shareSelection}
                         aria-busy={sharing}
                         aria-disabled={disabled || sharing}
-                        className="px-3 text-xs"
                         disabled={disabled}
                         size="sm"
                         type="button"
@@ -97,7 +96,6 @@ export function CatalogShare({ disabled, locale }: { disabled: boolean; locale: 
                 side="top"
                 sideOffset={12}
                 align="end"
-                className="max-w-[min(20rem,calc(100vw-2rem))]"
             >
                 <span role="status">
                     {status === 'copied' ? labels.linkCopied : labels.shareError}

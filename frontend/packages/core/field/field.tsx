@@ -3,6 +3,7 @@
 import type { VariantProps } from 'class-variance-authority'
 import type { ComponentProps, ReactNode } from 'react'
 
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { cva } from 'class-variance-authority'
 import { useMemo } from 'react'
 
@@ -23,11 +24,14 @@ export function FieldLegend({
     variant = 'legend',
     ...props
 }: ComponentProps<'legend'> & { variant?: 'label' | 'legend' }) {
-    return <legend data-slot="field-legend" data-variant={variant} className={cn(`
-      mb-1.5 font-medium
-      data-[variant=label]:text-sm
-      data-[variant=legend]:text-base
-    `, className)} {...props} />
+    return (
+        <legend
+            data-slot="field-legend"
+            data-variant={variant}
+            className={cn(typographyPresetVariants({ preset: 'label' }), 'mb-1.5', className)}
+            {...props}
+        />
+    )
 }
 
 export function FieldGroup({ className, ...props }: ComponentProps<'div'>) {
@@ -93,7 +97,8 @@ export function FieldContent({ className, ...props }: ComponentProps<'div'>) {
         <div
             data-slot="field-content"
             className={cn(
-                'group/field-content flex flex-1 flex-col gap-0.5 leading-snug',
+                typographyPresetVariants({ preset: 'body' }),
+                'group/field-content flex flex-1 flex-col gap-0.5',
                 className,
             )}
             {...props}
@@ -103,7 +108,7 @@ export function FieldContent({ className, ...props }: ComponentProps<'div'>) {
 
 export function FieldLabel({ className, ...props }: ComponentProps<typeof Label>) {
     return <Label data-slot="field-label" className={cn(`
-        group/field-label peer/field-label flex w-fit gap-2 leading-snug
+        group/field-label peer/field-label flex w-fit gap-2
         group-data-[disabled=true]/field:opacity-50
         has-data-checked:border-primary/30 has-data-checked:bg-primary/5
         has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border
@@ -113,24 +118,30 @@ export function FieldLabel({ className, ...props }: ComponentProps<typeof Label>
 }
 
 export function FieldTitle({ className, ...props }: ComponentProps<'div'>) {
-    return <div data-slot="field-label" className={cn(`
-        flex w-fit items-center gap-2 text-sm/snug font-medium
+    return (
+        <div data-slot="field-label" className={cn(typographyPresetVariants({ preset: 'label' }), `
+        flex w-fit items-center gap-2
         group-data-[disabled=true]/field:opacity-50
     `, className)} {...props} />
+    )
 }
 
 export function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
-    return <p data-slot="field-description" className={cn(`
-        text-left text-sm/normal font-normal text-muted-foreground
-        group-has-data-horizontal/field:text-balance
-        [[data-variant=legend]+&]:-mt-1.5
-    `, `
-        last:mt-0
-        nth-last-2:-mt-1
-    `, `
-        [&>a]:underline [&>a]:underline-offset-4
-        [&>a:hover]:text-primary
-    `, className)} {...props} />
+    return (
+        <p
+            data-slot="field-description"
+            className={cn(typographyPresetVariants({ preset: 'body' }), `
+                text-left text-muted-foreground
+                group-has-data-horizontal/field:text-balance
+                last:mt-0
+                nth-last-2:-mt-1
+                [&>a]:underline [&>a]:underline-offset-4
+                [&>a:hover]:text-primary
+                [[data-variant=legend]+&]:-mt-1.5
+            `, className)}
+            {...props}
+        />
+    )
 }
 
 export function FieldSeparator({
@@ -143,10 +154,15 @@ export function FieldSeparator({
     const hasChildren = Boolean(children)
 
     return (
-        <div data-slot="field-separator" data-content={hasChildren} className={cn(`
-      relative -my-2 h-5 text-sm
+        <div
+            data-slot="field-separator"
+            data-content={hasChildren}
+            className={cn(typographyPresetVariants({ preset: 'body' }), `
+      relative -my-2 h-5
       group-data-[variant=outline]/field-group:-mb-2
-    `, className)} {...props}>
+    `, className)}
+            {...props}
+        >
             <Separator className="absolute inset-0 top-1/2" />
             {hasChildren ? (
                 <span className={`
@@ -169,8 +185,7 @@ export function FieldError({
 }: ComponentProps<'div'> & {
     errors?: ({ message?: string } | undefined)[]
 }) {
-    // oxlint-disable-next-line typescript/promise-function-async -- ReactNode includes Promise; memoization forwards existing nodes synchronously.
-    const content = useMemo(() => {
+    const content = useMemo((): ReactNode => {
         const hasChildren = Boolean(children)
 
         if (hasChildren) {
@@ -210,7 +225,11 @@ export function FieldError({
         <div
             role="alert"
             data-slot="field-error"
-            className={cn('text-sm font-normal text-destructive', className)}
+            className={cn(
+                typographyPresetVariants({ preset: 'body' }),
+                'text-destructive',
+                className,
+            )}
             {...props}
         >
             {content}

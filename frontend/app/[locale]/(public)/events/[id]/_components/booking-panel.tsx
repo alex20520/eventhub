@@ -2,6 +2,7 @@ import type { Locale } from '#/i18n/messages'
 
 import { Button, buttonVariants } from '@repo/core/button'
 import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import Link from 'next/link'
 
 import { PlaceStatus } from '#/components/eventhub/place-status'
@@ -38,9 +39,9 @@ function OwnBookingAction({ booking, locale }: { booking: OwnBooking; locale: Lo
     if (booking.status === 'error') {
         return (
             <div className="grid gap-2">
-                <p role="alert" className="text-xs">
+                <TypographyPreset as="p" preset="body" role="alert">
                     {t.readFailed}
-                </p>
+                </TypographyPreset>
                 <Button variant="outline" onClick={() => booking.retry()}>
                     {t.retry}
                 </Button>
@@ -114,12 +115,18 @@ function BookingActions({
     if (availability === 'scheduled') {
         return (
             <div className="space-y-3">
-                <p className="rounded-sm bg-info-soft p-4 text-info">
-                    <strong>{t.opensAt}</strong>
+                <TypographyPreset
+                    as="p"
+                    preset="body"
+                    className="rounded-sm bg-info-soft p-4 text-info"
+                >
+                    <TypographyPreset as="strong" preset="label">
+                        {t.opensAt}
+                    </TypographyPreset>
                     {opensAtLabel !== undefined && opensAtLabel !== '' ? (
                         <span className="mt-1 block">{opensAtLabel}</span>
                     ) : null}
-                </p>
+                </TypographyPreset>
                 <Button className="w-full" size="lg" disabled>
                     {t.notOpen}
                 </Button>
@@ -130,14 +137,16 @@ function BookingActions({
     if (availability === 'closed' || availability === 'soldOut') {
         return (
             <div>
-                <p className={`
-                    rounded-sm bg-(--neutral-soft) p-4 text-center text-sm font-bold
+                <TypographyPreset as="p" preset="label" className={`
+                    rounded-sm bg-(--neutral-soft) p-4 text-center
                     text-muted-foreground
-                `}>{t.registrationClosed}</p>
-                <p className="mt-3 text-xs text-muted-foreground">
+                `}>
+                    {t.registrationClosed}
+                </TypographyPreset>
+                <TypographyPreset as="p" preset="body" className="mt-3 text-muted-foreground">
                     {closedDescription ??
                         (availability === 'closed' ? t.registrationClosedText : t.soldOutText)}
-                </p>
+                </TypographyPreset>
             </div>
         )
     }
@@ -184,17 +193,22 @@ export function BookingPanel({
     const seatsText = available === 0 ? t.seatsOut : `${available} ${t.seatsLeft}`
 
     return (
-        <aside aria-label={t.participation} className={`
-            sticky top-[100px] w-[360px] max-w-full overflow-hidden rounded-lg border border-input
-            bg-card text-sm shadow-sm
-        `}>
-            <div className="p-[26px]">
-                <p className="mb-1 font-display text-3xl leading-[1.2]">{priceLabel}</p>
-                <p className="text-xs text-muted-foreground">
+        <aside
+            aria-label={t.participation}
+            className={cn(typographyPresetVariants({ preset: 'body' }), `
+                sticky top-[100px] w-[360px] max-w-full overflow-hidden rounded-lg border
+                border-input bg-card wrap-anywhere shadow-sm
+            `)}
+        >
+            <div className="p-6">
+                <TypographyPreset as="p" preset="section-title" className="mb-1">
+                    {priceLabel}
+                </TypographyPreset>
+                <TypographyPreset as="p" preset="body" className="text-muted-foreground">
                     {availability === 'free' ? t.freeEntry : t.perPerson}
-                </p>
+                </TypographyPreset>
                 <div aria-hidden="true" className={`
-                    mt-[22px] mb-2.5 h-[7px] overflow-hidden rounded-full bg-(--neutral-soft)
+                    mt-6 mb-2 h-2 overflow-hidden rounded-full bg-(--neutral-soft)
                 `}>
                     <span
                         className={cn(
@@ -204,17 +218,19 @@ export function BookingPanel({
                         style={{ width: `${meterWidth}%` }}
                     />
                 </div>
-                <p className="mb-5 flex justify-between gap-3 text-sm">
-                    <strong>{seatsText}</strong>
+                <TypographyPreset as="p" preset="body" className="mb-5 flex justify-between gap-3">
+                    <TypographyPreset as="strong" preset="label">
+                        {seatsText}
+                    </TypographyPreset>
                     <span className="text-muted-foreground">
                         {t.of} {capacity}
                     </span>
-                </p>
-                <p className="text-xs text-muted-foreground">{t.updated}</p>
+                </TypographyPreset>
+                <TypographyPreset as="p" preset="body" className="text-muted-foreground">
+                    {t.updated}
+                </TypographyPreset>
             </div>
-            <div className={`
-                relative border-t-2 border-dashed border-input px-[26px] pt-[22px] pb-[26px]
-            `}>
+            <div className="relative border-t-2 border-dashed border-input p-6">
                 <span aria-hidden="true" className={`
                     absolute -top-3 -left-3 size-[22px] rounded-full border border-input
                     bg-background
@@ -232,7 +248,9 @@ export function BookingPanel({
                     registrationHref={registrationHref}
                     ownBooking={ownBooking}
                 />
-                <p className="mt-3 mb-0 text-xs text-muted-foreground">{t.honestSeats}</p>
+                <TypographyPreset as="p" preset="body" className="mt-3 text-muted-foreground">
+                    {t.honestSeats}
+                </TypographyPreset>
             </div>
         </aside>
     )
@@ -272,14 +290,20 @@ export function MobileBookingBar({
     return (
         <div className={`
             fixed inset-x-0 bottom-0 z-50 flex items-center justify-between gap-3 border-t
-            border-input bg-card/95 px-[18px] pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]
+            border-input bg-card/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]
             backdrop-blur-lg
         `}>
             <div className="min-w-0">
-                <strong className="block text-base wrap-anywhere">{priceLabel}</strong>
-                <span className="block text-xs text-muted-foreground">
+                <TypographyPreset as="strong" preset="label" className="block wrap-anywhere">
+                    {priceLabel}
+                </TypographyPreset>
+                <TypographyPreset
+                    as="span"
+                    preset="body"
+                    className="block wrap-anywhere text-muted-foreground"
+                >
                     {available} {t.seatsLeft} {t.of} {capacity}
-                </span>
+                </TypographyPreset>
             </div>
             <div className="max-w-[70%] min-w-0">
                 <BookingActions

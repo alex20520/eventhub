@@ -7,6 +7,7 @@ import type { Locale } from '#/i18n/messages'
 import { zManagementEvents } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
 import { NumberedPagination } from '@repo/core/pagination'
+import { TypographyPreset } from '@repo/core/typography'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCwIcon } from 'lucide-react'
 
@@ -77,69 +78,83 @@ export function ManagementEventsReader({
                 title={labels[scope]}
                 description={labels.eventsDescription[scope]}
                 actions={
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="default"
-                        className={`
-                            w-full
-                            sm:w-auto
-                        `}
-                        loading={query.isFetching}
-                        onClick={() => {
-                            void query.refetch({ cancelRefetch: false })
-                        }}
-                    >
-                        <RefreshCwIcon aria-hidden="true" />
-                        {query.isError ? labels.retry : labels.refresh}
-                    </Button>
+                    query.isError && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="default"
+                            className={`
+                                w-full
+                                sm:w-auto
+                            `}
+                            loading={query.isFetching}
+                            onClick={() => {
+                                void query.refetch({ cancelRefetch: false })
+                            }}
+                        >
+                            <RefreshCwIcon aria-hidden="true" />
+                            {labels.retry}
+                        </Button>
+                    )
                 }
             />
             <div className="grid min-w-0 gap-4" aria-busy={query.isFetching}>
                 {query.isPending && (
-                    <p
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
                         role="status"
-                        className="rounded-md border bg-card p-6 text-sm text-muted-foreground"
+                        className="rounded-md border bg-card p-6 text-muted-foreground"
                     >
                         {labels.loading}
-                    </p>
+                    </TypographyPreset>
                 )}
                 {query.isError && (
-                    <p role="alert" className={`
-                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-sm text-warning
+                    <TypographyPreset as="p" preset="body" role="alert" className={`
+                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-warning
                     `}>
                         {data ? labels.refreshFailed : labels.failed}
-                    </p>
+                    </TypographyPreset>
                 )}
                 {data === null && (
-                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
+                        role="alert"
+                        className="rounded-md border bg-card p-6"
+                    >
                         {labels.forbidden}
-                    </p>
+                    </TypographyPreset>
                 )}
                 {data && (
                     <section className="min-w-0 overflow-hidden rounded-md border bg-card">
                         {emptyPage ? (
-                            <p className="px-6 py-10 text-sm text-muted-foreground">
+                            <TypographyPreset
+                                as="p"
+                                preset="body"
+                                className="px-6 py-10 text-muted-foreground"
+                            >
                                 {scope === 'organizer' && data.pagination.totalItems === 0
                                     ? labels.unassigned
                                     : labels.empty}
-                            </p>
+                            </TypographyPreset>
                         ) : (
                             <EventsTable
                                 {...{ bitrixAdminUrl, locale, scope }}
                                 items={data.items}
                             />
                         )}
-                        <div className={`
-                            flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3
-                            text-xs text-muted-foreground
-                        `}>
-                            <p>
+                        <div className="border-t px-4 py-3 text-muted-foreground">
+                            <TypographyPreset as="p" preset="body">
                                 {labels.totalEvents}:{' '}
-                                <span className="font-bold text-foreground tabular-nums">
+                                <TypographyPreset
+                                    as="span"
+                                    preset="label"
+                                    className="text-foreground tabular-nums"
+                                >
                                     {number.format(data.pagination.totalItems)}
-                                </span>
-                            </p>
+                                </TypographyPreset>
+                            </TypographyPreset>
                             <NumberedPagination
                                 page={page}
                                 totalPages={totalPages}
