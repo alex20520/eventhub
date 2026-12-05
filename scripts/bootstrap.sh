@@ -42,19 +42,5 @@ fi
 "${compose[@]}" restart bitrix-delivery event-import-worker event-reconcile
 source scripts/published-event-id.sh
 event_id=$(published_event_id "${compose[@]}")
-# Read published ports from Compose so .env and shell overrides are both respected.
-bitrix_binding=$("${compose[@]}" port bitrix 80)
-proxy_binding=$("${compose[@]}" port proxy 80)
-mailpit_binding=$("${compose[@]}" port mailpit 8025)
-bitrix_port=${bitrix_binding##*:}
-proxy_port=${proxy_binding##*:}
-mailpit_port=${mailpit_binding##*:}
-
-printf '\nBootstrap завершён. Адреса сервисов:\n'
-printf '  Админка:       http://localhost:%s/bitrix/admin/\n' "$bitrix_port"
-printf '  Mailpit:       http://localhost:%s\n' "$mailpit_port"
-printf '\nЧерез прокси:\n'
-printf '  Сайт:          http://eventhub.127.0.0.1.nip.io:%s/events/%s\n' "$proxy_port" "$event_id"
-printf '  API:           http://api.eventhub.127.0.0.1.nip.io:%s/api/v1/ru/events/%s\n' "$proxy_port" "$event_id"
-printf '  Админка:       http://bitrix.eventhub.127.0.0.1.nip.io:%s/bitrix/admin/\n' "$proxy_port"
-printf '\nПроверка: make app-smoke и make smoke. Список команд: make help.\n'
+printf '\nBootstrap завершён.\n'
+bash scripts/app-urls.sh "$event_id"
