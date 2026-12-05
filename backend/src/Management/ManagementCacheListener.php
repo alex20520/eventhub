@@ -14,7 +14,7 @@ final class ManagementCacheListener
     #[AsEventListener(event: KernelEvents::RESPONSE, priority: -10)]
     public function respond(ResponseEvent $event): void
     {
-        if (!in_array($event->getRequest()->attributes->get('_route'), ['exportOrganizerParticipants', 'exportAdminParticipants', 'getRegistrationHistory', 'listOrganizerEvents', 'listAdminEvents', 'listOrganizerParticipants', 'listAdminParticipants'], true)) {
+        if (!in_array($event->getRequest()->attributes->get('_route'), ['getEmployeeOccupancySummary', 'exportOrganizerParticipants', 'exportAdminParticipants', 'getRegistrationHistory', 'listOrganizerEvents', 'listAdminEvents', 'listOrganizerParticipants', 'listAdminParticipants'], true)) {
             return;
         }
         $event->getResponse()->headers->set('Cache-Control', 'private, no-store');

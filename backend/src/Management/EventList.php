@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Management;
 
+use App\Identity\EmployeeFeatureAccess;
+use App\Identity\Participant;
 use App\Registration\Availability;
 use App\Registration\LockedEvent;
 use App\Registration\Repository\SeatLedger;
@@ -11,9 +13,9 @@ use Doctrine\DBAL\Connection;
 
 final readonly class EventList
 {
-    public function __construct(private Connection $db) {}
+    public function __construct(private Connection $db, private EmployeeFeatureAccess $features) {}
 
-    public function read(?string $organizerUserId, string $locale, int $page, int $size): ManagementEvents
+    public function read(?string $organizerUserId, string $locale, int $page, int $size, Participant $user): ManagementEvents
     {
         $scope = null === $organizerUserId ? '' : 'JOIN organizer_assignment a ON a.event_id = e.source_id
             JOIN identity_user u ON u.organizer_source_id = a.organizer_source_id AND u.id = ?';
@@ -35,12 +37,12 @@ final readonly class EventList
             if (null === $row['source_id']) {
                 continue;
             }
-            $items[] = self::event($row);
+            $items[] = self::event($row, $this->features->isAvailable($user, $row['source_id']));
         }
         return new ManagementEvents($items, ['page' => $page, 'pageSize' => $size, 'totalItems' => (int) $rows[0]['total']]);
     }
 
-    public static function event(array $row): array
+    public static function event(array $row, bool $occupancySummaryAvailable): array
     {
         $event = LockedEvent::fromRow($row, new \DateTimeImmutable($row['at']));
         $count = (int) $row['occupied'];
@@ -54,7 +56,7 @@ final readonly class EventList
             'availability' => [...get_object_vars($availability), 'calculatedAt' => $event->now->format(DATE_ATOM)],
             'warning' => $event->hasCapacityConflict($count)
                 ? ['code' => 'capacity_conflict', 'capacity' => $event->capacity, 'occupiedSeats' => $count] : null,
-            'features' => ['occupancySummaryAvailable' => false],
+            'features' => ['occupancySummaryAvailable' => $occupancySummaryAvailable],
         ];
     }
 }

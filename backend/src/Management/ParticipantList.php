@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Management;
 
+use App\Identity\EmployeeFeatureAccess;
+use App\Identity\Participant;
 use App\Payment\Money;
 use App\Payment\Repository\CancellationFinancialRepository;
 use App\Registration\ReadRegistrationActions;
@@ -14,15 +16,15 @@ use Doctrine\DBAL\ParameterType;
 
 final readonly class ParticipantList
 {
-    public function __construct(private Connection $db, private ReadRegistrationActions $actions) {}
+    public function __construct(private Connection $db, private ReadRegistrationActions $actions, private EmployeeFeatureAccess $features) {}
 
     /** @param list<string> $statuses */
-    public function read(string $id, ?string $organizer, string $locale, array $statuses, int $page, int $size): ManagementParticipants|int
+    public function read(string $id, ?string $organizer, string $locale, array $statuses, int $page, int $size, Participant $user): ManagementParticipants|int
     {
         $occupied = str_replace('?', 'statement_timestamp()', SeatLedger::OCCUPIED);
+        $effective = ParticipantStatusFilter::effectiveSql('e.at');
         $financial = CancellationFinancialRepository::projectionSql();
         $rows = $this->db->fetchAllAssociative(
-        $effective = ParticipantStatusFilter::effectiveSql('e.at');
             "WITH event AS (
                 SELECT e.*, coalesce(t.title, e.title) AS localized_title, statement_timestamp() AS at,
                     (CAST(:organizer AS uuid) IS NULL OR EXISTS (
@@ -74,7 +76,7 @@ final readonly class ParticipantList
                 'actions' => ['cancel' => null === $organizer ? $row['actions']->cancel : null],
             ];
         }
-        $event = EventList::event($first);
+        $event = EventList::event($first, $this->features->isAvailable($user, $id));
         return new ManagementParticipants($event, $items, $event['availability']['calculatedAt'], [
             'page' => $page, 'pageSize' => $size, 'totalItems' => (int) $first['total'],
         ]);

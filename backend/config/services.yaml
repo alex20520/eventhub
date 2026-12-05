@@ -13,6 +13,7 @@ parameters:
     env(CODE_ATTEMPTS): "5"
     env(SESSION_TTL): "86400"
     env(DELIVERY_ATTEMPTS): "5"
+    env(EMPLOYEE_OCCUPANCY_SUMMARY_ENABLED): "false"
     env(PAYMENT_GATEWAY_URL): "http://gateway:8080"
     env(PAYMENT_GATEWAY_SHOP_ID): "eventhub-shop"
     env(PAYMENT_GATEWAY_SECRET): "test_secret_change_me"
@@ -39,3 +40,10 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # Сохраняет политику для проверки конфигурации до подключения HTTP-потребителя.
+        test.employee_feature_access:
+            alias: App\Identity\EmployeeFeatureAccess
+            public: true

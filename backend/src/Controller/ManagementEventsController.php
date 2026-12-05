@@ -145,8 +145,8 @@ final readonly class ManagementEventsController
         return match (true) {
             !$page || !$size || !in_array($locale, ['ru', 'en'], true) || null === $statuses || array_diff(array_keys($query), $keys) !== []
                 => AuthenticationFailure::error('invalid_management_query', 'Неверные параметры списка.', 422),
-            null !== $sourceId => $this->participantResponse($this->participants->read($sourceId, 'ROLE_ADMIN' === $role ? null : $user->id, $locale, $statuses, $page, $size)),
-            default => new JsonResponse($this->events->read('ROLE_ADMIN' === $role ? null : $user->id, $locale, $page, $size)),
+            null !== $sourceId => $this->participantResponse($this->participants->read($sourceId, 'ROLE_ADMIN' === $role ? null : $user->id, $locale, $statuses, $page, $size, $user)),
+            default => new JsonResponse($this->events->read('ROLE_ADMIN' === $role ? null : $user->id, $locale, $page, $size, $user)),
         };
     }
 

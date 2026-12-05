@@ -7,6 +7,72 @@ servers:
   -
     url: 'http://api.eventhub.127.0.0.1.nip.io:8080'
 paths:
+  '/api/v1/events/{sourceId}/occupancy-summary':
+    get:
+      tags:
+        - Management
+      summary: 'Получить предварительную сводку занятости для сотрудника'
+      description: 'Требует включённого серверного флага, ROLE_EMPLOYEE и ROLE_ADMIN либо ROLE_ORGANIZER с актуальным назначением. Вместимость и счётчики читаются одним SQL-снимком на calculatedAt. Истёкшие брони исключаются без worker при holdExpiresAt <= calculatedAt. Ответ содержит только числовую сводку без персональных данных. Все ответы имеют Cache-Control: private, no-store.'
+      operationId: getEmployeeOccupancySummary
+      parameters:
+        -
+          name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 'Числовая сводка'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeOccupancySummary'
+        '401':
+          description: 'unauthorized: нет действующей Bearer-сессии'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'feature_access_denied: нет роли сотрудника либо права на событие'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'feature_not_available: флаг выключен; event_not_found: допущенный пользователь запросил неизвестное событие'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                  - 'no-store, private'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        -
+          bearerAuth: []
   '/api/v1/{locale}/events':
     get:
       tags:
@@ -596,72 +662,6 @@ paths:
       security:
         -
           bearerAuth: []
-  '/api/v1/admin/registrations/{registrationId}/history':
-    get:
-      tags:
-        - Management
-      summary: 'Получить историю места'
-      operationId: getRegistrationHistory
-      parameters:
-        -
-          name: registrationId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        -
-          name: page
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-        -
-          name: page_size
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-        -
-          name: locale
-          in: query
-          schema:
-            type: string
-            enum:
-              - ru
-              - en
-      responses:
-        '200':
-          description: 'Место и история'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RegistrationHistoryPage'
-        '401':
-          description: 'Ошибка запроса'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '403':
-          description: 'Ошибка запроса'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 'Ошибка запроса'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '422':
-          description: 'Ошибка запроса'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-      security:
   '/api/v1/organizer/events/{sourceId}/participants/export':
     get:
       tags:
@@ -836,6 +836,74 @@ paths:
       security:
         -
           bearerAuth: []
+  '/api/v1/admin/registrations/{registrationId}/history':
+    get:
+      tags:
+        - Management
+      summary: 'Получить историю места'
+      operationId: getRegistrationHistory
+      parameters:
+        -
+          name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        -
+          name: page
+          in: query
+          schema:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: page_size
+          in: query
+          schema:
+            type: integer
+            maximum: 2147483647
+            minimum: 1
+        -
+          name: locale
+          in: query
+          schema:
+            type: string
+            enum:
+              - ru
+              - en
+      responses:
+        '200':
+          description: 'Место и история'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationHistoryPage'
+        '401':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 'Ошибка запроса'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
         -
           bearerAuth: []
   '/api/v1/registration-groups/{groupId}/payments':
@@ -855,14 +923,12 @@ paths:
             type: string
             format: uuid
         -
-            maximum: 2147483647
           name: Idempotency-Key
           in: header
           description: 'Ключ повтора в области автора и операции createGroupPayment. То же тело возвращает исходную попытку (200), другое тело — 409. Ключ клиента не заменяет сохранённый ключ шлюза.'
           required: false
           schema:
             type: string
-            maximum: 2147483647
             maxLength: 200
       requestBody:
         required: true
@@ -2008,6 +2074,46 @@ components:
             - past
             - all
       type: object
+    EmployeeOccupancySummary:
+      required:
+        - eventId
+        - capacity
+        - confirmedSeats
+        - heldSeats
+        - occupiedSeats
+        - availableSeats
+        - capacityConflict
+        - calculatedAt
+      properties:
+        eventId:
+          type: string
+        capacity:
+          type: integer
+          minimum: 0
+        confirmedSeats:
+          type: integer
+          minimum: 0
+        heldSeats:
+          description: 'Только pending_payment с holdExpiresAt > calculatedAt.'
+          type: integer
+          minimum: 0
+        occupiedSeats:
+          description: 'confirmedSeats + heldSeats; при конфликте не обрезается до capacity.'
+          type: integer
+          minimum: 0
+        availableSeats:
+          description: 'При конфликте вместимости всегда 0.'
+          type: integer
+          minimum: 0
+        capacityConflict:
+          description: 'Сохранённый конфликт импорта либо occupiedSeats > capacity.'
+          type: boolean
+        calculatedAt:
+          description: 'Единый серверный момент SQL-снимка, с микросекундами.'
+          type: string
+          format: date-time
+      type: object
+      additionalProperties: false
     EventAvailability:
       required:
         - availableSeats
@@ -3579,14 +3685,14 @@ components:
       scheme: bearer
 tags:
   -
+    name: Management
+    description: Management
+  -
     name: Events
     description: Events
   -
     name: Identity
     description: Identity
-  -
-    name: Management
-    description: Management
   -
     name: Payments
     description: Payments
