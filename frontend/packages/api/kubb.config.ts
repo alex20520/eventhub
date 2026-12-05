@@ -18,11 +18,13 @@ export default defineConfig({
         pluginTs({
             enum: { constCasing: 'pascalCase', type: 'asConst', typeSuffix: '' },
             output: { barrel: { type: 'named' }, path: 'types' },
+            printer: { nodes: { blob: () => 'ReadableStream<Uint8Array>' } },
         }),
         pluginZod({
             output: { barrel: { type: 'named' }, path: 'schemas' },
             printer: {
                 nodes: {
+                    blob: () => 'z.instanceof(ReadableStream<Uint8Array>)',
                     email(node) {
                         if (node.name !== 'RegistrationParticipantRequestEmail') {
                             return this.base(node)
@@ -62,6 +64,7 @@ export default defineConfig({
             output: { barrel: { type: 'named' }, path: 'faker' },
             printer: {
                 nodes: {
+                    blob: () => 'new Blob([faker.string.alpha()]).stream()',
                     string(node) {
                         if (/^Event(?:CatalogItem|View)AmountMinor/.test(node.name ?? '')) {
                             return 'faker.number.bigInt({ min: 9007199254740992n, max: 9223372036854775807n }).toString()'

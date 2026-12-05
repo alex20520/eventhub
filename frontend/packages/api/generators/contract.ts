@@ -20,6 +20,7 @@ export interface ContractPathParameter {
 }
 
 export interface ContractResponse {
+    csv?: true
     hasBody: boolean
     status: number
 }
@@ -190,6 +191,12 @@ function operationResponses(root: Mapping, operation: Mapping): ContractResponse
 
         return [
             {
+                ...(mappingGet(
+                    mappingGet(resolveLocalReference(root, response), 'content'),
+                    'text/csv',
+                ) !== undefined
+                    ? { csv: true as const }
+                    : {}),
                 hasBody: responseHasBody(root, response),
                 status: Number(status),
             },

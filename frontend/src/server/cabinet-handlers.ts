@@ -31,6 +31,8 @@ interface CabinetResult {
 }
 
 const cabinetErrorCodes = new Set([
+    'export_unavailable',
+    'export_in_progress',
     'event_not_found',
     'invalid_management_query',
     'registration_not_found',
@@ -99,7 +101,7 @@ function cabinetResponse(result: CabinetResult) {
         })
     }
 
-    if (status !== 404 && status !== 409 && status !== 422 && status !== 429) {
+    if (status !== 404 && status !== 409 && status !== 422 && status !== 429 && status !== 503) {
         return errorResponse(502, 'cabinet_unavailable')
     }
 
@@ -132,6 +134,7 @@ async function runCabinetOperation(
         cabinet: Awaited<ReturnType<typeof getParticipantCabinet>>,
     ) => Promise<CabinetResult>,
     store?: NextRequest['cookies'],
+    respond: (result: CabinetResult) => Response = cabinetResponse,
 ) {
     const owner = z.uuid().safeParse(expectedOwner)
 
@@ -144,7 +147,7 @@ async function runCabinetOperation(
             store,
             ownerUserId: owner.data,
         })
-        return cabinetResponse(await operation(cabinet))
+        return respond(await operation(cabinet))
     } catch (error) {
         if (error instanceof CabinetSessionError) {
             return errorResponse(error.status, error.code)
@@ -379,5 +382,90 @@ export async function handleRegistrationHistory(request: NextRequest, registrati
     }
     return handleCabinetRequest(request, async (cabinet) =>
         cabinet.getRegistrationHistory(registrationId, locale.data, Number(page)),
+    )
+}
+
+export async function handleEmployeeOccupancySummary(request: NextRequest, eventId: string) {
+    return runCabinetOperation(
+        request.headers.get(participantOwnerPreconditionHeader),
+        async (cabinet) => cabinet.getEmployeeOccupancySummary(eventId),
+        request.cookies,
+        (result) => {
+            const status = result.response?.status
+            const error = zErrorResponse.safeParse(result.error)
+            const code = error.success ? error.data.error.code : undefined
+
+            if (
+                (status === 404 && code === 'feature_not_available') ||
+                (status === 403 && code === 'feature_access_denied')
+            ) {
+                return errorResponse(status, code)
+            }
+            return cabinetResponse(result)
+        },
+    )
+}
+
+export async function handleParticipantExport(request: NextRequest, sourceId: string) {
+    const search = request.nextUrl.searchParams
+    const scope = search.get('scope')
+    const status = search.get('status') ?? 'confirmed'
+
+    if (
+        (scope !== 'admin' && scope !== 'organizer') ||
+        search.getAll('scope').length !== 1 ||
+        search.getAll('status').length > 1 ||
+        [...search.keys()].some((key) => key !== 'scope' && key !== 'status')
+    ) {
+        return errorResponse(422, 'invalid_management_query')
+    }
+    return runCabinetOperation(
+        request.headers.get(participantOwnerPreconditionHeader),
+        async (cabinet) => cabinet.exportParticipants(scope, sourceId, status, request.signal),
+        request.cookies,
+        (result) => {
+            if (result.response?.status !== 200) {
+                const upstream = zErrorResponse.safeParse(result.error).data?.error
+
+                if (
+                    upstream &&
+                    !cabinetErrorCodes.has(upstream.code) &&
+                    /^EH-REQ-[a-f0-9]{24}$/.test(upstream.requestId) &&
+                    result.response &&
+                    result.response.status >= 400 &&
+                    ![401, 403].includes(result.response.status)
+                ) {
+                    return NextResponse.json(
+                        { error: { code: 'export_failed', requestId: upstream.requestId } },
+                        { status: result.response.status, headers: privateHeaders },
+                    )
+                }
+                return cabinetResponse(result)
+            }
+
+            const { headers } = result.response
+            const length = headers.get('content-length') ?? ''
+            const disposition = headers.get('content-disposition') ?? ''
+
+            if (
+                !/^[1-9]\d*$/.test(length) ||
+                !Number.isSafeInteger(Number(length)) ||
+                !(result.data instanceof ReadableStream) ||
+                headers.get('content-type')?.split(';')[0] !== 'text/csv' ||
+                !/^attachment; filename="participants-[0-9a-f-]{36}\.csv"$/i.test(disposition)
+            ) {
+                void result.response.body?.cancel()
+                return errorResponse(502, 'export_unavailable')
+            }
+            return new Response(result.data, {
+                headers: {
+                    ...privateHeaders,
+                    'Content-Type': 'text/csv; charset=UTF-8',
+                    'Content-Disposition': disposition,
+                    'Content-Length': length,
+                    'X-Export-Bytes': length,
+                },
+            })
+        },
     )
 }

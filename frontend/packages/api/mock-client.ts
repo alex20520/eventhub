@@ -18,6 +18,7 @@ export interface MockFactoryOptions {
 }
 
 export interface MockRoute {
+    csv?: true
     method: RequestMethod
     operationId?: string
     pattern: RegExp
@@ -74,6 +75,18 @@ export async function getMockResponse(config: MockRequestConfig, scenario?: Base
     const status = route.status ?? 200
     const hasBody = status !== 204 && route.create !== undefined
     const headers = new Headers({ 'x-mock-mode': 'true' })
+
+    if (route.csv && status === 200) {
+        const csv = new Blob(['e-mail;имя;дата записи;статус записи\r\n'])
+        headers.set('Content-Type', 'text/csv; charset=UTF-8')
+        headers.set(
+            'Content-Disposition',
+            `attachment; filename="participants-${crypto.randomUUID()}.csv"`,
+        )
+        headers.set('Content-Length', String(csv.size))
+        headers.set('Cache-Control', 'private, no-store')
+        return new Response(csv.stream(), { status, headers })
+    }
 
     if (hasBody) {
         headers.set('content-type', 'application/json')

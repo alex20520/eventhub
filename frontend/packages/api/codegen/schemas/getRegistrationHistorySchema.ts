@@ -7,9 +7,9 @@ import { registrationHistoryPageSchema } from './registrationHistoryPageSchema'
 
 export const getRegistrationHistoryPathRegistrationIdSchema = z.uuid()
 
-export const getRegistrationHistoryQueryPageSchema = z.int().min(1).optional()
+export const getRegistrationHistoryQueryPageSchema = z.int().min(1).max(2147483647).optional()
 
-export const getRegistrationHistoryQueryPageSizeSchema = z.int().min(1).optional()
+export const getRegistrationHistoryQueryPageSizeSchema = z.int().min(1).max(2147483647).optional()
 
 export const getRegistrationHistoryQueryLocaleSchema = z.enum(['ru', 'en']).optional()
 
@@ -37,7 +37,7 @@ export const getRegistrationHistoryPathSchema = z.object({
 })
 
 export const getRegistrationHistoryQuerySchema = z.object({
-    page: z.int().min(1).optional(),
-    page_size: z.int().min(1).optional(),
+    page: z.int().min(1).max(2147483647).optional(),
+    page_size: z.int().min(1).max(2147483647).optional(),
     locale: z.enum(['ru', 'en']).optional(),
 })

@@ -10,6 +10,9 @@ import type { SessionCookies } from '#/server/participant-session'
 import {
     cancelRegistration,
     createGroupPayment,
+    exportAdminParticipants,
+    exportOrganizerParticipants,
+    getEmployeeOccupancySummary,
     getGroupPaymentStatus,
     getMyActiveEventRegistration,
     getMyEventRegistration,
@@ -77,6 +80,8 @@ export async function getParticipantCabinet({
 
     return {
         ownerUserId: session.data.user.id,
+        getEmployeeOccupancySummary: async (sourceId: string) =>
+            getEmployeeOccupancySummary({ client, path: { sourceId } }),
         getRegistrationHistory: async (registrationId: string, locale: Locale, page: number) =>
             getRegistrationHistory({
                 client,
@@ -90,6 +95,22 @@ export async function getParticipantCabinet({
         ) => {
             const read = scope === 'organizer' ? listOrganizerEvents : listAdminEvents
             return read({ client, query: { locale, page, page_size: 20 } })
+        },
+        exportParticipants: async (
+            scope: 'admin' | 'organizer',
+            sourceId: string,
+            status: string,
+            signal: AbortSignal,
+        ) => {
+            const download =
+                scope === 'organizer' ? exportOrganizerParticipants : exportAdminParticipants
+            return download({
+                client,
+                path: { sourceId },
+                query: { status },
+                signal,
+                headers: { 'Accept-Encoding': 'identity' },
+            })
         },
         listManagementParticipants: async (
             scope: 'admin' | 'organizer',

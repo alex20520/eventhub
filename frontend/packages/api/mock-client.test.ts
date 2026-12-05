@@ -98,3 +98,15 @@ describe('клиент сгенерированных моков', () => {
         expect(response.headers.get('x-mock-mode')).toBe('true')
     })
 })
+
+it.each(['admin', 'organizer'])('выдаёт CSV %s с именем файла и точным размером', async (scope) => {
+    const { getMockResponse } = await import('./mock-client')
+    const response = await getMockResponse({ url: `/api/v1/${scope}/events/1/participants/export` })
+    const csv = await response.blob()
+    expect(response.headers.get('content-type')).toBe('text/csv; charset=UTF-8')
+    expect(response.headers.get('content-length')).toBe(String(csv.size))
+    expect(response.headers.get('content-disposition')).toMatch(
+        /^attachment; filename="participants-[0-9a-f-]{36}\.csv"$/,
+    )
+    await expect(csv.text()).resolves.toBe('e-mail;имя;дата записи;статус записи\r\n')
+})

@@ -24,11 +24,13 @@ export type GetRegistrationHistoryQuery = {
     /**
      * @type integer | undefined
      * @minimum 1
+     * @maximum 2147483647
      */
     page?: number
     /**
      * @type integer | undefined
      * @minimum 1
+     * @maximum 2147483647
      */
     page_size?: number
     locale?: GetRegistrationHistoryLocale

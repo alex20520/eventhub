@@ -6,6 +6,9 @@ import {
     fakeCreateGroupPaymentResponse200,
     fakeCreateRegistrationGroupResponse200,
     fakeCreateSessionResponse201,
+    fakeExportAdminParticipantsResponse200,
+    fakeExportOrganizerParticipantsResponse200,
+    fakeGetEmployeeOccupancySummaryResponse200,
     fakeGetEventResponse200,
     fakeGetGroupPaymentStatusResponse200,
     fakeGetMyActiveEventRegistrationResponse200,
@@ -76,6 +79,14 @@ export const mockRoutes = [
     },
     {
         method: 'GET',
+        pattern: /^\/api\/v1\/organizer\/events\/[^/]+\/participants\/export$/,
+        operationId: 'exportOrganizerParticipants',
+        csv: true,
+        tag: 'Management',
+        create: fakeExportOrganizerParticipantsResponse200,
+    },
+    {
+        method: 'GET',
         pattern: /^\/api\/v1\/admin\/registrations\/[^/]+\/history$/,
         operationId: 'getRegistrationHistory',
         tag: 'Management',
@@ -87,6 +98,14 @@ export const mockRoutes = [
         operationId: 'getGroupPaymentStatus',
         tag: 'Payments',
         create: fakeGetGroupPaymentStatusResponse200,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/admin\/events\/[^/]+\/participants\/export$/,
+        operationId: 'exportAdminParticipants',
+        csv: true,
+        tag: 'Management',
+        create: fakeExportAdminParticipantsResponse200,
     },
     {
         method: 'POST',
@@ -115,6 +134,13 @@ export const mockRoutes = [
         operationId: 'listAdminParticipants',
         tag: 'Management',
         create: fakeListAdminParticipantsResponse200,
+    },
+    {
+        method: 'GET',
+        pattern: /^\/api\/v1\/events\/[^/]+\/occupancy-summary$/,
+        operationId: 'getEmployeeOccupancySummary',
+        tag: 'Management',
+        create: fakeGetEmployeeOccupancySummaryResponse200,
     },
     {
         method: 'GET',

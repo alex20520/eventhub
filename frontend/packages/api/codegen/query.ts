@@ -48,6 +48,39 @@ export function createQueryKey(
         },
     ] as const
 }
+import type {
+    GetEmployeeOccupancySummaryOptions,
+    GetEmployeeOccupancySummaryResponses,
+} from './types/GetEmployeeOccupancySummary'
+
+import { getEmployeeOccupancySummary } from './clients/getEmployeeOccupancySummary'
+type GetEmployeeOccupancySummaryError = Exclude<
+    RequestResult<GetEmployeeOccupancySummaryResponses>['error'],
+    undefined
+>
+export const getEmployeeOccupancySummaryQueryKey = (
+    options: Options<GetEmployeeOccupancySummaryOptions>,
+) => createQueryKey('getEmployeeOccupancySummary', options, ['Management'])
+export const getEmployeeOccupancySummaryOptions = (
+    options: Options<GetEmployeeOccupancySummaryOptions>,
+) =>
+    queryOptions<
+        RequestResult<GetEmployeeOccupancySummaryResponses, true>['data'],
+        GetEmployeeOccupancySummaryError,
+        RequestResult<GetEmployeeOccupancySummaryResponses, true>['data'],
+        ReturnType<typeof getEmployeeOccupancySummaryQueryKey>
+    >({
+        queryKey: getEmployeeOccupancySummaryQueryKey(options),
+        queryFn: async ({ queryKey, signal }) =>
+            (
+                await getEmployeeOccupancySummary({
+                    ...options,
+                    baseUrl: queryKey[0].baseUrl,
+                    signal,
+                    throwOnError: true,
+                })
+            ).data,
+    })
 import type { ListEventsOptions, ListEventsResponses } from './types/ListEvents'
 
 import { listEvents } from './clients/listEvents'

@@ -67,6 +67,7 @@ export {
     createSessionStatus401Schema,
     createSessionStatus422Schema,
 } from './createSessionSchema'
+export { employeeOccupancySummarySchema } from './employeeOccupancySummarySchema'
 export { errorResponseSchema } from './errorResponseSchema'
 export { eventAvailabilitySchema } from './eventAvailabilitySchema'
 export { eventCatalogFiltersSchema } from './eventCatalogFiltersSchema'
@@ -80,6 +81,54 @@ export { eventSpeakerViewSchema } from './eventSpeakerViewSchema'
 export { eventUnpublishedSchema } from './eventUnpublishedSchema'
 export { eventVenueViewSchema } from './eventVenueViewSchema'
 export { eventViewSchema } from './eventViewSchema'
+export {
+    exportAdminParticipantsErrorSchema,
+    exportAdminParticipantsPathSchema,
+    exportAdminParticipantsPathSourceIdSchema,
+    exportAdminParticipantsQuerySchema,
+    exportAdminParticipantsQueryStatusSchema,
+    exportAdminParticipantsResponseSchema,
+    exportAdminParticipantsStatus200HeadersSchema,
+    exportAdminParticipantsStatus200Schema,
+    exportAdminParticipantsStatus401Schema,
+    exportAdminParticipantsStatus403Schema,
+    exportAdminParticipantsStatus404Schema,
+    exportAdminParticipantsStatus409Schema,
+    exportAdminParticipantsStatus422Schema,
+    exportAdminParticipantsStatus429Schema,
+    exportAdminParticipantsStatus503Schema,
+} from './exportAdminParticipantsSchema'
+export {
+    exportOrganizerParticipantsErrorSchema,
+    exportOrganizerParticipantsPathSchema,
+    exportOrganizerParticipantsPathSourceIdSchema,
+    exportOrganizerParticipantsQuerySchema,
+    exportOrganizerParticipantsQueryStatusSchema,
+    exportOrganizerParticipantsResponseSchema,
+    exportOrganizerParticipantsStatus200HeadersSchema,
+    exportOrganizerParticipantsStatus200Schema,
+    exportOrganizerParticipantsStatus401Schema,
+    exportOrganizerParticipantsStatus403Schema,
+    exportOrganizerParticipantsStatus404Schema,
+    exportOrganizerParticipantsStatus409Schema,
+    exportOrganizerParticipantsStatus422Schema,
+    exportOrganizerParticipantsStatus429Schema,
+    exportOrganizerParticipantsStatus503Schema,
+} from './exportOrganizerParticipantsSchema'
+export {
+    getEmployeeOccupancySummaryErrorSchema,
+    getEmployeeOccupancySummaryPathSchema,
+    getEmployeeOccupancySummaryPathSourceIdSchema,
+    getEmployeeOccupancySummaryResponseSchema,
+    getEmployeeOccupancySummaryStatus200HeadersSchema,
+    getEmployeeOccupancySummaryStatus200Schema,
+    getEmployeeOccupancySummaryStatus401HeadersSchema,
+    getEmployeeOccupancySummaryStatus401Schema,
+    getEmployeeOccupancySummaryStatus403HeadersSchema,
+    getEmployeeOccupancySummaryStatus403Schema,
+    getEmployeeOccupancySummaryStatus404HeadersSchema,
+    getEmployeeOccupancySummaryStatus404Schema,
+} from './getEmployeeOccupancySummarySchema'
 export {
     getEventErrorSchema,
     getEventPathLocaleSchema,

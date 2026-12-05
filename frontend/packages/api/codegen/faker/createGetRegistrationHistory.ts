@@ -35,8 +35,8 @@ export function fakeGetRegistrationHistoryQuery(
     data?: Partial<GetRegistrationHistoryQuery>,
 ): GetRegistrationHistoryQuery {
     const defaultFakeData = {
-        page: (options.faker ?? defaultFaker).number.int({ min: 1 }),
-        page_size: (options.faker ?? defaultFaker).number.int({ min: 1 }),
+        page: (options.faker ?? defaultFaker).number.int({ min: 1, max: 2147483647 }),
+        page_size: (options.faker ?? defaultFaker).number.int({ min: 1, max: 2147483647 }),
         locale: (options.faker ?? defaultFaker).helpers.arrayElement(['ru', 'en'] as Array<
             NonNullable<GetRegistrationHistoryQuery>['locale']
         >),

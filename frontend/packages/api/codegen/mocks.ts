@@ -43,6 +43,7 @@ export {
     fakeCreateSessionStatus201,
     fakeCreateSessionStatus401,
     fakeCreateSessionStatus422,
+    fakeEmployeeOccupancySummary,
     fakeErrorResponse,
     fakeEventAvailability,
     fakeEventCatalogFilters,
@@ -56,6 +57,31 @@ export {
     fakeEventUnpublished,
     fakeEventVenueView,
     fakeEventView,
+    fakeExportAdminParticipantsPath,
+    fakeExportAdminParticipantsQuery,
+    fakeExportAdminParticipantsStatus200,
+    fakeExportAdminParticipantsStatus401,
+    fakeExportAdminParticipantsStatus403,
+    fakeExportAdminParticipantsStatus404,
+    fakeExportAdminParticipantsStatus409,
+    fakeExportAdminParticipantsStatus422,
+    fakeExportAdminParticipantsStatus429,
+    fakeExportAdminParticipantsStatus503,
+    fakeExportOrganizerParticipantsPath,
+    fakeExportOrganizerParticipantsQuery,
+    fakeExportOrganizerParticipantsStatus200,
+    fakeExportOrganizerParticipantsStatus401,
+    fakeExportOrganizerParticipantsStatus403,
+    fakeExportOrganizerParticipantsStatus404,
+    fakeExportOrganizerParticipantsStatus409,
+    fakeExportOrganizerParticipantsStatus422,
+    fakeExportOrganizerParticipantsStatus429,
+    fakeExportOrganizerParticipantsStatus503,
+    fakeGetEmployeeOccupancySummaryPath,
+    fakeGetEmployeeOccupancySummaryStatus200,
+    fakeGetEmployeeOccupancySummaryStatus401,
+    fakeGetEmployeeOccupancySummaryStatus403,
+    fakeGetEmployeeOccupancySummaryStatus404,
     fakeGetEventPath,
     fakeGetEventStatus200,
     fakeGetEventStatus401,
@@ -168,6 +194,14 @@ export {
     fakeRevokeSessionStatus401,
 } from './faker'
 export type { FactoryOptions as Options } from '../factory-options'
+import { fakeGetEmployeeOccupancySummaryPath } from './faker'
+export function fakeGetEmployeeOccupancySummaryRequest(options: FactoryOptions = {}) {
+    return { path: fakeGetEmployeeOccupancySummaryPath(options) }
+}
+export { fakeGetEmployeeOccupancySummaryStatus200 as fakeGetEmployeeOccupancySummaryResponse200 } from './faker'
+export { fakeGetEmployeeOccupancySummaryStatus401 as fakeGetEmployeeOccupancySummaryResponse401 } from './faker'
+export { fakeGetEmployeeOccupancySummaryStatus403 as fakeGetEmployeeOccupancySummaryResponse403 } from './faker'
+export { fakeGetEmployeeOccupancySummaryStatus404 as fakeGetEmployeeOccupancySummaryResponse404 } from './faker'
 import { fakeListEventsPath, fakeListEventsQuery } from './faker'
 export function fakeListEventsRequest(options: FactoryOptions = {}) {
     return { path: fakeListEventsPath(options), query: fakeListEventsQuery(options) }
@@ -243,6 +277,36 @@ export { fakeListAdminParticipantsStatus401 as fakeListAdminParticipantsResponse
 export { fakeListAdminParticipantsStatus403 as fakeListAdminParticipantsResponse403 } from './faker'
 export { fakeListAdminParticipantsStatus404 as fakeListAdminParticipantsResponse404 } from './faker'
 export { fakeListAdminParticipantsStatus422 as fakeListAdminParticipantsResponse422 } from './faker'
+import { fakeExportOrganizerParticipantsPath, fakeExportOrganizerParticipantsQuery } from './faker'
+export function fakeExportOrganizerParticipantsRequest(options: FactoryOptions = {}) {
+    return {
+        path: fakeExportOrganizerParticipantsPath(options),
+        query: fakeExportOrganizerParticipantsQuery(options),
+    }
+}
+export { fakeExportOrganizerParticipantsStatus200 as fakeExportOrganizerParticipantsResponse200 } from './faker'
+export { fakeExportOrganizerParticipantsStatus401 as fakeExportOrganizerParticipantsResponse401 } from './faker'
+export { fakeExportOrganizerParticipantsStatus403 as fakeExportOrganizerParticipantsResponse403 } from './faker'
+export { fakeExportOrganizerParticipantsStatus404 as fakeExportOrganizerParticipantsResponse404 } from './faker'
+export { fakeExportOrganizerParticipantsStatus409 as fakeExportOrganizerParticipantsResponse409 } from './faker'
+export { fakeExportOrganizerParticipantsStatus422 as fakeExportOrganizerParticipantsResponse422 } from './faker'
+export { fakeExportOrganizerParticipantsStatus429 as fakeExportOrganizerParticipantsResponse429 } from './faker'
+export { fakeExportOrganizerParticipantsStatus503 as fakeExportOrganizerParticipantsResponse503 } from './faker'
+import { fakeExportAdminParticipantsPath, fakeExportAdminParticipantsQuery } from './faker'
+export function fakeExportAdminParticipantsRequest(options: FactoryOptions = {}) {
+    return {
+        path: fakeExportAdminParticipantsPath(options),
+        query: fakeExportAdminParticipantsQuery(options),
+    }
+}
+export { fakeExportAdminParticipantsStatus200 as fakeExportAdminParticipantsResponse200 } from './faker'
+export { fakeExportAdminParticipantsStatus401 as fakeExportAdminParticipantsResponse401 } from './faker'
+export { fakeExportAdminParticipantsStatus403 as fakeExportAdminParticipantsResponse403 } from './faker'
+export { fakeExportAdminParticipantsStatus404 as fakeExportAdminParticipantsResponse404 } from './faker'
+export { fakeExportAdminParticipantsStatus409 as fakeExportAdminParticipantsResponse409 } from './faker'
+export { fakeExportAdminParticipantsStatus422 as fakeExportAdminParticipantsResponse422 } from './faker'
+export { fakeExportAdminParticipantsStatus429 as fakeExportAdminParticipantsResponse429 } from './faker'
+export { fakeExportAdminParticipantsStatus503 as fakeExportAdminParticipantsResponse503 } from './faker'
 import { fakeGetRegistrationHistoryPath, fakeGetRegistrationHistoryQuery } from './faker'
 export function fakeGetRegistrationHistoryRequest(options: FactoryOptions = {}) {
     return {

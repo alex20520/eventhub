@@ -66,6 +66,7 @@ export type {
     CreateSessionStatus401,
     CreateSessionStatus422,
 } from './CreateSession'
+export type { EmployeeOccupancySummary } from './EmployeeOccupancySummary'
 export type { ErrorResponse } from './ErrorResponse'
 export type { EventAvailability } from './EventAvailability'
 export type { EventCatalogFilters } from './EventCatalogFilters'
@@ -79,6 +80,52 @@ export type { EventSpeakerView } from './EventSpeakerView'
 export type { EventUnpublished } from './EventUnpublished'
 export type { EventVenueView } from './EventVenueView'
 export type { EventView } from './EventView'
+export type {
+    ExportAdminParticipantsOptions,
+    ExportAdminParticipantsPath,
+    ExportAdminParticipantsQuery,
+    ExportAdminParticipantsResponse,
+    ExportAdminParticipantsResponses,
+    ExportAdminParticipantsStatus200,
+    ExportAdminParticipantsStatus200Headers,
+    ExportAdminParticipantsStatus401,
+    ExportAdminParticipantsStatus403,
+    ExportAdminParticipantsStatus404,
+    ExportAdminParticipantsStatus409,
+    ExportAdminParticipantsStatus422,
+    ExportAdminParticipantsStatus429,
+    ExportAdminParticipantsStatus503,
+} from './ExportAdminParticipants'
+export type {
+    ExportOrganizerParticipantsOptions,
+    ExportOrganizerParticipantsPath,
+    ExportOrganizerParticipantsQuery,
+    ExportOrganizerParticipantsResponse,
+    ExportOrganizerParticipantsResponses,
+    ExportOrganizerParticipantsStatus200,
+    ExportOrganizerParticipantsStatus200Headers,
+    ExportOrganizerParticipantsStatus401,
+    ExportOrganizerParticipantsStatus403,
+    ExportOrganizerParticipantsStatus404,
+    ExportOrganizerParticipantsStatus409,
+    ExportOrganizerParticipantsStatus422,
+    ExportOrganizerParticipantsStatus429,
+    ExportOrganizerParticipantsStatus503,
+} from './ExportOrganizerParticipants'
+export type {
+    GetEmployeeOccupancySummaryOptions,
+    GetEmployeeOccupancySummaryPath,
+    GetEmployeeOccupancySummaryResponse,
+    GetEmployeeOccupancySummaryResponses,
+    GetEmployeeOccupancySummaryStatus200,
+    GetEmployeeOccupancySummaryStatus200Headers,
+    GetEmployeeOccupancySummaryStatus401,
+    GetEmployeeOccupancySummaryStatus401Headers,
+    GetEmployeeOccupancySummaryStatus403,
+    GetEmployeeOccupancySummaryStatus403Headers,
+    GetEmployeeOccupancySummaryStatus404,
+    GetEmployeeOccupancySummaryStatus404Headers,
+} from './GetEmployeeOccupancySummary'
 export type {
     GetEventOptions,
     GetEventPath,

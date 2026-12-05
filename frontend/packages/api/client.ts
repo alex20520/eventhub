@@ -23,6 +23,7 @@ export interface RequestOptions extends Config {
     body?: unknown
     contentType?: { request?: string; response?: string }
     method: string
+    parseAs?: 'blob'
     path?: Record<string, unknown>
     query?: Record<string, unknown>
     security?: { scheme: string; type: 'http' }[]
@@ -180,6 +181,7 @@ export function createClient(override: Config = {}): Client {
             contentType: _contentType,
             fetch = globalThis.fetch,
             headers,
+            parseAs,
             path,
             query,
             security: _security,
@@ -204,7 +206,8 @@ export function createClient(override: Config = {}): Client {
                 body: body === undefined ? undefined : JSON.stringify(body),
                 headers: mergedHeaders,
             })
-            const payload = await responsePayload(response)
+            const payload =
+                response.ok && parseAs === 'blob' ? response.body : await responsePayload(response)
 
             if (!response.ok) {
                 const configuredValidator = validator?.error

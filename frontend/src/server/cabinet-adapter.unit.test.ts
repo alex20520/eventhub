@@ -9,12 +9,14 @@ import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CABINET_PAGE_SIZE } from '#/constants/cabinet'
+import { cancelRegistrationAction } from '#/modules/registration/cancellation/action'
 import { getParticipantCabinet } from '#/server/cabinet-adapter'
 import { participantSessionCookie } from '#/server/participant-session'
-import { cancelRegistrationAction } from '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions'
 import { GET as readEvents } from '@/api/participant/cabinet-events/route'
 import { GET as readEventRegistration } from '@/api/participant/event-registrations/[groupId]/route'
 import { GET as readOwnEvent } from '@/api/participant/events/[eventId]/registration/route'
+import { GET as readEmployeeSummary } from '@/api/participant/management-events/[eventId]/occupancy-summary/route'
+import { GET as exportParticipants } from '@/api/participant/management-events/[eventId]/participants/export/route'
 import { GET as readParticipants } from '@/api/participant/management-events/[eventId]/participants/route'
 import { GET as readCheckout } from '@/api/participant/registration-groups/[groupId]/checkout/route'
 import { GET as readPaymentStatus } from '@/api/participant/registration-groups/[groupId]/payment-status/route'
@@ -267,6 +269,154 @@ function apiError(
 describe('Серверный адаптер кабинета', () => {
     afterEach(() => vi.restoreAllMocks())
 
+    it('обновление сводки проверяет владельца и делает ровно один GET SDK с no-store', async () => {
+        const summary = {
+            eventId: 'event-42',
+            capacity: 2,
+            confirmedSeats: 2,
+            heldSeats: 1,
+            occupiedSeats: 3,
+            availableSeats: 0,
+            capacityConflict: true,
+            calculatedAt: '2026-12-05T12:00:00Z',
+        }
+        mockBackend(Response.json(summary))
+        const response = await readEmployeeSummary(makeRequest(), {
+            params: Promise.resolve({ eventId: 'event-42' }),
+        })
+        expect(response.status).toBe(200)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        await expect(response.json()).resolves.toStrictEqual(summary)
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([
+            sessionUrl,
+            'http://backend.example.test/api/v1/events/event-42/occupancy-summary',
+        ])
+
+        for (const [, init] of vi.mocked(fetch).mock.calls) {
+            expect(init).toMatchObject({ method: 'GET', cache: 'no-store', credentials: 'omit' })
+            expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${token}`)
+        }
+    })
+
+    it.each([
+        [401, 'unauthorized', 'unauthorized'],
+        [403, 'feature_access_denied', 'feature_access_denied'],
+        [404, 'feature_not_available', 'feature_not_available'],
+        [404, 'event_not_found', 'event_not_found'],
+        [503, 'unavailable', 'cabinet_unavailable'],
+    ] as const)(
+        'обновление сводки сохраняет безопасную причину %s %s',
+        async (status, code, expectedCode) => {
+            mockBackend(apiError(code, status))
+            const response = await readEmployeeSummary(makeRequest(), {
+                params: Promise.resolve({ eventId: 'event-42' }),
+            })
+            expect(response.status).toBe(status === 503 ? 502 : status)
+            expect(response.headers.get('cache-control')).toBe('no-store')
+            await expect(response.json()).resolves.toMatchObject({ error: { code: expectedCode } })
+            expect(fetch).toHaveBeenCalledTimes(2)
+        },
+    )
+
+    it('обновление сводки отклоняет прежнего владельца до бизнес-чтения', async () => {
+        vi.mocked(fetch).mockResolvedValue(
+            Response.json({ ...identity, user: { ...identity.user, id: otherOwnerUserId } }),
+        )
+        const response = await readEmployeeSummary(makeRequest(), {
+            params: Promise.resolve({ eventId: 'event-42' }),
+        })
+        expect(response.status).toBe(409)
+        await expect(response.json()).resolves.toStrictEqual({
+            error: { code: 'session_context_changed' },
+        })
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([sessionUrl])
+    })
+
+    it('читает сводку через generated SDK с общей сессией администратора-сотрудника без роли организатора', async () => {
+        const summary = {
+            eventId: 'event-42',
+            capacity: 10,
+            confirmedSeats: 2,
+            heldSeats: 1,
+            occupiedSeats: 3,
+            availableSeats: 7,
+            capacityConflict: false,
+            calculatedAt: '2026-12-05T12:00:00Z',
+        }
+        vi.mocked(fetch).mockImplementation(async (input) =>
+            Response.json(
+                input === sessionUrl
+                    ? {
+                          ...identity,
+                          user: { ...identity.user, roles: ['ROLE_ADMIN', 'ROLE_EMPLOYEE'] },
+                      }
+                    : summary,
+            ),
+        )
+        const cabinet = await getParticipantCabinet()
+        const result = await cabinet.getEmployeeOccupancySummary('event-42')
+        expect(result.data).toStrictEqual(summary)
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([
+            sessionUrl,
+            'http://backend.example.test/api/v1/events/event-42/occupancy-summary',
+        ])
+
+        for (const [, init] of vi.mocked(fetch).mock.calls) {
+            expect(init).toMatchObject({
+                cache: 'no-store',
+                credentials: 'omit',
+                redirect: 'error',
+            })
+            expect(new Headers(init?.headers).get('authorization')).toBe(
+                'Bearer server-component-token',
+            )
+        }
+    })
+
+    it.each(['admin', 'organizer'])(
+        'передаёт поток CSV %s без чтения тела и постраничных параметров',
+        async (scope) => {
+            const stream = new TransformStream<Uint8Array>()
+            const disposition = `attachment; filename="participants-${groupId}.csv"`
+            vi.mocked(fetch).mockImplementation(async (input) =>
+                input === sessionUrl
+                    ? Response.json(identity)
+                    : new Response(stream.readable, {
+                          headers: {
+                              'Content-Type': 'text/csv',
+                              'Content-Disposition': disposition,
+                              'Content-Length': '4',
+                              'X-Private': token,
+                          },
+                      }),
+            )
+            const request = new NextRequest(
+                `http://internal-next:3000/export?scope=${scope}&status=expired`,
+                { headers: makeRequest().headers },
+            )
+            const result = await exportParticipants(request, {
+                params: Promise.resolve({ eventId: '23' }),
+            })
+            expect(result.status).toBe(200)
+            expect(result.headers.get('content-disposition')).toBe(disposition)
+            expect(result.headers.get('x-export-bytes')).toBe('4')
+            expect(result.headers.get('content-length')).toBe('4')
+            expect(result.headers.has('x-private')).toBe(false)
+            expect(result.headers.get('cache-control')).toBe('no-store')
+            expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([
+                sessionUrl,
+                `http://backend.example.test/api/v1/${scope}/events/23/participants/export?status=expired`,
+            ])
+            const writer = stream.writable.getWriter()
+            const reading = result.arrayBuffer()
+            await writer.write(Uint8Array.from([0xc3, 0xa9, 13, 10]))
+            await writer.close()
+            expect(new Uint8Array(await reading)).toStrictEqual(
+                Uint8Array.from([0xc3, 0xa9, 13, 10]),
+            )
+        },
+    )
+
     it.each(['admin', 'organizer'])(
         'список участников %s использует фиксированный метод и сохраняет 404',
         async (scope) => {
@@ -307,6 +457,13 @@ describe('Серверный адаптер кабинета', () => {
         const headers = new Headers(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.headers)
         expect(headers.get('Authorization')).toBe('Bearer server-component-token')
         expect(headers.get('Idempotency-Key')).toBe(idempotencyKey)
+        const [url, options] = vi.mocked(fetch).mock.calls.at(-1)!
+        expect(url).toBe(
+            `http://backend.example.test/api/v1/registrations/${registrationId}/cancellation`,
+        )
+        expect(options?.method).toBe('POST')
+        expect(options?.body).toBeUndefined()
+        expect(options?.cache).toBe('no-store')
     })
 
     it('серверная отмена проверяет владельца до мутации', async () => {

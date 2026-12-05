@@ -16,6 +16,7 @@ export function normalizeFaker(source: string) {
     }
 
     const result = source
+        .replaceAll(/(:\s*)Blob(?=\s*[,){])/g, '$1ReadableStream<Uint8Array>')
         .replace('fakerEN as faker', 'fakerEN as defaultFaker')
         .replaceAll(
             /(?<!function )\b(fake\w+)\((?!options)/g,
@@ -220,10 +221,18 @@ async function normalizeSchemas(contract: ContractModel, outputDirectory: string
 
 export async function generateQueryFactories(contract: ContractModel, outputDirectory: string) {
     const operations = await Promise.all(
-        contract.operations.map(async (operation) => {
-            const name = pascalCase(operation.operationId)
-            return { operation, name, typeFile: await operationTypeFile(outputDirectory, name) }
-        }),
+        contract.operations
+            .filter(
+                (operation) =>
+                    !operation.responses.some(
+                        (response) =>
+                            response.csv && response.status >= 200 && response.status < 300,
+                    ),
+            )
+            .map(async (operation) => {
+                const name = pascalCase(operation.operationId)
+                return { operation, name, typeFile: await operationTypeFile(outputDirectory, name) }
+            }),
     )
     const hasQueries = operations.some(({ operation }) => operation.method === 'get')
     const hasMutations = operations.some(({ operation }) => operation.method !== 'get')

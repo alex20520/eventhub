@@ -7,6 +7,7 @@ import { pascalCase } from 'change-case'
 type MockHttpMethod = 'delete' | 'get' | 'patch' | 'post' | 'put'
 
 export interface MockRouteDefinition {
+    csv?: true
     factoryName?: string
     method: MockHttpMethod
     operationId: string
@@ -68,6 +69,7 @@ export function collectMockRoutes(contract: ContractModel, fakerExports: Readonl
 
         return [
             {
+                ...(response.csv ? { csv: true as const } : {}),
                 factoryName: expectedFactory,
                 method,
                 operationId: operation.operationId,
@@ -105,6 +107,7 @@ function renderRoute(route: MockRouteDefinition) {
         `method: '${route.method.toUpperCase()}'`,
         `pattern: /${routePattern(route.path)}/`,
         `operationId: '${route.operationId}'`,
+        ...(route.csv ? ['csv: true'] : []),
         ...(route.tag === undefined ? [] : [`tag: '${route.tag}'`]),
         ...(route.status === 200 ? [] : [`status: ${route.status}`]),
         ...(route.factoryName === undefined ? [] : [`create: ${route.factoryName}`]),
