@@ -18,6 +18,7 @@ import {
 } from '@/[locale]/(public)/(home)/_components/catalog-query'
 
 const dateDebounceMs = 600
+const searchDebounceMs = 350
 
 /**
  * Catalog filter state, its pending request and the URL synchronization. The toolbar only renders
@@ -27,7 +28,6 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
     const router = useRouter()
     const [pending, startTransition] = useTransition()
     const [values, setValues] = useState(() => catalogValues(search))
-    const [query, setQuery] = useState(values.query)
     const [requestedValues, setRequestedValues] = useState<CatalogValues | null>(null)
     const signature = JSON.stringify(search)
     const [previousSearch, setPreviousSearch] = useState(signature)
@@ -46,15 +46,11 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
         ) {
             setValues(next)
 
-            if (values.query !== next.query) {
-                setQuery(next.query)
-            }
-
             setRequestedValues(null)
         }
     }
 
-    function cancelDateUpdate() {
+    function cancelUpdate() {
         if (timer.current === null) {
             return
         }
@@ -63,10 +59,10 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
         timer.current = null
     }
 
-    useEffect(() => cancelDateUpdate, [])
+    useEffect(() => cancelUpdate, [])
     useEffect(() => {
         if (requestedValues === null) {
-            cancelDateUpdate()
+            cancelUpdate()
         }
     }, [signature, requestedValues])
 
@@ -74,7 +70,7 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
         values.date_from !== '' && values.date_to !== '' && values.date_from > values.date_to
 
     function apply(next: CatalogValues) {
-        cancelDateUpdate()
+        cancelUpdate()
 
         if (form.current && !form.current.checkValidity()) {
             return
@@ -104,7 +100,7 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
     function changeDate(name: 'date_from' | 'date_to', value: string) {
         const next = { ...values, [name]: value }
         setValues(next)
-        cancelDateUpdate()
+        cancelUpdate()
 
         // Calendar choices settle automatically; typed dates wait for blur or Enter.
         if (!typingDate.current) {
@@ -112,16 +108,17 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
         }
     }
 
-    function submitQuery() {
+    function changeQuery(query: string) {
         const next = { ...values, query }
         setValues(next)
-        apply(next)
+        cancelUpdate()
+        timer.current = setTimeout(() => apply(next), searchDebounceMs)
     }
 
     function dateKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
         if (/^\d$/.test(event.key) || event.key === 'Backspace' || event.key === 'Delete') {
             typingDate.current = true
-            cancelDateUpdate()
+            cancelUpdate()
         }
 
         if (event.key === 'Enter') {
@@ -147,9 +144,8 @@ export function useCatalogFilters(locale: Locale, search: CatalogSearch) {
         ),
         invalidRange,
         pending,
-        query,
-        setQuery,
-        submitQuery,
+        changeQuery,
+        submitQuery: () => apply(values),
         values,
     }
 }

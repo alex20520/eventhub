@@ -7,6 +7,8 @@ import type { CatalogSearch } from '@/[locale]/(public)/(home)/_components/catal
 
 import { Button } from '@repo/core/button'
 import { Input } from '@repo/core/input'
+import { TypographyPreset } from '@repo/core/typography'
+import { typographyPresetVariants } from '@repo/core/typography/preset-variants'
 import { LoaderCircleIcon, SearchIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
@@ -48,8 +50,7 @@ export function CatalogToolbar({
         hasUnappliedChanges,
         invalidRange,
         pending,
-        query,
-        setQuery,
+        changeQuery,
         submitQuery,
         values,
     } = useCatalogFilters(locale, search)
@@ -64,7 +65,7 @@ export function CatalogToolbar({
                 role="search"
                 aria-busy={pending}
                 className={`
-                    relative z-2 mb-8 rounded-md border border-border bg-card p-3
+                    relative z-2 mb-4 rounded-md border border-border bg-card p-3
                     md:rounded-lg md:p-4.5 md:shadow-sm
                 `}
                 onSubmit={(event) => {
@@ -85,9 +86,9 @@ export function CatalogToolbar({
                             name="query"
                             type="search"
                             placeholder={labels.searchPlaceholder}
-                            value={query}
+                            value={values.query}
                             disabled={!hydrated}
-                            onChange={(event) => setQuery(event.target.value)}
+                            onChange={(event) => changeQuery(event.target.value)}
                         />
                     </label>
                     <Button
@@ -105,9 +106,6 @@ export function CatalogToolbar({
                         onClick={() => setExpanded((value) => !value)}
                     >
                         <SlidersHorizontalIcon aria-hidden="true" className="size-4.5" />
-                    </Button>
-                    <Button disabled={!hydrated} type="submit">
-                        {labels.search}
                     </Button>
                 </div>
                 <div id="catalog-filter-fields" data-expanded={expanded} className={`
@@ -132,7 +130,14 @@ export function CatalogToolbar({
                         )
                     })}
                     <fieldset className="min-w-0">
-                        <legend className="mb-1 text-xs font-bold">{labels.dates}</legend>
+                        <legend
+                            className={typographyPresetVariants({
+                                preset: 'label',
+                                className: 'mb-1',
+                            })}
+                        >
+                            {labels.dates}
+                        </legend>
                         <div className="grid grid-cols-2 gap-2">
                             {(['date_from', 'date_to'] as const).map((name) => (
                                 <Input
@@ -156,9 +161,8 @@ export function CatalogToolbar({
                             ))}
                         </div>
                     </fieldset>
-                    <label className={`
-                        flex min-h-10 items-center gap-2 px-1 text-sm
-                        md:min-h-8
+                    <TypographyPreset as="label" preset="body" className={`
+                        flex min-h-11 items-center gap-2 px-1
                         min-[70.0625rem]:min-h-12
                     `}>
                         <input
@@ -173,16 +177,18 @@ export function CatalogToolbar({
                             }
                         />
                         {labels.availableOnly}
-                    </label>
+                    </TypographyPreset>
                 </div>
                 {invalidRange ? (
-                    <p
-                        className="mt-3 text-sm text-destructive"
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
+                        className="mt-3 text-destructive"
                         id="catalog-date-error"
                         role="alert"
                     >
                         {labels.invalidDates}
-                    </p>
+                    </TypographyPreset>
                 ) : null}
                 {pending ? (
                     <>
@@ -219,9 +225,9 @@ export function CatalogToolbar({
                 className="relative mb-5 flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
                 data-catalog-results-toolbar=""
             >
-                <p className="text-sm text-muted-foreground">
+                <TypographyPreset as="p" preset="body" className="text-muted-foreground">
                     {labels.found}: {totalItems}
-                </p>
+                </TypographyPreset>
                 <CatalogShare
                     key={signature}
                     locale={locale}

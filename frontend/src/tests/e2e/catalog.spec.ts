@@ -97,7 +97,7 @@ test.describe('переключение языка в каталоге', () => {
 
 test('экран загрузки мероприятия использует язык страницы при переходе', async ({ page }) => {
     await page.goto('/en?query=slow')
-    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeEnabled()
+    await expect(page.getByRole('searchbox')).toBeEnabled()
     await page.getByRole('link', { name: 'English event', exact: true }).click()
     await expect(page.getByRole('status')).toHaveText('Loading event…', { useInnerText: true })
     await expect(page.getByRole('status').locator(':scope > div').first()).toHaveCSS(
@@ -358,8 +358,6 @@ for (const [locale, theme] of [
             const geometry = await form.evaluate((element) => {
                 const row = element.querySelector('[data-catalog-search-row]')!
                 const filters = element.querySelector('#catalog-filter-fields')!
-                const input = element.querySelector('#catalog-search')!
-                const button = row.querySelector('[type="submit"]')!
                 const sharing = document.querySelector('[data-catalog-results-toolbar]')!
                 return {
                     shareBelowFilters:
@@ -369,10 +367,7 @@ for (const [locale, theme] of [
                     separateRows:
                         filters.getBoundingClientRect().top >=
                         row.getBoundingClientRect().bottom + 14,
-                    alignedSearch:
-                        Math.abs(
-                            input.getBoundingClientRect().top - button.getBoundingClientRect().top,
-                        ) < 1,
+                    submitButton: row.querySelector('[type="submit"]') !== null,
                     columns: getComputedStyle(filters).gridTemplateColumns.split(' ').length,
                     border: getComputedStyle(filters).borderTopWidth,
                     overflow: document.documentElement.scrollWidth > window.innerWidth,
@@ -382,7 +377,7 @@ for (const [locale, theme] of [
             expect(geometry).toMatchObject({
                 separateRows: true,
                 shareBelowFilters: true,
-                alignedSearch: true,
+                submitButton: false,
                 columns: width < 768 ? 1 : desktopColumns,
                 border: '1px',
                 overflow: false,
@@ -407,10 +402,10 @@ test('поиск и фильтры афиши: отправка и очистк�
     const toggle = page.getByRole('button', { name: 'Filters', exact: true })
     await toggle.click()
     await page.getByRole('searchbox').fill('event')
+    await expect(page).toHaveURL(/query=event/)
     await page.getByLabel('From date', { exact: true }).fill('2026-12-01')
     await page.getByLabel('To date', { exact: true }).fill('2026-12-31')
     await page.getByRole('checkbox').check()
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(page).toHaveURL(
         (url) =>
             url.searchParams.get('query') === 'event' &&
@@ -436,7 +431,6 @@ test('поиск и фильтры афиши: отправка и очистк�
     await page.getByRole('checkbox').uncheck()
     await page.locator('#catalog-city').selectOption('')
     await page.locator('#catalog-topic').selectOption('')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(page).not.toHaveURL(/date_from|date_to|available_only|city=|topic=/)
 })
 
@@ -451,7 +445,7 @@ test('фильтры применяются без перезагрузки, с�
     await page.getByRole('searchbox').fill('empty')
     await page.locator('#catalog-city').selectOption('moscow')
     await expect(page).toHaveURL(/city=moscow/)
-    expect(new URL(page.url()).searchParams.has('query')).toBe(false)
+    expect(new URL(page.url()).searchParams.get('query')).toBe('empty')
     expect(new URL(page.url()).searchParams.has('page')).toBe(false)
     expect(new URL(page.url()).searchParams.get('page_size')).toBe('5')
     expect(new URL(page.url()).searchParams.getAll('tag')).toEqual(['one', 'two'])
@@ -730,9 +724,9 @@ test('классификация мероприятий: подписи API, к�
                 }
             })
         expect(metadata).toStrictEqual({
-            size: '12px',
+            size: '14px',
             color: theme === 'light' ? 'rgb(85, 87, 79)' : 'rgb(194, 192, 182)',
-            gap: '7px',
+            gap: '8px',
             display: 'flex',
         })
     }
@@ -745,7 +739,6 @@ test('классификация мероприятий: подписи API, к�
     await expect(page.locator('#catalog-city')).toHaveValue('unknown-code')
     await expect(page.locator('#catalog-city option:checked')).toHaveText('unknown-code')
     await page.locator('#catalog-city').selectOption('moscow')
-    await page.getByRole('button', { name: 'Search', exact: true }).click()
     await expect(page).toHaveURL(/city=moscow/)
     expect(new URL(page.url()).searchParams.get('city')).toBe('moscow')
     expect(new URL(page.url()).searchParams.get('query')).toBe('empty')
@@ -784,11 +777,11 @@ test('классификация мероприятий: подписи API, к�
                     }
                 })
             expect(badge).toStrictEqual({
-                size: '11px',
-                weight: '800',
-                lineHeight: '14.85px',
+                size: '14px',
+                weight: '700',
+                lineHeight: '20px',
                 minHeight: '26px',
-                padding: '4px 9px',
+                padding: '4px 10px',
                 background: [32, 33, 29, 255],
                 color: 'rgb(255, 253, 248)',
             })
@@ -1067,6 +1060,35 @@ test('из каталога гость проходит вход и сохран
     await expect(page).toHaveURL(/\/en\/events\/catalog-one\/registration\?mode=group$/)
 })
 
+test('интервал пагинации афиши одинаков для карточек и пустой дальней страницы', async ({
+    page,
+}) => {
+    for (const path of [
+        '/en?query=workshop&topic=frontend&date_from=2026-12-11&page_size=1',
+        '/en?query=workshop&topic=frontend&date_from=2026-12-11&page_size=1&page=100',
+    ]) {
+        await page.goto(path)
+        const pagination = page.locator('[data-slot="pagination"]')
+        await expect(pagination).toBeVisible()
+
+        for (const width of [390, 767, 768, 1280]) {
+            await page.setViewportSize({ width, height: 900 })
+            await expect
+                .poll(async () =>
+                    pagination.evaluate(
+                        (element) =>
+                            element.getBoundingClientRect().top -
+                            element.previousElementSibling!.getBoundingClientRect().bottom,
+                    ),
+                )
+                .toBe(width < 768 ? 16 : 32)
+        }
+    }
+
+    await page.goto('/en')
+    await expect(page.locator('[data-slot="pagination"]')).toHaveCount(0)
+})
+
 test('страницы подборки сохраняют фильтры, новое условие сбрасывает номер', async ({ page }) => {
     await page.goto('/en?query=workshop&topic=frontend&date_from=2026-12-11&page_size=1&page=100')
     await page.getByRole('link', { name: 'Previous page' }).click()
@@ -1193,12 +1215,10 @@ test.describe('серверная подборка', () => {
             page.getByText(getMessages('en').registration.javascriptRequired),
         ).toBeVisible()
         await expect(
-            page
-                .getByRole('main')
-                .getByRole('status', {
-                    name: getMessages('en').auth.checkingSession,
-                    includeHidden: true,
-                }),
+            page.getByRole('main').getByRole('status', {
+                name: getMessages('en').auth.checkingSession,
+                includeHidden: true,
+            }),
         ).not.toBeVisible()
     })
 })
