@@ -139,6 +139,17 @@ if (!$organizerUser) {
     throw new RuntimeException('Organizer bootstrap is missing. Run migrations before seed.');
 }
 
+// На новом стенде базовые события остаются предстоящими даже после исходных демонстрационных дат.
+$futureStart = static function (string $original, string $timezone, int $days): DateTimeImmutable {
+    $originalDate = new DateTimeImmutable($original);
+    $relative = (new DateTimeImmutable('today', new DateTimeZone($timezone)))
+        ->modify("+$days days")->setTime((int) $originalDate->format('H'), 0);
+    return max($originalDate, $relative);
+};
+$freeStart = $futureStart('2026-12-15T18:00:00+03:00', 'Europe/Moscow', 1);
+$paidStart = $futureStart('2027-01-20T12:00:00+10:00', 'Asia/Vladivostok', 2);
+$draftStart = $futureStart('2027-02-10T13:00:00+02:00', 'Europe/Kaliningrad', 3);
+
 // Free event: full RU content, partial EN translation (title only).
 $demoId = $ensureElement($eventsId, 'eventhub-demo', [
     'CODE' => 'frontend-meetup', 'ACTIVE' => 'Y', 'NAME' => 'Фронтенд-митап',
@@ -147,8 +158,8 @@ $demoId = $ensureElement($eventsId, 'eventhub-demo', [
     'DETAIL_TEXT' => 'Тестовое мероприятие EventHub. Контент редактируется в Битриксе.',
     'DETAIL_TEXT_TYPE' => 'text',
     'PROPERTY_VALUES' => [
-        'STARTS_AT' => '2026-12-15T18:00:00+03:00',
-        'ENDS_AT' => '2026-12-15T21:00:00+03:00',
+        'STARTS_AT' => $freeStart->format(DateTimeInterface::RFC3339),
+        'ENDS_AT' => $freeStart->modify('+3 hours')->format(DateTimeInterface::RFC3339),
         'TIMEZONE' => 'Europe/Moscow',
         'CAPACITY' => 100,
         'FORMAT' => $enumValue($eventProperty('FORMAT'), 'offline'),
@@ -160,7 +171,7 @@ $demoId = $ensureElement($eventsId, 'eventhub-demo', [
         'TITLE_EN_INHERIT' => 'N',
         'PREVIEW_TEXT_EN' => 'Practical accessibility and frontend development.',
         'PREVIEW_TEXT_EN_INHERIT' => 'N',
-        'PROGRAMME_ITEMS' => $programme('2026-12-15T18:00:00+03:00', 'Доступность интерфейсов', 'Практический разбор интерфейсов с экспертами.', 'Interface accessibility'),
+        'PROGRAMME_ITEMS' => $programme($freeStart->format(DateTimeInterface::RFC3339), 'Доступность интерфейсов', 'Практический разбор интерфейсов с экспертами.', 'Interface accessibility'),
         'VENUE' => $moscowId,
         'SPEAKERS' => [$annaId],
     ],
@@ -174,8 +185,8 @@ $paidId = $ensureElement($eventsId, 'eventhub-paid', [
     'DETAIL_TEXT' => 'Платный тестовый конгресс EventHub с другой ценой и часовым поясом.',
     'DETAIL_TEXT_TYPE' => 'text',
     'PROPERTY_VALUES' => [
-        'STARTS_AT' => '2027-01-20T12:00:00+10:00',
-        'ENDS_AT' => '2027-01-20T18:00:00+10:00',
+        'STARTS_AT' => $paidStart->format(DateTimeInterface::RFC3339),
+        'ENDS_AT' => $paidStart->modify('+6 hours')->format(DateTimeInterface::RFC3339),
         'TIMEZONE' => 'Asia/Vladivostok',
         'CAPACITY' => 40,
         'FORMAT' => $enumValue($eventProperty('FORMAT'), 'hybrid'),
@@ -192,7 +203,7 @@ $paidId = $ensureElement($eventsId, 'eventhub-paid', [
         'PREVIEW_TEXT_EN_INHERIT' => 'N',
         'DESCRIPTION_EN' => 'Paid test conference of EventHub with a different price and timezone.',
         'DESCRIPTION_EN_INHERIT' => 'N',
-        'PROGRAMME_ITEMS' => $programme('2027-01-20T12:00:00+10:00', 'Распределённые системы', 'Архитектура, отказоустойчивость и работа с PostgreSQL.', 'Distributed systems'),
+        'PROGRAMME_ITEMS' => $programme($paidStart->format(DateTimeInterface::RFC3339), 'Распределённые системы', 'Архитектура, отказоустойчивость и работа с PostgreSQL.', 'Distributed systems'),
         'VENUE' => $vladivostokId,
         'SPEAKERS' => [$dmitryId, $annaId],
     ],
@@ -206,17 +217,43 @@ $unpublishedId = $ensureElement($eventsId, 'eventhub-unpublished', [
     'DETAIL_TEXT' => 'Снятое с публикации тестовое мероприятие EventHub.',
     'DETAIL_TEXT_TYPE' => 'text',
     'PROPERTY_VALUES' => [
-        'STARTS_AT' => '2027-02-10T13:00:00+02:00',
-        'ENDS_AT' => '2027-02-10T16:00:00+02:00',
+        'STARTS_AT' => $draftStart->format(DateTimeInterface::RFC3339),
+        'ENDS_AT' => $draftStart->modify('+3 hours')->format(DateTimeInterface::RFC3339),
         'TIMEZONE' => 'Europe/Kaliningrad',
         'CAPACITY' => 30,
         'FORMAT' => $enumValue($eventProperty('FORMAT'), 'offline'),
         'CITY_CODE' => $enumValue($eventProperty('CITY_CODE'), 'kaliningrad'),
         'TOPIC_CODE' => $enumValue($eventProperty('TOPIC_CODE'), 'design'),
-        'PROGRAMME_ITEMS' => $programme('2027-02-10T13:00:00+02:00', 'Проверка гипотез', 'Совместная работа над продуктовым прототипом.', null),
+        'PROGRAMME_ITEMS' => $programme($draftStart->format(DateTimeInterface::RFC3339), 'Проверка гипотез', 'Совместная работа над продуктовым прототипом.', null),
         'SPEAKERS' => [$annaId],
     ],
 ]);
+
+$catalog = in_array('--catalog', $argv, true);
+if ($catalog || in_array('--demo', $argv, true)) {
+    $start = new DateTimeImmutable('+30 days', new DateTimeZone('Europe/Moscow'));
+    $loadId = $ensureElement($eventsId, 'eventhub-demo-load', [
+        'CODE' => 'demo-load', 'ACTIVE' => 'Y', 'NAME' => 'Демо-конференция на 800 мест',
+        'PREVIEW_TEXT' => 'Конференция о доступных и быстрых веб-интерфейсах.',
+        'DETAIL_TEXT' => 'Разберём нагрузку в день открытия регистрации и работу интерфейса при большом потоке посетителей.',
+        'PROPERTY_VALUES' => [
+            'STARTS_AT' => $start->format(DateTimeInterface::RFC3339),
+            'ENDS_AT' => $start->modify('+3 hours')->format(DateTimeInterface::RFC3339),
+            'TIMEZONE' => 'Europe/Moscow', 'CAPACITY' => 800,
+            'FORMAT' => $enumValue($eventProperty('FORMAT'), 'offline'),
+            'CITY_CODE' => $enumValue($eventProperty('CITY_CODE'), 'moscow'),
+            'TOPIC_CODE' => $enumValue($eventProperty('TOPIC_CODE'), 'frontend'),
+            'ORGANIZER_ID' => (int) $organizerUser['ID'],
+            'PROGRAMME_ITEMS' => $programme($start->format(DateTimeInterface::RFC3339), 'Интерфейс под нагрузкой', 'Измеряем время отклика и разбираем узкие места.', 'Interfaces under load'),
+            'VENUE' => $moscowId, 'SPEAKERS' => [$annaId],
+        ],
+    ]);
+    echo 'DEMO_EVENT_ID='.$loadId."\n";
+}
+
+if ($catalog) {
+    require __DIR__.'/seed-catalog.php';
+}
 
 echo 'Bitrix seed: events='.$demoId.','.$paidId.','.$unpublishedId
     .' speakers='.$annaId.','.$dmitryId.' venues='.$moscowId.','.$vladivostokId."\n";

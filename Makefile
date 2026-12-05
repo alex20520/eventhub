@@ -13,6 +13,16 @@ APP_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.app.yml
 help:
 	@awk '/^## / {description = substr($$0, 4); next} /^[[:alnum:]_.-]+:/ {if (description != "") {split($$0, parts, ":"); printf "  %-22s %s\n", parts[1], description} description = ""}' $(firstword $(MAKEFILE_LIST))
 
+.PHONY: demo-seed demo-events
+## Создать в Битриксе подборку из 22 мероприятий и импортировать её в Symfony.
+demo-events:
+	$(APP_COMPOSE) exec -T bitrix php /opt/eventhub/seed.php --catalog
+	$(APP_COMPOSE) exec -T api php bin/console app:events:sync
+
+## Наполнить локальный стенд после bootstrap ролями и данными для проверки нагрузки.
+demo-seed:
+	bash scripts/seed-demo.sh
+
 ## Проверить историю миграций и контент программы без БД; нужен образ после bootstrap.
 bitrix-test:
 	docker run --rm --entrypoint php -v "$(CURDIR)/bitrix:/project:ro" eventhub-bitrix-dev -d display_errors=1 /project/tests/migration-plan.php
