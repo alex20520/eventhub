@@ -1,11 +1,13 @@
+import type { MyRegistrationItem } from '@repo/api'
+import type { ReactNode } from 'react'
+
 import type { Locale } from '#/i18n/messages'
-import type { useCabinetCancellation } from '@/[locale]/(private)/cabinet/_components/use-cabinet-cancellation'
+import type { useCabinetCancellation } from '#/modules/registration/cancellation/use-cancellation'
 
 import { Button } from '@repo/core/button'
 
 import { getMessages } from '#/i18n/messages'
-import { cancellationAnnouncement } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-announcement'
-import { CabinetEvent } from '@/[locale]/(private)/cabinet/_components/cabinet-event'
+import { cancellationAnnouncement } from '#/modules/registration/cancellation/announcement'
 
 function rejectionReason(code: string, reason: string | undefined, locale: Locale) {
     const labels = getMessages(locale).cabinet
@@ -25,9 +27,11 @@ function rejectionReason(code: string, reason: string | undefined, locale: Local
 export function CabinetCancellationResult({
     locale,
     operation,
+    renderDetails,
 }: {
     locale: Locale
     operation: ReturnType<typeof useCabinetCancellation>
+    renderDetails?: (item: MyRegistrationItem) => ReactNode
 }) {
     const labels = getMessages(locale).cabinet
     const text = labels.cancellationResult
@@ -73,7 +77,7 @@ export function CabinetCancellationResult({
                             }[details.status]
                         }
                     </p>
-                    <CabinetEvent item={details} locale={locale} />
+                    {renderDetails?.(details)}
                 </>
             )}
             {state.status === 'submitting' ? null : (

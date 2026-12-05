@@ -58,7 +58,6 @@ async function GroupRoute({ params, searchParams }: GroupPageProps) {
             header={result.status !== 'ready' ? <CabinetPlaceHeader locale={locale} /> : undefined}
             retryServerReadOnFocus={result.status !== 'ready'}
             showNavigation={false}
-            showSignOut={false}
             showTitle={result.status !== 'ready'}
         >
             {result.status === 'ready' ? (

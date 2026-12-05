@@ -4,8 +4,8 @@ import type { ParticipantReadSession } from '#/modules/participant-session/parti
 import { zErrorResponse } from '@repo/api/schemas'
 
 import { parseDetail } from '#/modules/cabinet/detail'
-import { retryDeadline } from '#/modules/cabinet/retry-deadline'
 import { participantGet } from '#/modules/participant-session/participant-get'
+import { retryDeadline } from '#/modules/registration/cancellation/retry-deadline'
 
 export class CabinetRateLimitError extends Error {
     readonly retryAt: number | null

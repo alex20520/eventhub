@@ -9,10 +9,10 @@ import {
     cancellationOperationContextKey,
     participantOperationContextKey,
 } from '#/modules/participant-session/operation-context'
-import { createCabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-recovery'
+import { createCabinetCancellation } from '#/modules/registration/cancellation/recovery'
 
 vi.mock(
-    '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions',
+    '#/modules/registration/cancellation/action',
     async () => import('#/tests/mocks/cancel-registration-action'),
 )
 

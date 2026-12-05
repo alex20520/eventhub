@@ -6,15 +6,19 @@ import type {
 
 import type { Locale } from '#/i18n/messages'
 
-import { zCancelRegistrationResponse, zMyRegistrationResponse } from '@repo/api/schemas'
+import {
+    zCancelRegistrationResponse,
+    zMyRegistrationGroupResponse,
+    zMyRegistrationResponse,
+} from '@repo/api/schemas'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page as browserPage, userEvent } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
-import { financialStatusLabel } from '#/modules/registration/registration-status'
 import { eventPrice } from '#/modules/events/price'
 import { cancellationOperationContextKey } from '#/modules/participant-session/operation-context'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
+import { financialStatusLabel } from '#/modules/registration/registration-status'
 import { render, testSession } from '#/tests/participant-query-harness'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
@@ -508,6 +512,8 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
     }
 
     async function renderDetail(kind: 'group' | 'personal') {
+        // Первый клик Vitest фокусирует iframe; делаем это до подписки на обновление по фокусу.
+        window.focus()
         const final = accepted()
         const other = seat({
             registrationId: otherRegistrationId,
@@ -533,18 +539,21 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             if (kind === 'personal') {
                 return Response.json({ registration: selected })
             }
-            return Response.json({
-                group: {
-                    groupId,
-                    eventId: selected.eventId,
-                    event: selected.event,
-                    isGroupAuthor: true,
-                    amountMinor: 199_998,
-                    currency: 'RUB',
-                    holdExpiresAt: null,
-                    seats: [selected, other],
-                },
-            })
+            return Response.json(
+                zMyRegistrationGroupResponse.parse({
+                    group: {
+                        groupId,
+                        eventId: selected.eventId,
+                        event: selected.event,
+                        isGroupAuthor: true,
+                        registrationMode: 'group',
+                        amountMinor: 199_998,
+                        currency: 'RUB',
+                        holdExpiresAt: null,
+                        seats: [selected, other],
+                    },
+                }),
+            )
         })
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(
@@ -557,6 +566,15 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
             verifyReads: () => {
                 expect(fetchMock.mock.calls.filter(([url]) => url === detailPath)).toHaveLength(2)
                 expect(fetchMock.mock.calls.filter(([url]) => url === previewPath)).toHaveLength(1)
+                expect(
+                    fetchMock.mock.calls.filter(([, options]) => options.method === 'POST'),
+                ).toStrictEqual([
+                    [
+                        `/api/participant/registrations/${registrationId}/cancellation`,
+                        expect.objectContaining({ method: 'POST' }),
+                    ],
+                ])
+                expect(sessionStorage.getItem(cancellationOperationContextKey)).toBeNull()
             },
         }
     }
@@ -693,7 +711,8 @@ describe.each(['ru', 'en'] as const)('Окончательный результ�
         await confirm(screen)
         await expectAccepted(screen, locale)
         const record = await render(<CabinetPlace item={cancelledSeat(result)} locale={locale} />)
-        await expect.element(record.getByRole('region', { name: labels.place.refund }))
+        await expect
+            .element(record.getByRole('region', { name: labels.place.refund }))
             .toMatchTextContent(financialStatusLabel(status, getMessages(locale)))
     })
 

@@ -165,7 +165,7 @@ export default defineConfig({
                             ),
                         },
                         {
-                            find: '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions',
+                            find: '#/modules/registration/cancellation/action',
                             replacement: fileURLToPath(
                                 new URL(
                                     'src/tests/mocks/cancel-registration-action.ts',

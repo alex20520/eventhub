@@ -41,8 +41,8 @@ async function RegistrationCard({ params, searchParams }: Props) {
     ])
     const listPage = managementPage(search.listPage)
     const status = selectedStatus(search.status) ?? 'confirmed'
-    const page = 1
-    const path = registrationCardHref(locale, registrationId, listPage, status)
+    const page = managementPage(search.page)
+    const path = registrationCardHref(locale, registrationId, listPage, status, page)
     const result = await readCabinetRoute(
         locale,
         path,
@@ -63,6 +63,7 @@ async function RegistrationCard({ params, searchParams }: Props) {
             ownerUserId={result.ownerUserId}
             returnPath={path}
             title={labels.participant}
+            showNavigation={false}
             showTitle={false}
             recheckAccessOnRestore
         >

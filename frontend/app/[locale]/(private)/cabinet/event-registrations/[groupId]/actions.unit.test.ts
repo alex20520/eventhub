@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
 import { expect, it, vi } from 'vitest'
 
+import { cancelRegistrationAction } from '#/modules/registration/cancellation/action'
 import { cancelCabinetPlace } from '#/server/cabinet-handlers'
 import { hasActionOrigin } from '#/server/participant-http'
-
-import { cancelRegistrationAction } from './actions'
 
 vi.mock('#/server/participant-http', () => ({ hasActionOrigin: vi.fn() }))
 vi.mock('#/server/cabinet-handlers', () => ({ cancelCabinetPlace: vi.fn() }))

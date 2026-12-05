@@ -5,12 +5,16 @@ import type { Locale } from '#/i18n/messages'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { useParticipantSession } from '#/modules/participant-session/session-context'
-import { createCabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-recovery'
+import { createCabinetCancellation } from '#/modules/registration/cancellation/recovery'
 
-export function useCabinetCancellation(registrationId: string, locale: Locale) {
+export function useCabinetCancellation(
+    registrationId: string,
+    locale: Locale,
+    readRecovery?: Parameters<typeof createCabinetCancellation>[0]['readRecovery'],
+) {
     const session = useParticipantSession()
     const [operation] = useState(() =>
-        createCabinetCancellation({ registrationId, locale, session }),
+        createCabinetCancellation({ registrationId, locale, session, readRecovery }),
     )
     const snapshot = useSyncExternalStore(
         operation.subscribe,

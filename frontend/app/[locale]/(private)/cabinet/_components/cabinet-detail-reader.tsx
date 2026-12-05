@@ -14,6 +14,10 @@ import { getMessages } from '#/i18n/messages'
 import { CabinetRateLimitError, readCabinetDetail } from '#/modules/cabinet/read-cabinet-detail'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
+import {
+    hasPendingFinancialResult,
+    isPaymentResultPending,
+} from '#/modules/registration/financial-result'
 import { CabinetGroup } from '@/[locale]/(private)/cabinet/_components/cabinet-group'
 import { CabinetPlace } from '@/[locale]/(private)/cabinet/_components/cabinet-place'
 import { CabinetPlaceHeader } from '@/[locale]/(private)/cabinet/_components/cabinet-place-record'
@@ -263,27 +267,7 @@ function isPaymentProcessing(data: DetailData | null | undefined, paymentReturn?
     if (paymentReturn && isDetailAuthor(data) && payments.length === 0) {
         return seats.some((seat) => seat.status === 'pending_payment')
     }
-    return payments.some(
-        (payment) =>
-            payment.accountedAt === null &&
-            (['created', 'pending', 'succeeded', 'uncertain'].includes(payment.status) ||
-                payment.signedSuccessReceivedAt !== null),
-    )
-}
-
-function hasPendingFinancialResult(seats: ReturnType<typeof detailSeats>) {
-    return seats.some(
-        (seat) =>
-            seat.refund?.some(
-                (refund) => refund.status === 'reserved' || refund.status === 'uncertain',
-            ) ||
-            seat.financial?.status === 'refund_pending' ||
-            seat.financial?.status === 'awaiting_reconciliation' ||
-            seat.payment?.some(
-                (payment) =>
-                    payment.reviewStatus === 'open' || payment.reviewStatus === 'refund_pending',
-            ) === true,
-    )
+    return payments.some((payment) => isPaymentResultPending(payment))
 }
 
 function detailSeats(data: DetailData | null | undefined) {

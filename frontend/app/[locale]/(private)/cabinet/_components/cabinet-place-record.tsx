@@ -18,12 +18,12 @@ import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { cabinetEventFields } from '#/modules/cabinet/event-fields'
 import { eventPrice } from '#/modules/events/price'
+import { CancellationSnapshot } from '#/modules/registration/cancellation/snapshot'
 import { financialStatusLabel, seatStates } from '#/modules/registration/registration-status'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
 import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
-import { CabinetCancellationSnapshot } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-snapshot'
 import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
 
 export function CabinetPlaceHeader({ locale }: { locale: Locale }) {
@@ -175,7 +175,7 @@ export function CabinetPlaceRecord({
                     <div className="grid w-full max-w-2xl gap-4">
                         {financialDetails}
                         {item.cancellation && (
-                            <CabinetCancellationSnapshot
+                            <CancellationSnapshot
                                 cancellation={item.cancellation}
                                 locale={locale}
                             />

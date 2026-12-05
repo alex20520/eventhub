@@ -7,10 +7,10 @@ import { Card } from '@repo/core/card'
 
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
+import { CancellationSnapshot } from '#/modules/registration/cancellation/snapshot'
 import { financialStatusLabel, seatStates } from '#/modules/registration/registration-status'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
-import { CabinetCancellationSnapshot } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-snapshot'
 import { CabinetPlaceRecord } from '@/[locale]/(private)/cabinet/_components/cabinet-place-record'
 
 function StatePanel({
@@ -233,7 +233,7 @@ export function SeatReservationDetails({
                     <summary className="cursor-pointer rounded-sm py-1 font-semibold">
                         {labels.cabinet.cancellationSnapshot.detailsTitle}
                     </summary>
-                    <CabinetCancellationSnapshot
+                    <CancellationSnapshot
                         showHeading={false}
                         cancellation={item.cancellation}
                         locale={locale}

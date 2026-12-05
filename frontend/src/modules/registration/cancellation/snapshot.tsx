@@ -5,16 +5,16 @@ import type { Locale } from '#/i18n/messages'
 import { getMessages } from '#/i18n/messages'
 import { formatDateTime } from '#/utils/date'
 
-export function CabinetCancellationSnapshot({
-    compact = false,
-    showHeading = true,
+export function CancellationSnapshot({
     cancellation,
+    compact = false,
     locale,
+    showHeading = true,
 }: {
-    compact?: boolean
-    showHeading?: boolean
     cancellation: RegistrationCancellation
+    compact?: boolean
     locale: Locale
+    showHeading?: boolean
 }) {
     const text = getMessages(locale).cabinet.cancellationSnapshot
     const dates = [

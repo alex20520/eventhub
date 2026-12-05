@@ -166,7 +166,11 @@ it.each([
             .toMatchTextContent(expectedState)
 
         for (const alert of screen.getByRole('alert').elements()) {
-            await expect.element(alert).toHaveTextContent(labels.cabinet.refreshFailed)
+            await expect
+                .element(alert)
+                .toHaveTextContent(
+                    `${labels.cabinet.cancellationResult.accepted} ${labels.cabinet.refreshFailed}`,
+                )
         }
 
         await expect

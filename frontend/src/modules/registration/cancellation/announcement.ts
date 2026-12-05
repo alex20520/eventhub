@@ -1,5 +1,5 @@
 import type { Locale } from '#/i18n/messages'
-import type { useCabinetCancellation } from '@/[locale]/(private)/cabinet/_components/use-cabinet-cancellation'
+import type { useCabinetCancellation } from '#/modules/registration/cancellation/use-cancellation'
 
 import { getMessages } from '#/i18n/messages'
 

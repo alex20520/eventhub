@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react'
 
 import { Card } from '@repo/core/card'
+import { cn } from '@repo/core/cn'
 
 export function RegistrationRecordHeader({
     action,
     back,
+    eyebrow,
     identity,
     statuses,
     title,
 }: {
     action?: ReactNode
     back?: ReactNode
+    eyebrow?: ReactNode
     identity?: ReactNode
     statuses?: ReactNode
     title: string
@@ -23,6 +26,9 @@ export function RegistrationRecordHeader({
                 sm:flex-row
             `}>
                 <div className="grid min-w-0 gap-1.5">
+                    {eyebrow != null && (
+                        <p className="font-mono text-sm text-muted-foreground">{eyebrow}</p>
+                    )}
                     <h1 className="font-display text-3xl/tight">{title}</h1>
                     {identity != null ? (
                         <p className="text-sm text-muted-foreground">{identity}</p>
@@ -39,46 +45,64 @@ export function RegistrationRecordHeader({
 
 export function RegistrationRecordGrid({ children }: { children: ReactNode }) {
     return <div className={`
-            grid min-w-0 items-start gap-5
-            lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]
-        `}>{children}</div>
+        grid min-w-0 items-start gap-5
+        lg:grid-cols-2
+    `}>{children}</div>
 }
 
 export function RegistrationRecordDetails({
     children,
-    fields,
     compactFields = false,
+    emphasis = 'value',
+    fields,
+    stackFieldsOnMobile = false,
     title,
 }: {
     children?: ReactNode
     compactFields?: boolean
+    emphasis?: 'label' | 'value'
     fields: { key?: string; label: string; value: ReactNode }[]
+    stackFieldsOnMobile?: boolean
     title: string
 }) {
+    const fieldClassName = cn(
+        'grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-baseline gap-5',
+        stackFieldsOnMobile && `
+            grid-cols-1 gap-1 wrap-anywhere
+            sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-5
+        `,
+    )
+    const valueClassName = cn(
+        'min-w-0 text-sm',
+        !compactFields && !stackFieldsOnMobile && 'text-right',
+        !compactFields && stackFieldsOnMobile && `
+            text-left
+            sm:text-right
+        `,
+        emphasis === 'label' ? 'font-normal' : 'font-bold',
+    )
     return (
         <section aria-label={title} className="min-w-0">
-            <Card className={`
+            <Card className={cn(`
                 gap-5 p-5 shadow-none
                 sm:p-6
-            `}>
+            `, emphasis === 'label' && '[&_dt]:font-bold')}>
                 <h2 className="font-display text-xl">{title}</h2>
                 {fields.length > 0 && (
-                    <dl className={compactFields ? 'grid w-full max-w-xl gap-3' : 'grid gap-3'}>
+                    <dl
+                        className={cn(
+                            'grid gap-3',
+                            compactFields && 'w-full max-w-xl',
+                            stackFieldsOnMobile && `
+                                gap-5
+                                sm:gap-3
+                            `,
+                        )}
+                    >
                         {fields.map(({ key, label, value }) => (
-                            <div key={key ?? label} className={`
-                            grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-baseline
-                            gap-5
-                        `}>
+                            <div key={key ?? label} className={fieldClassName}>
                                 <dt className="text-sm text-muted-foreground">{label}</dt>
-                                <dd
-                                    className={
-                                        compactFields
-                                            ? 'min-w-0 text-sm font-bold'
-                                            : 'min-w-0 text-right text-sm font-bold'
-                                    }
-                                >
-                                    {value}
-                                </dd>
+                                <dd className={valueClassName}>{value}</dd>
                             </div>
                         ))}
                     </dl>
@@ -98,9 +122,11 @@ export interface RegistrationRecordFact {
 }
 
 export function RegistrationRecordHistory({
+    children,
     facts,
     title,
 }: {
+    children?: ReactNode
     facts: RegistrationRecordFact[]
     title: string
 }) {
@@ -120,14 +146,14 @@ export function RegistrationRecordHistory({
                         `}>
                             <time
                                 dateTime={fact.dateTime}
-                                className="text-xs/relaxed text-muted-foreground"
+                                className="text-sm/relaxed font-bold text-muted-foreground"
                             >
                                 {fact.time}
                             </time>
                             <div className="min-w-0">
-                                <strong className="text-sm">{fact.title}</strong>
+                                <span className="text-sm">{fact.title}</span>
                                 {fact.description !== undefined ? (
-                                    <p className="mt-1 text-xs text-muted-foreground">
+                                    <p className="mt-1 text-sm text-muted-foreground">
                                         {fact.description}
                                     </p>
                                 ) : null}
@@ -135,6 +161,7 @@ export function RegistrationRecordHistory({
                         </li>
                     ))}
                 </ol>
+                {children}
             </Card>
         </section>
     )

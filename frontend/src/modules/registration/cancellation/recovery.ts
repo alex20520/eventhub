@@ -5,15 +5,15 @@ import type { ParticipantSessionAccess } from '#/modules/participant-session/ses
 import type {
     CancellationStorage,
     PendingCancellation,
-} from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-context'
+} from '#/modules/registration/cancellation/context'
 
 import { zCancelRegistrationResponse, zErrorResponse } from '@repo/api/schemas'
 
-import { readCancellationRecovery } from '#/modules/cabinet/read-cancellation-recovery'
-import { retryDeadline } from '#/modules/cabinet/retry-deadline'
+import { cancelRegistrationAction } from '#/modules/registration/cancellation/action'
+import { cancellationContext } from '#/modules/registration/cancellation/context'
+import { readCancellationRecovery } from '#/modules/registration/cancellation/read-cancellation-recovery'
+import { retryDeadline } from '#/modules/registration/cancellation/retry-deadline'
 import { newIdempotencyKey } from '#/modules/registration/idempotency-key'
-import { cancellationContext } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation-context'
-import { cancelRegistrationAction } from '@/[locale]/(private)/cabinet/event-registrations/[groupId]/actions'
 
 type CancellationState =
     | { code: string; reason?: string; requestId?: string; status: 'rejected' }
@@ -39,11 +39,13 @@ export function createCabinetCancellation({
     locale,
     newKey = newIdempotencyKey,
     now = Date.now,
+    readRecovery = readCancellationRecovery,
     registrationId,
     session,
     storage = () => sessionStorage,
 }: {
     locale: Locale
+    readRecovery?: typeof readCancellationRecovery
     registrationId: string
     session: ParticipantSessionAccess
     newKey?: () => string
@@ -115,7 +117,7 @@ export function createCabinetCancellation({
         update({ busy: true, refreshStatus: 'pending', waiting: false })
 
         try {
-            const read = await readCancellationRecovery(session, registrationId, locale)
+            const read = await readRecovery(session, registrationId, locale)
 
             if (read.status === 'limited') {
                 limit(read.retryAfter, read.body)
