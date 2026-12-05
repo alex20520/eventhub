@@ -261,4 +261,4 @@ volumes:
 
 networks:
   default:
-    name: ${EVENTHUB_NETWORK:-eventhub-doubles}
+    name: ${EVENTHUB_NETWORK:-${COMPOSE_PROJECT_NAME:-eventhub-doubles}}

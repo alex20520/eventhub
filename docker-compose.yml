@@ -124,6 +124,5 @@ volumes:
 
 networks:
   default:
-    # Имя фиксировано: ваш docker compose может подключиться к этой сети как к внешней.
-    name: eventhub-doubles
+    name: ${EVENTHUB_NETWORK:-${COMPOSE_PROJECT_NAME:-eventhub-doubles}}
     # Docker выбирает свободную подсеть из своего пула адресов.
