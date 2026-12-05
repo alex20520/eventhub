@@ -389,6 +389,11 @@ describe.each(['ru', 'en'] as const)('Доступность отмены: %s', 
                     await browserPage.viewport(width, 640)
                     const element = dialog.element()
                     expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
+                    expect(getComputedStyle(element).fontSize).toBe('14px')
+                    expect(getComputedStyle(element).lineHeight).toBe('20px')
+                    const heading = dialog.getByRole('heading').element()
+                    expect(getComputedStyle(heading).fontSize).toBe(width < 768 ? '20px' : '22px')
+                    expect(getComputedStyle(heading).fontFamily).toContain('Prata')
                     const bounds = element.getBoundingClientRect()
                     expect(bounds.left).toBeGreaterThanOrEqual(0)
                     expect(bounds.right).toBeLessThanOrEqual(window.innerWidth)
@@ -1195,6 +1200,19 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
         await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
     })
 
+    it('показывает отмену бесплатного места без финансового блока', async () => {
+        const item = seat({ amountMinor: 0 })
+        item.actions.cancel.financialConsequence = consequence('not_required')
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ registration: item })))
+        const screen = await render(view(locale))
+        await screen.getByRole('button', { name: text.open }).click()
+        const dialog = screen.getByRole('dialog', { name: text.title })
+        await expect.element(dialog.getByText(text.freeRelease)).toBeVisible()
+        await expect
+            .element(dialog.getByRole('region', { name: text.forecast }))
+            .not.toBeInTheDocument()
+    })
+
     it.each(['not_required', 'full_refund', 'no_refund', 'awaiting_reconciliation'] as const)(
         'показывает только серверный исход %s без POST до явного подтверждения',
         async (status) => {
@@ -1225,7 +1243,11 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
             const dialog = screen.getByRole('dialog', { name: text.title })
             await expect.element(dialog.getByText(text.outcomes[status])).toBeVisible()
             await expect.element(dialog.getByText(text.release)).toBeVisible()
-            await expect.element(dialog.getByText(text.payer)).toBeVisible()
+            if (status === 'no_refund') {
+                await expect.element(dialog.getByText(text.payer)).not.toBeInTheDocument()
+            } else {
+                await expect.element(dialog.getByText(text.payer)).toBeVisible()
+            }
             await expect.element(dialog.getByRole('checkbox')).not.toBeInTheDocument()
             await expect.element(dialog.getByRole('button', { name: text.confirm })).toBeEnabled()
 
@@ -1246,7 +1268,7 @@ describe.each(['ru', 'en'] as const)('Прогноз отмены: %s', (locale)
 
             try {
                 await expect.poll(() => dialog.element().getBoundingClientRect().width).toBe(500)
-                await expect.poll(() => getComputedStyle(dialog.element()).padding).toBe('26px')
+                await expect.poll(() => getComputedStyle(dialog.element()).padding).toBe('24px')
                 const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!
                 expect(getComputedStyle(overlay).backdropFilter).toBe('none')
 

@@ -1,6 +1,7 @@
 import type { Locale } from '#/i18n/messages'
 import type { CabinetEvents, CabinetPeriod } from '#/modules/cabinet/list'
 
+import { typographyPresetVariants } from '@repo/core/typography'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
@@ -60,7 +61,7 @@ function CabinetListContent({
 
     if (data.items.length === 0) {
         return (
-            <div className="grid gap-3">
+            <div className={typographyPresetVariants({ preset: 'body', className: 'grid gap-3' })}>
                 <p>{labels.emptyPage}</p>
                 <Link
                     className="text-primary underline"
@@ -84,8 +85,11 @@ function CabinetListContent({
     })
 
     return (
-        <>
-            <ul aria-label={labels.title} className="grid gap-[18px]">
+        <div>
+            <ul aria-label={labels.title} className={`
+                grid gap-4
+                md:gap-8
+            `}>
                 {items.map((item) => (
                     <li key={item.registrationId} className="min-w-0">
                         <CabinetListCard
@@ -99,6 +103,6 @@ function CabinetListContent({
                 ))}
             </ul>
             <CabinetPagination locale={locale} period={period} pagination={data.pagination} />
-        </>
+        </div>
     )
 }

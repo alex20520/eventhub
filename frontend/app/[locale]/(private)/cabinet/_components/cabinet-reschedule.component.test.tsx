@@ -239,7 +239,7 @@ describe.each(['ru', 'en'] as const)('Принятый перенос: %s', (loc
             },
             {
                 href: `/${locale}/cabinet/event-registrations/${item.groupId}`,
-                name: labels.cabinet.paymentsAndRefunds,
+                name: labels.cabinet.viewDetails,
             },
         ]
         const screen = await render(list([item], locale, 'current'))

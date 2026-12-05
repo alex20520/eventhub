@@ -125,9 +125,11 @@ async function expectHiddenCancellationAnnouncement(locale: Locale) {
         exact: true,
     })
     const eyebrow = heading.element().previousElementSibling
+
     if (!(eyebrow instanceof HTMLElement)) {
-        throw new Error('Expected the registration ID above the heading')
+        throw new TypeError('Expected the registration ID above the heading')
     }
+
     expect(eyebrow.textContent).toBe(id)
     await expect.element(eyebrow).toBeVisible()
     await expect
@@ -274,7 +276,6 @@ it.each(financialCases)(
         expect(dialog.element().textContent).toContain(id)
         expect(dialog.element().textContent).toContain('Selected participant')
         expect(dialog.element().textContent).toContain(text.release)
-        expect(dialog.element().textContent).not.toContain(text.forecastTiming)
 
         expect(notice.element().textContent?.replaceAll(/\D/g, '')).toContain(
             status === 'not_required' ? '' : '9007199254740993',
@@ -375,13 +376,22 @@ it('повторное открытие читает новые условия, 
     expect(fetch).toHaveBeenCalledTimes(2)
 })
 
-it.each(['light', 'dark'])(
-    'd04 %s: пять контрольных ширин, доступные действия и фокус',
-    async (theme) => {
+it.each([
+    ['ru', 'light'],
+    ['ru', 'dark'],
+    ['en', 'light'],
+    ['en', 'dark'],
+] as const)(
+    'd04 %s %s: общая типографика, длинные значения и доступные действия на пяти ширинах',
+    async (locale, theme) => {
         document.documentElement.setAttribute('data-theme', theme)
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(snapshot()))
-        const dialog = await view()
-        const labels = getMessages('ru').cabinet.cancellationPreview
+        const data = snapshot()
+        data.registration.event.title = 'EventHubConference'.repeat(20)
+        data.registration.participant.name = 'Participant'.repeat(20)
+        data.registration.participant.email = `${'long'.repeat(22)}@example.test`
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(data))
+        const dialog = await view(locale)
+        const labels = getMessages(locale).cabinet.cancellationPreview
         await expect
             .element(dialog.getByRole('button', { name: labels.confirm, exact: true }))
             .toBeEnabled()
@@ -392,6 +402,13 @@ it.each(['light', 'dark'])(
             expect(box.left).toBeGreaterThanOrEqual(0)
             expect(box.right).toBeLessThanOrEqual(width)
             expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth)
+
+            for (const element of dialog.element().querySelectorAll('p, time, button')) {
+                const style = getComputedStyle(element)
+                expect(style.fontSize).toBe('14px')
+                expect(style.lineHeight).toBe('20px')
+                expect(style.fontFamily).toContain('Manrope')
+            }
 
             for (const button of dialog.element().querySelectorAll('button')) {
                 expect((button as HTMLElement).offsetHeight).toBeGreaterThanOrEqual(44)
@@ -650,7 +667,7 @@ it.each([
                         status: 'cancelled',
                         cancellation: result.cancellation,
                         financial: result.financial,
-                        refund: [],
+                        refund: null,
                     },
                 })
             }

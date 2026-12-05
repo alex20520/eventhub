@@ -5,6 +5,7 @@ import type { Locale } from '#/i18n/messages'
 import type { useCabinetCancellation } from '#/modules/registration/cancellation/use-cancellation'
 
 import { Button } from '@repo/core/button'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 
 import { getMessages } from '#/i18n/messages'
 import { cancellationAnnouncement } from '#/modules/registration/cancellation/announcement'
@@ -50,7 +51,12 @@ export function CabinetCancellationResult({
         state.status === 'rejected' ? rejectionReason(state.code, state.reason, locale) : null
 
     return (
-        <div className="grid min-w-0 gap-4">
+        <div
+            className={typographyPresetVariants({
+                preset: 'body',
+                className: 'grid min-w-0 gap-4 wrap-anywhere',
+            })}
+        >
             <p role="status" aria-label={text.announcement} aria-live="polite" aria-atomic="true">
                 {cancellationAnnouncement(state.status, locale)}
             </p>
@@ -59,7 +65,10 @@ export function CabinetCancellationResult({
                     <p>{denial}</p>
                     {state.requestId !== undefined && state.requestId !== '' ? (
                         <p>
-                            {text.requestId}: {state.requestId}
+                            {text.requestId}:{' '}
+                            <TypographyPreset as="span" preset="technical-value">
+                                {state.requestId}
+                            </TypographyPreset>
                         </p>
                     ) : null}
                 </div>

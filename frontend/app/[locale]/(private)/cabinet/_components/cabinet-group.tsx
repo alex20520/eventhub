@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
 
+import { TypographyPreset } from '@repo/core/typography'
+
 import {
     RegistrationRecordDetails,
     RegistrationRecordHeader,
@@ -11,22 +13,22 @@ import { getMessages } from '#/i18n/messages'
 import { cabinetEventFields } from '#/modules/cabinet/event-fields'
 import { eventPrice } from '#/modules/events/price'
 import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
+import { CabinetFinancialBadges } from '@/[locale]/(private)/cabinet/_components/cabinet-financial-badges'
 import { CabinetPlaceBack } from '@/[locale]/(private)/cabinet/_components/cabinet-place-record'
 import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
+import { GroupFinances } from '@/[locale]/(private)/cabinet/_components/group-finances'
 import { ParticipantsTable } from '@/[locale]/(private)/cabinet/_components/participants-table'
 
-import { GroupFinances } from './group-finances'
-
 export function CabinetGroup({
-    paymentNotice,
     group,
     locale,
     onAccepted,
+    paymentNotice,
     refreshButton,
 }: {
-    paymentNotice?: ReactNode
     group: MyRegistrationGroup
     locale: Locale
+    paymentNotice?: ReactNode
     refreshButton?: ReactNode
     onAccepted?: () => void
 }) {
@@ -42,7 +44,14 @@ export function CabinetGroup({
         plural === 'one' || plural === 'few' ? representative[plural] : representative.other
     const identity = countLabel.replace('{count}', String(count))
     const fields = [
-        { label: getMessages(locale).registration.groupId, value: group.groupId },
+        {
+            label: getMessages(locale).registration.groupId,
+            value: (
+                <TypographyPreset as="span" preset="technical-value">
+                    {group.groupId}
+                </TypographyPreset>
+            ),
+        },
         ...cabinetEventFields(group.event, locale),
         { label: labels.groupDetails.total, value: eventPrice(group, locale) },
     ]
@@ -53,6 +62,7 @@ export function CabinetGroup({
                 title={group.event.title}
                 back={<CabinetPlaceBack locale={locale} />}
                 identity={identity}
+                statuses={<CabinetFinancialBadges seats={group.seats} locale={locale} />}
                 action={
                     payable !== undefined ? (
                         <CabinetActions

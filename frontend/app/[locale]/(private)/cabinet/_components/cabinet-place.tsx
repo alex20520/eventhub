@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
 
-import { Card } from '@repo/core/card'
+import { Card, CardContent } from '@repo/core/card'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
@@ -28,16 +29,22 @@ function StatePanel({
                 grid gap-1
                 sm:grid-cols-2
             `}>
-                <dt className="text-muted-foreground">{title}</dt>
+                <TypographyPreset as="dt" preset="label" className="text-muted-foreground">
+                    {title}
+                </TypographyPreset>
                 <dd className="grid gap-1">{children}</dd>
             </dl>
         )
     }
     return (
         <section aria-label={title} className="min-w-0">
-            <Card className="h-full gap-3 p-5 wrap-anywhere">
-                <h3 className="font-display text-xl">{title}</h3>
-                {children}
+            <Card className="h-full wrap-anywhere">
+                <CardContent className="grid">
+                    <TypographyPreset as="h3" preset="section-title">
+                        {title}
+                    </TypographyPreset>
+                    {children}
+                </CardContent>
             </Card>
         </section>
     )
@@ -79,24 +86,18 @@ function PlacePayment({
                             className={compact ? 'flex flex-wrap gap-x-2 gap-y-1' : 'grid gap-2'}
                         >
                             <p>{statuses[payment.status]}</p>
-                            <p className="text-sm text-muted-foreground">
-                                {eventPrice(payment, locale)}
-                            </p>
+                            <p className="text-muted-foreground">{eventPrice(payment, locale)}</p>
                             {payment.reviewStatus === 'open' && !reconciling ? (
-                                <p className="text-sm text-muted-foreground">
-                                    {text.reconciliation}
-                                </p>
+                                <p className="text-muted-foreground">{text.reconciliation}</p>
                             ) : null}
                         </li>
                     ))}
                 </ul>
             )}
             {!compact && payments.length > 0 ? (
-                <p className="text-sm text-muted-foreground">{text.paymentShare}</p>
+                <p className="text-muted-foreground">{text.paymentShare}</p>
             ) : null}
-            {reconciling ? (
-                <p className="text-sm text-muted-foreground">{text.reconciliation}</p>
-            ) : null}
+            {reconciling ? <p className="text-muted-foreground">{text.reconciliation}</p> : null}
         </StatePanel>
     )
 }
@@ -141,15 +142,13 @@ function PlaceRefund({
                                 }
                             >
                                 <p>{operationStatuses[refund.status]}</p>
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-muted-foreground">
                                     {eventPrice(refund, locale)}
                                 </p>
                             </li>
                         ))}
                     </ul>
-                    {!compact && (
-                        <p className="text-sm text-muted-foreground">{text.refundPayer}</p>
-                    )}
+                    {!compact && <p className="text-muted-foreground">{text.refundPayer}</p>}
                 </>
             ) : null}
         </StatePanel>
@@ -157,14 +156,14 @@ function PlaceRefund({
 }
 
 export function CabinetPlace({
-    paymentNotice,
     item,
     locale,
     onAccepted,
+    paymentNotice,
 }: {
-    paymentNotice?: ReactNode
     item: MyRegistrationItem
     locale: Locale
+    paymentNotice?: ReactNode
     onAccepted?: () => void
 }) {
     const labels = getMessages(locale)
@@ -185,7 +184,7 @@ export function CabinetPlace({
                         <section aria-label={labels.status.payment}>
                             <PlacePayment item={item} locale={locale} compact />
                             {(item.payment?.length ?? 0) > 0 ? (
-                                <p className="mt-2 text-xs text-muted-foreground">
+                                <p className="mt-2 text-muted-foreground">
                                     {labels.cabinet.place.paymentShare}
                                 </p>
                             ) : null}
@@ -193,7 +192,7 @@ export function CabinetPlace({
                         <section aria-label={labels.cabinet.place.refund}>
                             <PlaceRefund item={item} locale={locale} compact />
                             {(item.refund?.length ?? 0) > 0 ? (
-                                <p className="mt-2 text-xs text-muted-foreground">
+                                <p className="mt-2 text-muted-foreground">
                                     {labels.cabinet.place.refundPayer}
                                 </p>
                             ) : null}
@@ -221,7 +220,7 @@ export function SeatReservationDetails({
     return (
         <>
             {state === 'pendingPayment' && deadline !== null && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-muted-foreground">
                     {labels.status.details.holdUntil.replace(
                         '{time}',
                         `${formatDateTime(deadline, locale, timezone)} · ${formatTimezoneLabel(timezone, deadline, locale)}`,
@@ -229,8 +228,8 @@ export function SeatReservationDetails({
                 </p>
             )}
             {item.cancellation && (
-                <details className="text-sm">
-                    <summary className="cursor-pointer rounded-sm py-1 font-semibold">
+                <details className={typographyPresetVariants({ preset: 'body' })}>
+                    <summary className="cursor-pointer rounded-sm py-1 font-bold">
                         {labels.cabinet.cancellationSnapshot.detailsTitle}
                     </summary>
                     <CancellationSnapshot

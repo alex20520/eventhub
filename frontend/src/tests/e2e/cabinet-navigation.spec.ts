@@ -69,7 +69,7 @@ for (const locale of ['ru', 'en'] as const) {
             .filter({
                 has: page.getByRole('heading', { name: `${locale}: past, page 2`, exact: true }),
             })
-            .getByRole('link', { name: labels.paymentsAndRefunds, exact: true })
+            .getByRole('link', { name: labels.viewDetails, exact: true })
             .click()
         await expect(page).toHaveURL(new RegExp(`/${locale}/cabinet/event-registrations/`))
         await expect(

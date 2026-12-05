@@ -52,7 +52,7 @@ function groupScenarios(locale: 'en' | 'ru') {
         await page.goto(`/${locale}/cabinet`)
         const wholeGroupLink = page
             .getByRole('main')
-            .getByRole('link', { name: labels.cabinet.paymentsAndRefunds, exact: true })
+            .getByRole('link', { name: labels.cabinet.viewDetails, exact: true })
         await expect(wholeGroupLink).toBeVisible()
         expect(groupReads).toEqual([])
         await wholeGroupLink.click()

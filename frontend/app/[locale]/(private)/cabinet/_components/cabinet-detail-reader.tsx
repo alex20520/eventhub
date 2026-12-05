@@ -7,6 +7,7 @@ import type { Locale } from '#/i18n/messages'
 
 import { Button } from '@repo/core/button'
 import { Spinner } from '@repo/core/spinner'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 
@@ -155,13 +156,11 @@ function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: Detai
 
     useCabinetActionBoundary(seats, refreshDetail)
     const hasData = data != null
-    const failed = query.isError || query.data === undefined
+    const failed = query.isError || query.errorUpdatedAt > query.dataUpdatedAt
     const readErrorLabel = hasData ? labels.refreshFailed : labels.failed
-    const announcement =
-        query.dataUpdatedAt > 0 && !query.isError && !query.isFetching ? detailLabels.updated : ''
+    const announcement = detailAnnouncement(query, detailLabels.updated)
 
-    const allCancelled = seats.length > 0 && seats.every((seat) => seat.status === 'cancelled')
-    const refreshButton = (!allCancelled || unresolved || failed) && (
+    const refreshButton = failed && (
         <Button
             type="button"
             variant="outline"
@@ -171,7 +170,7 @@ function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: Detai
             focusableWhenDisabled
             onClick={refreshDetail}
         >
-            {query.isFetching ? detailLabels.refreshing : detailLabels.refresh}
+            {query.isFetching ? detailLabels.refreshing : labels.retryRead}
         </Button>
     )
 
@@ -179,13 +178,22 @@ function CabinetDetailReading({ kind, locale, paymentReturn, resourceId }: Detai
     const paymentNotice = checking && (
         <div role="status" className="flex items-center gap-3">
             <Spinner className="size-6 rounded-full bg-warning-soft text-warning" />
-            <strong className="text-sm">{paymentText.waitingConfirmation}</strong>
+            <TypographyPreset as="strong" preset="label">
+                {paymentText.waitingConfirmation}
+            </TypographyPreset>
         </div>
     )
 
     return (
-        <div className="grid gap-6" aria-busy={query.isFetching}>
+        <div
+            className={typographyPresetVariants({
+                preset: 'body',
+                className: 'grid min-w-0 gap-6 wrap-anywhere',
+            })}
+            aria-busy={query.isFetching}
+        >
             {kind !== 'group' && !hasData ? <CabinetPlaceHeader locale={locale} /> : null}
+            {query.isPending && !failed ? <p role="status">{labels.loading}</p> : null}
             {failed && (
                 <p role="alert">
                     {acceptedSnapshot === query.dataUpdatedAt && (
@@ -250,6 +258,13 @@ function CabinetDetailContent({
             onAccepted={onAccepted}
         />
     )
+}
+
+function detailAnnouncement(
+    query: { dataUpdatedAt: number; isError: boolean; isFetching: boolean },
+    updated: string,
+) {
+    return query.dataUpdatedAt > 0 && !query.isError && !query.isFetching ? updated : ''
 }
 
 function isDetailAuthor(data: DetailData | null | undefined) {

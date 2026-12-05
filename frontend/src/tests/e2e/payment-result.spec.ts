@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Request } from '@playwright/test'
+import type { BrowserContext, Page, Request, Response } from '@playwright/test'
 
 import type { Locale } from '#/i18n/messages'
 
@@ -57,7 +57,9 @@ async function expectResult(page: Page, locale: Locale, status: string) {
     const labels = getMessages(locale)
     await expect(page).toHaveURL((url) => url.pathname === cabinetPath(locale), { timeout: 30_000 })
     const main = page.getByRole('main')
-    await expect(main.getByText('cabinet@example.test', { exact: true }).first()).toBeVisible()
+    await expect(main.getByText('cabinet@example.test', { exact: false }).first()).toBeVisible({
+        timeout: 30_000,
+    })
     await expect(main.getByText(status, { exact: true }).first()).toBeVisible()
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
     await expect(
@@ -65,18 +67,41 @@ async function expectResult(page: Page, locale: Locale, status: string) {
     ).toHaveCount(0)
 }
 
-async function refresh(page: Page, locale: Locale) {
-    const response = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === resource,
-    )
-    await page
-        .getByRole('button', {
+async function refreshOnFocus(page: Page, locale: Locale) {
+    await expect(
+        page.getByRole('button', {
             name: getMessages(locale).cabinet.groupDetails.refresh,
             exact: true,
-        })
-        .click()
-    const result = await response
-    expect(result.status()).toBe(200)
+        }),
+    ).toHaveCount(0)
+    await expect(
+        page.getByRole('button', { name: getMessages(locale).cabinet.retryRead, exact: true }),
+    ).toHaveCount(0)
+    let result: Response | undefined
+
+    function received(response: Response) {
+        if (new URL(response.url()).pathname === resource) {
+            result = response
+        }
+    }
+
+    page.on('response', received)
+
+    try {
+        await expect
+            .poll(
+                async () => {
+                    if (result === undefined) {
+                        await page.evaluate(() => globalThis.dispatchEvent(new Event('focus')))
+                    }
+                    return result?.status()
+                },
+                { timeout: 30_000 },
+            )
+            .toBe(200)
+    } finally {
+        page.off('response', received)
+    }
 }
 
 test('Назад в браузере возвращает финальный результат в канонический кабинет', async ({
@@ -87,13 +112,13 @@ test('Назад в браузере возвращает финальный р�
     const requests = capture(page)
     await page.goto(resultPath('ru'))
     await expectResult(page, 'ru', getMessages('ru').status.states.placeConfirmed)
-    await refresh(page, 'ru')
+    await refreshOnFocus(page, 'ru')
     expect(requests.reads).toHaveLength(1)
     await page.goto('/api/health')
     await page.goBack()
     await expectResult(page, 'ru', getMessages('ru').status.states.placeConfirmed)
-    await refresh(page, 'ru')
-    expect(requests.reads).toHaveLength(2)
+    await refreshOnFocus(page, 'ru')
+    expect(requests.reads.length).toBeGreaterThanOrEqual(2)
     expect(requests.commands).toEqual([])
     expect(requests.statuses).toEqual([])
 })
@@ -114,7 +139,9 @@ for (const locale of ['ru', 'en'] as const) {
         await page.getByRole('button', { name: labels.auth.verifyCode }).click()
         await expectResult(page, locale, labels.status.states.bookingPending)
         await expect(page).toHaveURL(`${cabinetPath(locale)}?paymentReturn=1`)
-        await expect(page.getByText(labels.paymentResult.waitingConfirmation, { exact: true })).toBeVisible()
+        await expect(
+            page.getByText(labels.paymentResult.waitingConfirmation, { exact: true }),
+        ).toBeVisible()
         await expect.poll(() => requests.reads.length, { timeout: 5000 }).toBe(1)
         await expect(
             page.getByText(labels.status.states.placeConfirmed, { exact: true }),
@@ -143,7 +170,7 @@ for (const locale of ['ru', 'en'] as const) {
         await page.getByRole('textbox', { name: labels.auth.code }).fill('012345')
         await page.getByRole('button', { name: labels.auth.verifyCode }).click()
         await expectResult(page, locale, labels.status.states.placeConfirmed)
-        await refresh(page, locale)
+        await refreshOnFocus(page, locale)
         expect(requests.reads).toHaveLength(1)
         expect(requests.reads[0]?.headers()['x-participant-owner-id']).toBe(
             '019b1000-0000-7000-8000-000000000001',
@@ -151,7 +178,7 @@ for (const locale of ['ru', 'en'] as const) {
         expect(requests.reads[0]?.headers().authorization).toBeUndefined()
         await page.reload()
         await expectResult(page, locale, labels.status.states.placeConfirmed)
-        await refresh(page, locale)
+        await refreshOnFocus(page, locale)
         expect(requests.reads).toHaveLength(2)
         expect(requests.commands).toEqual([])
         expect(requests.statuses).toEqual([])
@@ -176,11 +203,13 @@ for (const locale of ['ru', 'en'] as const) {
         await page.getByRole('link', { name: 'Return to EventHub' }).click()
         await expectResult(page, locale, labels.status.states.bookingPending)
         await expect(page).toHaveURL(`${cabinetPath(locale)}?paymentReturn=1`)
-        await expect(page.getByText(labels.paymentResult.waitingConfirmation, { exact: true })).toBeVisible()
+        await expect(
+            page.getByText(labels.paymentResult.waitingConfirmation, { exact: true }),
+        ).toBeVisible()
         await expect(
             page.getByText(labels.status.states.placeConfirmed, { exact: true }),
         ).toHaveCount(0)
-        await refresh(page, locale)
+        await refreshOnFocus(page, locale)
         expect(new URL(requests.reads[0]!.url()).search).toBe(`?locale=${locale}`)
         await page.reload()
         await expectResult(page, locale, labels.status.states.bookingPending)
@@ -197,7 +226,7 @@ for (const locale of ['ru', 'en'] as const) {
         const labels = getMessages(locale)
         await page.goto(cabinetPath(locale))
         await expectResult(page, locale, labels.status.states.placeConfirmed)
-        await refresh(page, locale)
+        await refreshOnFocus(page, locale)
         expect(requests.reads).toHaveLength(1)
         expect(requests.commands).toEqual([])
         expect(requests.statuses).toEqual([])

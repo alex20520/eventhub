@@ -26,7 +26,7 @@ export const PendingPayment: Story = {
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Ожидает оплаты')).toBeVisible()
         await expect(canvas.getByText('Место зарезервировано до 18:47 МСК')).toBeVisible()
-        await expect(canvas.getByText('Подтверждаем оплату')).toBeVisible()
+        await expect(canvas.getByText('Платёж обрабатывается')).toBeVisible()
         await expect(canvas.getByText(/результат появится в кабинете/)).toBeVisible()
     },
 }
@@ -39,7 +39,7 @@ export const PaymentProcessing: Story = {
         registration: 'pendingPayment',
     },
     play: async ({ canvas }) => {
-        await expect(canvas.getByText('Подтверждаем оплату')).toBeVisible()
+        await expect(canvas.getByText('Платёж обрабатывается')).toBeVisible()
         await expect(canvas.getByText(/результат появится в кабинете/)).toBeVisible()
     },
 }
@@ -52,7 +52,7 @@ export const ConfirmedPaid: Story = {
     },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('Место подтверждено')).toBeVisible()
-        await expect(canvas.getByText('Оплата принята')).toBeVisible()
+        await expect(canvas.getByText('Оплачено')).toBeVisible()
     },
 }
 

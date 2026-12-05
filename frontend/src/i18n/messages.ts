@@ -224,7 +224,7 @@ export const messages = {
         cabinet: {
             title: 'Мои события',
             eyebrow: 'Личный кабинет',
-            viewDetails: 'Подробнее о записи',
+            viewDetails: 'Детали записи',
             openEvent: 'Открыть мероприятие',
             intro: 'Здесь доступны ваши места и заявки, оформленные вами.',
             periods: { current: 'Предстоящие', past: 'Прошедшие', cancelled: 'Отменённые' },
@@ -282,14 +282,14 @@ export const messages = {
                 title: 'Отменить запись?',
                 adminTitle: 'Отмена администратором',
                 share: 'Стоимость доли выбранного места: {amount}. Остальные места группы сохраняются.',
-                forecastTiming:
-                    'Это прогноз на момент проверки. При подтверждении сервер заново проверит дату события и оплату.',
                 description: 'Проверьте выбранное место и последствия отмены до подтверждения.',
                 loading: 'Проверяем место и условия отмены…',
                 ready: 'Условия отмены загружены. Проверьте последствия перед подтверждением.',
                 failed: 'Не удалось проверить условия отмены. Повторите загрузку.',
                 missing: 'Сервер не предоставил прогноз возврата. Подтверждение недоступно.',
                 cutoff: 'Отмена доступна до',
+                freeRelease:
+                    'Участие бесплатное. После отмены ваше место сразу станет доступно другим участникам. Отменить это действие нельзя.',
                 release:
                     'Место станет доступным другим сразу. Это действие нельзя отменить; повторное нажатие не создаст второй возврат.',
                 forecast: 'Серверный прогноз возврата',
@@ -301,14 +301,14 @@ export const messages = {
                 },
                 amountTitles: {
                     full_refund: 'Вернём {amount}',
-                    no_refund: 'Без возврата {amount}',
+                    no_refund: '{amount} не вернутся',
                 },
                 outcomes: {
                     not_required: 'Возврат не требуется: для этого места нет учтённой оплаты.',
                     full_refund:
                         'После отмены запустим полный возврат на исходный способ оплаты. Зачисление может занять время.',
                     no_refund:
-                        'Сейчас сервер прогнозирует отмену без возврата: до начала меньше 24 часов, оплата уже списана.',
+                        'До начала мероприятия осталось меньше 24 часов. Если вы отмените запись, место освободится, а оплата останется у организатора.',
                     awaiting_reconciliation:
                         'Оплата ещё сверяется. Отмена освободит место, но списание и окончательная сумма возврата пока неизвестны.',
                 },
@@ -410,8 +410,7 @@ export const messages = {
             refreshFailed:
                 'Не удалось обновить записи. Показаны последние загруженные данные, они могут быть устаревшими.',
             retryRead: 'Повторить загрузку',
-            pendingFinancialRefresh:
-                'Финансовая операция ещё обрабатывается. Вы можете обновить данные вручную.',
+            pendingFinancialRefresh: 'Финансовая операция ещё обрабатывается.',
             readRateLimited: 'Слишком много запросов на обновление.',
             refreshing: 'Обновляем список…',
             navigation: 'Навигация кабинета',
@@ -524,8 +523,7 @@ export const messages = {
             summaryCount: 'Участники',
             perPerson: 'За одного участника',
             total: 'Итого',
-            fixedPrice:
-                'Цена фиксируется при создании заявки. Последующие изменения цены мероприятия её не изменят.',
+            fixedPrice: 'Цена фиксируется при создании заявки.',
             protection: 'Защита от автоматических записей работает в фоне.',
             consent: 'Согласен с правилами участия и обработкой персональных данных',
             payAction: 'Перейти к оплате',
@@ -741,10 +739,10 @@ export const messages = {
                 bookingExpired: 'Бронь истекла',
                 bookingFree: 'Запись подтверждена',
                 bookingPending: 'Ожидает оплаты',
-                bookingProcessing: 'Подтверждаем оплату',
+                bookingProcessing: 'Платёж обрабатывается',
                 placeConfirmed: 'Место подтверждено',
                 paymentNoRefund: 'Без возврата',
-                paymentPaid: 'Оплата принята',
+                paymentPaid: 'Оплачено',
                 paymentRefunded: 'Оплата возвращена',
                 paymentRefundPending: 'Возврат в процессе',
             },
@@ -1035,8 +1033,6 @@ export const messages = {
                 title: 'Cancel registration?',
                 adminTitle: 'Administrator cancellation',
                 share: 'Selected seat’s share: {amount}. Other seats in the group are preserved.',
-                forecastTiming:
-                    'This forecast reflects the latest check. The server checks the event date and payment again when you confirm.',
                 description:
                     'Review the selected seat and the cancellation consequences before confirming.',
                 loading: 'Checking the seat and cancellation terms…',
@@ -1045,6 +1041,8 @@ export const messages = {
                 missing:
                     'The server did not provide a refund forecast. Confirmation is unavailable.',
                 cutoff: 'Cancellation available until',
+                freeRelease:
+                    'Participation is free. Once you cancel, your seat will immediately become available to others. This action cannot be undone.',
                 release:
                     'The seat becomes available immediately. This cannot be undone; repeated clicks do not create another refund.',
                 forecast: 'Server refund forecast',
@@ -1056,7 +1054,7 @@ export const messages = {
                 },
                 amountTitles: {
                     full_refund: '{amount} will be refunded',
-                    no_refund: 'No refund of {amount}',
+                    no_refund: '{amount} will not be refunded',
                 },
                 outcomes: {
                     not_required:
@@ -1064,7 +1062,7 @@ export const messages = {
                     full_refund:
                         'Cancellation starts a full refund to the original payment method. The transfer may take time.',
                     no_refund:
-                        'The server currently forecasts cancellation without a refund: less than 24 hours remain and payment was captured.',
+                        'The event starts in less than 24 hours. If you cancel, the seat will become available and the organizer will keep the payment.',
                     awaiting_reconciliation:
                         'Payment is still being reconciled. Cancellation will release the seat, but any charge and the final refund amount are still unknown.',
                 },
@@ -1166,8 +1164,7 @@ export const messages = {
             refreshFailed:
                 'Could not refresh registrations. The last loaded data is shown and may be out of date.',
             retryRead: 'Retry loading',
-            pendingFinancialRefresh:
-                'Financial processing is still in progress. You can refresh the data manually.',
+            pendingFinancialRefresh: 'Financial processing is still in progress.',
             readRateLimited: 'Too many refresh requests.',
             refreshing: 'Refreshing list…',
             navigation: 'Account navigation',
@@ -1281,8 +1278,7 @@ export const messages = {
             summaryCount: 'Participants',
             perPerson: 'Per participant',
             total: 'Total',
-            fixedPrice:
-                'The price is fixed when the registration is created. Later event price changes do not affect it.',
+            fixedPrice: 'The price is fixed when the registration is created.',
             protection: 'Protection against automated registrations runs in the background.',
             consent: 'I agree to the participation rules and the processing of my personal data',
             payAction: 'Continue to payment',

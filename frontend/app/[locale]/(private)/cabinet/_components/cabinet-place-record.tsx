@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
 
-import { Badge } from '@repo/core/badge'
 import { buttonVariants } from '@repo/core/button'
 import { cn } from '@repo/core/cn'
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
@@ -19,11 +19,12 @@ import { localizedPath } from '#/i18n/paths'
 import { cabinetEventFields } from '#/modules/cabinet/event-fields'
 import { eventPrice } from '#/modules/events/price'
 import { CancellationSnapshot } from '#/modules/registration/cancellation/snapshot'
-import { financialStatusLabel, seatStates } from '#/modules/registration/registration-status'
+import { seatStates } from '#/modules/registration/registration-status'
 import { formatDateTime } from '#/utils/date'
 import { formatTimezoneLabel } from '#/utils/timezone'
 import { CabinetActions } from '@/[locale]/(private)/cabinet/_components/cabinet-actions'
 import { CabinetCancellation } from '@/[locale]/(private)/cabinet/_components/cabinet-cancellation'
+import { CabinetFinancialBadges } from '@/[locale]/(private)/cabinet/_components/cabinet-financial-badges'
 import { CabinetReschedule } from '@/[locale]/(private)/cabinet/_components/cabinet-reschedule'
 
 export function CabinetPlaceHeader({ locale }: { locale: Locale }) {
@@ -38,10 +39,17 @@ export function CabinetPlaceHeader({ locale }: { locale: Locale }) {
 
 export function CabinetPlaceBack({ locale }: { locale: Locale }) {
     return (
-        <Link href={localizedPath('/cabinet', locale)} prefetch={false} className={`
-            inline-flex min-h-11 w-fit items-center gap-2 text-sm font-bold text-muted-foreground
+        <Link
+            href={localizedPath('/cabinet', locale)}
+            prefetch={false}
+            className={typographyPresetVariants({
+                preset: 'label',
+                className: `
+            inline-flex min-h-11 w-fit items-center gap-2 text-muted-foreground
             hover:text-foreground
-        `}>
+        `,
+            })}
+        >
             <ArrowLeft aria-hidden="true" className="size-4" />
             {getMessages(locale).cabinet.title}
         </Link>
@@ -49,43 +57,35 @@ export function CabinetPlaceBack({ locale }: { locale: Locale }) {
 }
 
 export function CabinetPlaceRecord({
-    paymentNotice,
     financialDetails,
     item,
     locale,
     onAccepted,
+    paymentNotice,
 }: {
-    paymentNotice?: ReactNode
     financialDetails?: ReactNode
     item: MyRegistrationItem
     locale: Locale
+    paymentNotice?: ReactNode
     onAccepted?: () => void
 }) {
     const labels = getMessages(locale)
     const text = labels.cabinet.placeRecord
     const { event } = item
     const state = seatStates[item.status]
-    const paid = BigInt(item.amountMinor) > 0n
     const canPay = item.isGroupAuthor && item.actions.pay?.allowed === true
-    const financial = placeFinancialLabel(item, locale)
     const fields = placeFields(item, locale)
     const actionMessages = placeActionMessages(item, locale)
     return (
-        <div className="grid min-w-0 gap-5 wrap-anywhere">
+        <div className="grid min-w-0 gap-6 wrap-anywhere">
             <RegistrationRecordHeader
                 back={<CabinetPlaceBack locale={locale} />}
                 title={event.title}
-                identity={
-                    <>
-                        <span>{item.participant.name}</span>
-                        {' · '}
-                        <span>{item.participant.email}</span>
-                    </>
-                }
+                identity={`${item.participant.name} · ${item.participant.email}`}
                 action={
                     <div className={`
                         flex w-full flex-wrap gap-3
-                        sm:w-auto
+                        sm:w-auto sm:shrink-0
                     `}>
                         {canPay ? (
                             <CabinetActions
@@ -110,26 +110,18 @@ export function CabinetPlaceRecord({
                         <section aria-label={labels.status.place} className="grid gap-2">
                             <PlaceStatus state={state} locale={locale} />
                         </section>
-                        {!paid && financialDetails == null ? (
-                            <section aria-label={labels.status.payment}>
-                                <Badge variant="outline">
-                                    {labels.cabinet.place.paymentNotRequired}
-                                </Badge>
-                            </section>
-                        ) : financial ? (
-                            <section aria-label={text.financialStatus}>
-                                <Badge variant={financial.positive ? 'success' : 'info'}>
-                                    {financial.label}
-                                </Badge>
-                            </section>
-                        ) : null}
+                        <CabinetFinancialBadges
+                            seats={[item]}
+                            locale={locale}
+                            awaitingShown={state === 'pendingPayment'}
+                        />
                     </>
                 }
             />
             {paymentNotice}
             <RegistrationRecordDetails title={text.details} fields={fields} compactFields>
                 {state === 'pendingPayment' && item.holdExpiresAt !== null ? (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-muted-foreground">
                         {labels.status.details.holdUntil.replace(
                             '{time}',
                             `${formatDateTime(new Date(item.holdExpiresAt), locale, event.timezone)} · ${formatTimezoneLabel(event.timezone, new Date(item.holdExpiresAt), locale)}`,
@@ -137,14 +129,12 @@ export function CabinetPlaceRecord({
                     </p>
                 ) : null}
                 {state === 'expired' ? (
-                    <p className="text-sm text-muted-foreground">
-                        {labels.status.details.expiredText}
-                    </p>
+                    <p className="text-muted-foreground">{labels.status.details.expiredText}</p>
                 ) : null}
                 {actionMessages.length > 0 ? (
                     <section
                         aria-label={labels.cabinet.actions.title}
-                        className="grid gap-2 text-sm text-muted-foreground"
+                        className="grid gap-2 text-muted-foreground"
                     >
                         {actionMessages.map((message) => (
                             <p key={message}>{message}</p>
@@ -153,7 +143,7 @@ export function CabinetPlaceRecord({
                 ) : null}
                 <CabinetReschedule event={event} locale={locale} />
                 {!event.published ? (
-                    <div className="grid gap-1 text-sm">
+                    <div className="grid gap-1">
                         <strong>{labels.event.unpublished}</strong>
                         <p className="text-muted-foreground">
                             {labels.cabinet.eventDetails.unpublishedText}
@@ -219,41 +209,18 @@ function placeFields(item: MyRegistrationItem, locale: Locale) {
     const text = labels.cabinet.placeRecord
     const paid = BigInt(item.amountMinor) > 0n
     return [
-        { label: labels.registration.groupId, value: item.groupId },
+        {
+            label: labels.registration.groupId,
+            value: (
+                <TypographyPreset as="span" preset="technical-value">
+                    {item.groupId}
+                </TypographyPreset>
+            ),
+        },
         ...cabinetEventFields(item.event, locale),
         { label: labels.cabinet.place.price, value: eventPrice(item, locale) },
         ...(paid
             ? [{ label: text.payer, value: item.isGroupAuthor ? text.payerSelf : text.payerAuthor }]
             : []),
     ]
-}
-
-function placeFinancialLabel(item: MyRegistrationItem, locale: Locale) {
-    const labels = getMessages(locale)
-
-    if (item.financial) {
-        return {
-            label: financialStatusLabel(item.financial.status, labels),
-            positive:
-                item.financial.status === 'refunded' || item.financial.status === 'not_required',
-        }
-    }
-
-    if (item.payment?.some((payment) => payment.reviewStatus === 'open')) {
-        return { label: labels.cabinet.place.reconciliation, positive: false }
-    }
-
-    const captured = item.payment?.some((payment) => payment.capturedAt !== null)
-    const succeeded = item.payment?.some((payment) => payment.status === 'succeeded')
-
-    if (captured || succeeded) {
-        return { label: labels.status.states.paymentPaid, positive: true }
-    }
-
-    const processing = item.payment?.some(
-        (payment) =>
-            payment.reviewStatus === 'open' ||
-            ['created', 'pending', 'succeeded', 'uncertain'].includes(payment.status),
-    )
-    return processing ? { label: labels.status.states.bookingProcessing, positive: false } : null
 }

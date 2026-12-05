@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { Locale } from '#/i18n/messages'
 
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import Link from 'next/link'
 import { connection } from 'next/server'
 
@@ -52,8 +53,18 @@ export async function CabinetRouteShell({
             loadingFallback={loadingFallback}
             returnPath={returnPath}
         >
-            <section className="grid gap-6">
-                {header ?? (showTitle ? <h1 className="font-display text-3xl">{title}</h1> : null)}
+            <section
+                className={typographyPresetVariants({
+                    preset: 'body',
+                    className: 'grid min-w-0 gap-6 wrap-anywhere',
+                })}
+            >
+                {header ??
+                    (showTitle ? (
+                        <TypographyPreset as="h1" preset="page-title">
+                            {title}
+                        </TypographyPreset>
+                    ) : null)}
                 {children}
                 {showNavigation ? (
                     <nav aria-label={labels.cabinet.navigation} className="flex flex-wrap gap-4">
@@ -86,8 +97,8 @@ export function CabinetReadError({
 }) {
     const labels = getMessages(locale).cabinet
     return (
-        <p role={status === 'failed' ? 'alert' : 'status'}>
+        <TypographyPreset as="p" preset="body" role={status === 'failed' ? 'alert' : 'status'}>
             {status === 'unavailable' ? labels.unavailable : labels.failed}
-        </p>
+        </TypographyPreset>
     )
 }

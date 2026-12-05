@@ -87,7 +87,7 @@ export function GroupFinances({ group, locale }: { group: MyRegistrationGroup; l
     return (
         <RegistrationRecordDetails title={labels.cabinet.paymentsAndRefunds} fields={fields}>
             {Array.from(notes, (note) => (
-                <p key={note} className="text-sm text-muted-foreground">
+                <p key={note} className="text-muted-foreground">
                     {note}
                 </p>
             ))}

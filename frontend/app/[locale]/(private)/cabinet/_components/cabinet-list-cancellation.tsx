@@ -33,7 +33,7 @@ export function CabinetListCancellation({
                     ),
                     variant: participantRow ? 'destructive-ghost' : 'ghost',
                     size: 'sm',
-                    className: 'min-w-0 whitespace-normal text-xs',
+                    className: 'min-w-0 whitespace-normal',
                 }}
                 onAccepted={onAccepted}
             />

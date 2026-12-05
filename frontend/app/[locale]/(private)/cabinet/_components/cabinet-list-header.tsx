@@ -1,6 +1,7 @@
 import type { Locale } from '#/i18n/messages'
 import type { CabinetEvents } from '#/modules/cabinet/list'
 
+import { TypographyPreset } from '@repo/core/typography'
 import { UserRoundIcon } from 'lucide-react'
 
 import { getMessages } from '#/i18n/messages'
@@ -37,19 +38,24 @@ export function CabinetListHeader({
                 )}
             </div>
             <div className="min-w-0">
-                <p className={`
-                    flex items-center gap-2 text-xs/[1.6] font-extrabold tracking-widest
-                    text-muted-foreground uppercase
+                <TypographyPreset as="p" preset="label" className={`
+                    flex items-center gap-2 tracking-widest text-muted-foreground uppercase
                     before:h-px before:w-5 before:bg-primary
-                `}>{labels.eyebrow}</p>
-                <h1 className="mb-[3px] font-display text-3xl/tight wrap-anywhere">
+                `}>
+                    {labels.eyebrow}
+                </TypographyPreset>
+                <TypographyPreset as="h1" preset="page-title" className="mb-1 wrap-anywhere">
                     {labels.title}
-                </h1>
+                </TypographyPreset>
                 {profile ? (
-                    <p className="max-w-[65ch] text-sm/[1.6] wrap-anywhere text-muted-foreground">
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
+                        className="max-w-[65ch] wrap-anywhere text-muted-foreground"
+                    >
                         {profile.name !== null && profile.name !== '' ? `${profile.name} · ` : ''}
                         {profile.email}
-                    </p>
+                    </TypographyPreset>
                 ) : null}
             </div>
         </header>

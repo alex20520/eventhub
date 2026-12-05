@@ -60,6 +60,7 @@ function group(
 ): MyRegistrationGroup {
     return zMyRegistrationGroupResponse.parse({
         group: {
+            registrationMode: 'group',
             groupId,
             eventId: 'cabinet-event',
             isGroupAuthor: true,
@@ -116,6 +117,32 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
                 expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
                     globalThis.innerWidth,
                 )
+
+                const headingStyle = getComputedStyle(
+                    screen.getByRole('heading', { name: title }).element(),
+                )
+                expect(headingStyle.fontFamily).toContain('Prata')
+                expect(headingStyle.fontSize).toBe(`${Math.min(52, Math.max(32, width * 0.04))}px`)
+                const sectionStyle = getComputedStyle(
+                    screen
+                        .getByRole('heading', { name: labels.cabinet.placeRecord.details })
+                        .element(),
+                )
+                expect(sectionStyle.fontSize).toBe(width < 768 ? '20px' : '22px')
+
+                for (const value of screen.container.querySelectorAll(
+                    'td, dd, [data-slot="badge"]',
+                )) {
+                    const style = getComputedStyle(value)
+                    expect(style.fontSize).toBe('14px')
+                    expect(style.lineHeight).toBe('20px')
+                }
+
+                const technical = screen.container.querySelector(
+                    '[data-typography-preset="technical-value"]',
+                )!
+                expect(getComputedStyle(technical).fontSize).toBe('14px')
+                expect(getComputedStyle(technical).lineHeight).toBe('20px')
 
                 for (const link of screen.getByRole('link').elements()) {
                     expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
@@ -191,6 +218,11 @@ describe.each(['ru', 'en'] as const)('Групповая заявка: %s', (loc
         })
         const data = group([first, second], { amountMinor: 12_500, currency: 'RUB' })
         const screen = await render(<CabinetGroup group={data} locale={locale} />)
+        expect(
+            [...screen.container.querySelectorAll('[data-slot="badge"]')].map(
+                (badge) => badge.textContent,
+            ),
+        ).toContain(labels.status.states.paymentPaid)
         const firstArticle = screen.getByRole('rowgroup', { name: first.participant.name })
         const secondArticle = screen.getByRole('rowgroup', { name: second.participant.name })
         await expect.element(firstArticle).toMatchTextContent(labels.status.states.placeConfirmed)

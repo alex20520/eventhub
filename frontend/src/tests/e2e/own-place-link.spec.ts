@@ -45,7 +45,7 @@ for (const locale of ['ru', 'en'] as const) {
             ).toBeVisible()
             await expect(main.getByText('cabinet@example.test', { exact: true })).toBeVisible()
             const groupLink = main.getByRole('link', {
-                name: labels.cabinet.paymentsAndRefunds,
+                name: labels.cabinet.viewDetails,
                 exact: true,
             })
 

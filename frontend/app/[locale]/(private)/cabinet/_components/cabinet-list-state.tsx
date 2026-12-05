@@ -1,7 +1,8 @@
 import type { Locale } from '#/i18n/messages'
 
-import { Card } from '@repo/core/card'
+import { Card, CardContent } from '@repo/core/card'
 import { Skeleton } from '@repo/core/skeleton'
+import { TypographyPreset } from '@repo/core/typography'
 import { TicketIcon } from 'lucide-react'
 
 import { getMessages } from '#/i18n/messages'
@@ -15,35 +16,35 @@ export function CabinetListSkeleton({ locale }: { locale: Locale }) {
                     h-9 w-48 max-w-full
                     motion-reduce:animate-none
                 `} />
-                <Card className={`
-                    grid min-h-80 grid-cols-1 content-center justify-items-center gap-5 p-6
-                `}>
-                    <Skeleton className={`
-                        size-16 rounded-lg
-                        motion-reduce:animate-none
-                    `} />
-                    <Skeleton className={`
-                        h-8 w-96 max-w-full
-                        motion-reduce:animate-none
-                    `} />
-                    <Skeleton className={`
-                        h-4 w-80 max-w-full
-                        motion-reduce:animate-none
-                    `} />
-                    <Skeleton className={`
-                        h-4 w-64 max-w-full
-                        motion-reduce:animate-none
-                    `} />
-                    <div className="flex w-full max-w-80 gap-3">
+                <Card className="min-h-80 justify-center">
+                    <CardContent className="grid justify-items-center">
                         <Skeleton className={`
-                            h-12 flex-1
+                            size-16 rounded-lg
                             motion-reduce:animate-none
                         `} />
                         <Skeleton className={`
-                            h-12 flex-1
+                            h-8 w-96 max-w-full
                             motion-reduce:animate-none
                         `} />
-                    </div>
+                        <Skeleton className={`
+                            h-4 w-80 max-w-full
+                            motion-reduce:animate-none
+                        `} />
+                        <Skeleton className={`
+                            h-4 w-64 max-w-full
+                            motion-reduce:animate-none
+                        `} />
+                        <div className="flex w-full max-w-80 gap-3">
+                            <Skeleton className={`
+                                h-12 flex-1
+                                motion-reduce:animate-none
+                            `} />
+                            <Skeleton className={`
+                                h-12 flex-1
+                                motion-reduce:animate-none
+                            `} />
+                        </div>
+                    </CardContent>
                 </Card>
             </div>
         </div>
@@ -72,23 +73,27 @@ export function CabinetListEmpty({
     const description = descriptions[period]
 
     return (
-        <Card className={`
-            grid justify-items-center gap-5 px-5 py-10 text-center
-            sm:px-12 sm:py-14
-        `}>
-            <div aria-hidden="true" className={`
-                grid size-16 place-items-center rounded-lg bg-(--poster-lime)
-                text-(--eventhub-hero-surface)
-            `}>
-                <TicketIcon className="size-9 -rotate-12" strokeWidth={1.4} />
-            </div>
-            <div className="grid max-w-xl gap-3">
-                <h2 className="font-display text-2xl/snug tracking-tight">{title}</h2>
-                <p className={`
-                    mx-auto max-w-[48ch] text-sm/relaxed text-muted-foreground
-                    sm:text-base
-                `}>{description}</p>
-            </div>
+        <Card className="text-center">
+            <CardContent className="grid justify-items-center">
+                <div aria-hidden="true" className={`
+                    grid size-16 place-items-center rounded-lg bg-(--poster-lime)
+                    text-(--eventhub-hero-surface)
+                `}>
+                    <TicketIcon className="size-9 -rotate-12" strokeWidth={1.4} />
+                </div>
+                <div className="grid max-w-xl gap-3">
+                    <TypographyPreset as="h2" preset="section-title">
+                        {title}
+                    </TypographyPreset>
+                    <TypographyPreset
+                        as="p"
+                        preset="body"
+                        className="mx-auto max-w-[48ch] text-muted-foreground"
+                    >
+                        {description}
+                    </TypographyPreset>
+                </div>
+            </CardContent>
         </Card>
     )
 }

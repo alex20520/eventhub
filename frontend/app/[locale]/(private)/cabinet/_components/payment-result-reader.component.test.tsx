@@ -46,7 +46,7 @@ function reader(
     )
 }
 
-it('останавливает цикл на 60-й секунде и учитывает срок 429 при ручном обновлении и фокусе', async () => {
+it('останавливает цикл на 60-й секунде и учитывает срок 429 при повторе после ошибки и фокусе', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     const pending = groupData(true)
 
@@ -59,9 +59,11 @@ it('останавливает цикл на 60-й секунде и учиты�
     vi.stubGlobal('fetch', request)
     const screen = await render(reader('ru', pending))
     const button = screen.getByRole('button', {
-        name: getMessages('ru').cabinet.groupDetails.refresh,
+        name: getMessages('ru').cabinet.retryRead,
         exact: true,
     })
+    expect(button.elements()).toHaveLength(0)
+
     for (let reads = 1; reads <= 19; reads++) {
         await vi.advanceTimersByTimeAsync(3100)
         expect(request).toHaveBeenCalledTimes(reads)
@@ -79,7 +81,7 @@ it('останавливает цикл на 60-й секунде и учиты�
             { status: 429 },
         ),
     )
-    ;(button.element() as HTMLButtonElement).click()
+    globalThis.dispatchEvent(new Event('focus'))
     await vi.advanceTimersByTimeAsync(1)
     expect(screen.getByRole('alert').element().textContent).toContain(
         getMessages('ru').cabinet.readRateLimited,
@@ -100,6 +102,7 @@ it('останавливает цикл на 60-й секунде и учиты�
 it('при возврате на вкладку делает один GET и начинает новый цикл без перекрытия запросов', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     const pending = groupData(true)
+
     for (const seat of pending.group.seats) {
         seat.status = 'pending_payment'
         seat.payment = null
@@ -107,7 +110,8 @@ it('при возврате на вкладку делает один GET и н�
 
     const visibility = vi.spyOn(document, 'visibilityState', 'get')
     const slowRead = Promise.withResolvers<Response>()
-    const request = vi.fn<typeof fetch>()
+    const request = vi
+        .fn<typeof fetch>()
         .mockReturnValueOnce(slowRead.promise)
         .mockImplementation(async () => Response.json(pending))
     vi.stubGlobal('fetch', request)
@@ -120,16 +124,15 @@ it('при возврате на вкладку делает один GET и н�
 
     visibility.mockReturnValue('visible')
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
-    window.dispatchEvent(new Event('focus'))
+    globalThis.dispatchEvent(new Event('focus'))
     await vi.advanceTimersByTimeAsync(9000)
     expect(request).toHaveBeenCalledTimes(1)
 
     slowRead.resolve(Response.json(pending))
     await vi.advanceTimersByTimeAsync(1)
-    await expect.element(screen.getByRole('button', {
-        name: getMessages('ru').cabinet.groupDetails.refresh,
-        exact: true,
-    })).toBeEnabled()
+    expect(
+        screen.getByRole('button', { name: getMessages('ru').cabinet.retryRead }).elements(),
+    ).toHaveLength(0)
     await vi.advanceTimersByTimeAsync(3100)
     expect(request).toHaveBeenCalledTimes(2)
     await screen.unmount()
@@ -164,18 +167,21 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
         const screen = await render(reader(locale, initial))
         globalThis.dispatchEvent(new Event('focus'))
         await expect.poll(() => request.mock.calls.length).toBe(1)
-        const refreshing = page.getByRole('button', {
-            name: labels.cabinet.groupDetails.refreshing,
-            exact: true,
-        })
-        await expect.element(refreshing).toBeDisabled()
+        expect(
+            page
+                .getByRole('button', { name: labels.cabinet.groupDetails.refreshing, exact: true })
+                .elements(),
+        ).toHaveLength(0)
+        await expect.poll(() => document.querySelector('[aria-busy=true]')).not.toBeNull()
         expect(page.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(2)
         finish(new Response(null, { status: 503 }))
         await expect
             .element(page.getByRole('alert'))
             .toHaveTextContent(labels.cabinet.refreshFailed)
         expect(page.getByText(states.bookingPending, { exact: true }).elements()).toHaveLength(2)
-        globalThis.dispatchEvent(new Event('focus'))
+        page.getByRole('button', { name: labels.cabinet.retryRead, exact: true })
+            .element()
+            .dispatchEvent(new MouseEvent('click', { bubbles: true }))
         await expect
             .poll(() => page.getByText(states.placeConfirmed, { exact: true }).elements().length)
             .toBe(2)
@@ -212,9 +218,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
         vi.stubGlobal('fetch', request)
         const screen = await render(reader(locale, groupData()))
         await expect.element(page.getByText('alpha@example.test', { exact: true })).toBeVisible()
-        page.getByRole('button', { name: labels.cabinet.groupDetails.refresh, exact: true })
-            .element()
-            .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+        globalThis.dispatchEvent(new Event('focus'))
         await expect
             .element(page.getByText(labels.cabinet.unavailable, { exact: true }))
             .toBeVisible()
@@ -325,9 +329,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
             done.group.seats[1]!.financial!.status = 'refunded'
             const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json(done))
             vi.stubGlobal('fetch', request)
-            page.getByRole('button', { name: labels.cabinet.groupDetails.refresh, exact: true })
-                .element()
-                .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            globalThis.dispatchEvent(new Event('focus'))
             await expect
                 .element(finances.getByText(states.paymentRefunded, { exact: true }))
                 .toBeVisible()
@@ -366,10 +368,11 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
                 2,
             )
             expect(request).not.toHaveBeenCalled()
-            const refresh = page.getByRole('button', {
-                name: labels.cabinet.groupDetails.refresh,
-                exact: true,
-            })
+            expect(
+                page
+                    .getByRole('button', { name: labels.cabinet.groupDetails.refresh, exact: true })
+                    .elements(),
+            ).toHaveLength(0)
             const expired = structuredClone(initial)
 
             for (const seat of expired.group.seats) {
@@ -377,7 +380,7 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
             }
 
             request.mockResolvedValueOnce(Response.json(expired))
-            refresh.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            globalThis.dispatchEvent(new Event('focus'))
             await expect
                 .poll(
                     () => page.getByText(states.bookingExpired, { exact: true }).elements().length,
@@ -408,14 +411,14 @@ describe.each(['ru', 'en'] as const)('Каноническое чтение по
             }
 
             request.mockResolvedValueOnce(Response.json(resolved))
-            refresh.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            globalThis.dispatchEvent(new Event('focus'))
             const resultState =
                 outcome === 'confirmed' ? states.placeConfirmed : states.bookingExpired
             await expect
                 .poll(() => page.getByText(resultState, { exact: true }).elements().length)
                 .toBe(2)
             request.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-            refresh.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+            globalThis.dispatchEvent(new Event('focus'))
             await expect
                 .element(page.getByRole('alert'))
                 .toHaveTextContent(labels.cabinet.refreshFailed)

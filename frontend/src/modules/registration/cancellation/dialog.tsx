@@ -18,6 +18,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@repo/core/dialog'
+import { typographyPresetVariants } from '@repo/core/typography'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -151,12 +152,7 @@ function CancellationDialog(
                     )}
                 <DialogContent
                     showCloseButton={false}
-                    className={`
-                        block max-h-[min(88dvh,760px)] w-[calc(100%-40px)] max-w-[500px] min-w-0
-                        rounded-md p-[22px] text-base leading-[1.6] wrap-anywhere
-                        sm:p-[22px]
-                        md:rounded-lg md:p-[26px]
-                    `}
+                    className="block max-h-[min(88dvh,760px)] max-w-[500px] min-w-0 wrap-anywhere"
                     overlayClassName="supports-backdrop-filter:backdrop-blur-none"
                     initialFocus={closeRef}
                     finalFocus={() =>
@@ -168,15 +164,8 @@ function CancellationDialog(
                         focusedRef.current = event.target
                     }}
                 >
-                    <div className={`
-                        mb-[18px] flex items-start justify-between gap-2.5
-                        sm:gap-5
-                    `}>
-                        <DialogTitle className={`
-                            font-display text-xl leading-[1.3] font-normal
-                            max-[359px]:text-lg
-                            sm:text-2xl
-                        `}>{title}</DialogTitle>
+                    <div className="mb-4 flex items-start justify-between gap-4">
+                        <DialogTitle>{title}</DialogTitle>
                         <DialogClose
                             ref={started ? closeRef : undefined}
                             aria-label={resultText.close}
@@ -288,14 +277,13 @@ function CancellationPreview({
                 <CancellationConsequences item={item} locale={locale} scope={scope} />
             )}
             <div className={`
-                mt-3 flex flex-col-reverse justify-end gap-2.5
+                mt-3 flex flex-col-reverse justify-end gap-3
                 md:flex-row
             `}>
                 <DialogClose
                     ref={closeRef}
                     render={<Button type="button" variant="outline" className={`
-                        min-w-0 rounded-sm px-5 py-[11px] leading-tight whitespace-normal
-                        shadow-none
+                        min-w-0 whitespace-normal
                         dark:bg-card
                     `} />}
                 >
@@ -304,11 +292,7 @@ function CancellationPreview({
                 <Button
                     type="button"
                     variant="destructive"
-                    className={`
-                        min-w-0 rounded-sm border-destructive/35 px-5 py-[11px] leading-tight
-                        whitespace-normal
-                        dark:bg-destructive-soft
-                    `}
+                    className="min-w-0 whitespace-normal"
                     disabled={!canConfirm}
                     onClick={() => {
                         if (canConfirm) {
@@ -343,18 +327,14 @@ function CancellationConsequences({
         ? null
         : (labels.actions.cancelReasons[cancel.reason ?? 'unavailable'] ??
           labels.actions.cancelReasons.unavailable)
-    const amount = cancellationAmount(item, preview, locale)
-    const title = preview === null ? '' : text.noticeTitles[preview.status]
-    const noticeTitle =
-        amount === null
-            ? title
-            : text.amountTitles[
-                  preview?.status === 'full_refund' ? 'full_refund' : 'no_refund'
-              ].replace('{amount}', amount)
+    const freeSeat = preview?.status === 'not_required' && BigInt(item.amountMinor) === 0n
+    const noticeTitle = cancellationNoticeTitle(item, preview, locale)
     const variant =
-        preview?.status === 'no_refund' || preview?.status === 'awaiting_reconciliation'
-            ? 'warning'
-            : 'info'
+        preview?.status === 'no_refund'
+            ? 'danger'
+            : preview?.status === 'awaiting_reconciliation'
+              ? 'warning'
+              : 'info'
 
     return (
         <div>
@@ -363,7 +343,7 @@ function CancellationConsequences({
                     {item.event.title} · {participant}
                     {scope === 'admin' ? ` · ${item.registrationId}` : ''}
                 </p>
-                <p className="text-sm">
+                <p>
                     {text.cutoff}{' '}
                     <time dateTime={cancel.cutoffAt}>
                         {formatDateTime(cutoff, locale, item.event.timezone)}
@@ -375,29 +355,51 @@ function CancellationConsequences({
             {denial === null ? null : <p role="status">{denial}</p>}
             {canShowConsequences && preview !== null ? (
                 <>
-                    <Notice
-                        variant={variant}
-                        title={noticeTitle}
-                        role="region"
-                        aria-label={text.forecast}
+                    {!freeSeat && (
+                        <Notice
+                            variant={variant}
+                            title={noticeTitle}
+                            role="region"
+                            aria-label={text.forecast}
+                        >
+                            <p>{text.outcomes[preview.status]}</p>
+                            {preview.status !== 'no_refund' && <p className="mt-1">{text.payer}</p>}
+                            {scope === 'admin' ? (
+                                <p className="mt-1">
+                                    {text.share.replace('{amount}', eventPrice(item, locale))}
+                                </p>
+                            ) : null}
+                        </Notice>
+                    )}
+                    <p
+                        className={typographyPresetVariants({
+                            preset: 'body',
+                            className: 'mt-4 text-muted-foreground',
+                        })}
                     >
-                        <p>{text.outcomes[preview.status]}</p>
-                        <p className="mt-1">{text.payer}</p>
-                        {scope === 'admin' ? (
-                            <p className="mt-1">
-                                {text.share.replace('{amount}', eventPrice(item, locale))}
-                            </p>
-                        ) : null}
-                    </Notice>
-                    <div className="mt-4 grid gap-1 text-sm text-muted-foreground">
-                        <p>{text.release}</p>
-                        {scope === 'admin' ? null : <p>{text.forecastTiming}</p>}
-                    </div>
+                        {freeSeat ? text.freeRelease : text.release}
+                    </p>
                 </>
             ) : null}
             {cancel.allowed && preview === null ? <p role="alert">{text.missing}</p> : null}
         </div>
     )
+}
+
+function cancellationNoticeTitle(
+    item: MyRegistrationItem,
+    preview: CancellationConsequence | null,
+    locale: Locale,
+) {
+    const text = getMessages(locale).cabinet.cancellationPreview
+    const amount = cancellationAmount(item, preview, locale)
+
+    if (amount === null) {
+        return preview === null ? '' : text.noticeTitles[preview.status]
+    }
+    return text.amountTitles[
+        preview?.status === 'full_refund' ? 'full_refund' : 'no_refund'
+    ].replace('{amount}', amount)
 }
 
 function cancellationAmount(

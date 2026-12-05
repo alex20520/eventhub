@@ -2,6 +2,7 @@ import type { MyRegistrationEvent } from '@repo/api'
 
 import type { Locale } from '#/i18n/messages'
 
+import { TypographyPreset, typographyPresetVariants } from '@repo/core/typography'
 import { CalendarDaysIcon } from 'lucide-react'
 
 import { Notice } from '#/components/eventhub/notice'
@@ -46,11 +47,15 @@ export function CabinetReschedule({
     }
 
     return (
-        <section aria-label={text.title} className={`
-            grid min-w-0 gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm
-            wrap-anywhere
-        `}>
-            <h3 className="font-semibold">{text.title}</h3>
+        <section
+            aria-label={text.title}
+            className={typographyPresetVariants({
+                preset: 'body',
+                className:
+                    'grid min-w-0 gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4 wrap-anywhere',
+            })}
+        >
+            <h3 className={typographyPresetVariants({ preset: 'label' })}>{text.title}</h3>
             <dl className="grid gap-3">
                 <RescheduleDate
                     label={text.previous}
@@ -85,7 +90,9 @@ function RescheduleDate({
 
     return (
         <div className="grid gap-1">
-            <dt className="text-muted-foreground">{label}</dt>
+            <TypographyPreset as="dt" preset="label" className="text-muted-foreground">
+                {label}
+            </TypographyPreset>
             <dd>
                 <time dateTime={value}>{formatDateTime(date, locale, timezone)}</time>
                 {' · '}

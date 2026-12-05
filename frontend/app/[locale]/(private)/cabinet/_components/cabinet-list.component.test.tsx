@@ -11,6 +11,7 @@ import { getMessages } from '#/i18n/messages'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
 import { nextNavigationMock, nextRouterMock } from '#/tests/mocks/next-navigation'
+import { expectPaginationSpacing } from '#/tests/pagination-spacing'
 import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
 import { CabinetList } from '@/[locale]/(private)/cabinet/_components/cabinet-list'
 import { CabinetListHeader } from '@/[locale]/(private)/cabinet/_components/cabinet-list-header'
@@ -222,9 +223,16 @@ describe('Состояния чтения списка', () => {
         'отличает первую ошибку от пустоты и повторяет только GET: %s',
         async (locale) => {
             const labels = getMessages(locale).cabinet
-            vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+            const firstRead = Promise.withResolvers<Response>()
+            vi.mocked(fetch).mockReturnValueOnce(firstRead.promise)
             const screen = await render(interactiveList({ locale, period: 'past', page: 2 }))
 
+            await expect.element(screen.getByText(labels.loading, { exact: true })).toBeVisible()
+            expect(screen.getByRole('alert').elements()).toHaveLength(0)
+            expect(screen.getByRole('button', { name: labels.retryRead }).elements()).toHaveLength(
+                0,
+            )
+            firstRead.resolve(new Response(null, { status: 503 }))
             await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
             await expect.element(screen.getByText(labels.emptyPastTitle)).not.toBeInTheDocument()
             let finish: (result: Response) => void = () => undefined
@@ -496,6 +504,9 @@ describe('Список в теме v3', () => {
                     name: labels.pagePosition.replace('{page}', '3').replace('{pages}', '3'),
                 })
                 .element()
+            await expectPaginationSpacing(
+                screen.getByRole('navigation', { name: labels.pagination }).element(),
+            )
             const next = screen.getByRole('link', { name: labels.nextPage }).element()
             const activate = vi.fn((event: Event) => event.preventDefault())
             next.addEventListener('click', activate, { once: true })
@@ -628,7 +639,7 @@ describe('Список собственных и оформленных мест
         expect(
             screen
                 .getByRole('list')
-                .getByRole('link', { name: /^(Оплата и возвраты|Моё место)$/ })
+                .getByRole('link', { name: /^(Детали записи|Моё место)$/ })
                 .elements()
                 .map((link) => link.getAttribute('href')),
         ).toStrictEqual(
@@ -648,7 +659,7 @@ describe('Список собственных и оформленных мест
         expect(
             screen
                 .getByRole('list')
-                .getByRole('link', { name: /^(Оплата и возвраты|Моё место)$/ })
+                .getByRole('link', { name: /^(Детали записи|Моё место)$/ })
                 .elements()
                 .map((link) => link.getAttribute('href')),
         ).toStrictEqual(
@@ -711,7 +722,7 @@ describe('Список собственных и оформленных мест
             expect(
                 screen
                     .getByRole('list')
-                    .getByRole('link', { name: /^(Оплата и возвраты|Моё место)$/ })
+                    .getByRole('link', { name: /^(Детали записи|Моё место)$/ })
                     .elements()
                     .map((link) => link.getAttribute('href')),
             ).toStrictEqual(items.map((item) => `/ru/cabinet/event-registrations/${item.groupId}`))

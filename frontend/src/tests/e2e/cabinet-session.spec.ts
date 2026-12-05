@@ -174,7 +174,7 @@ test.describe('изоляция сессии кабинета', () => {
         })
         await page
             .getByRole('main')
-            .getByRole('link', { name: getMessages('en').cabinet.paymentsAndRefunds, exact: true })
+            .getByRole('link', { name: getMessages('en').cabinet.viewDetails, exact: true })
             .click()
         await responseReady
         await page.getByRole('button', { name: getMessages('en').shell.accountMenu }).click()

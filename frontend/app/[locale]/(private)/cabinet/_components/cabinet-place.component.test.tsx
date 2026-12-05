@@ -258,12 +258,10 @@ describe.each(['ru', 'en'] as const)('Детали места: %s', (locale) => 
             holdExpiresAt: '2099-12-01T10:15:00Z',
         })
         const screen = await render(<CabinetPlace item={item} locale={locale} />)
-        await expect
-            .element(screen.getByRole('region', { name: labels.status.place }))
-            .toMatchTextContent(labels.status.states.bookingPending)
-        await expect
-            .element(screen.getByRole('region', { name: labels.status.payment }))
-            .toMatchTextContent(labels.cabinet.place.paymentUnknown)
+        const header = screen.container.querySelector('header')!
+        expect([...header.querySelectorAll('[data-slot="badge"]')]).toHaveLength(1)
+        expect(header.textContent).toContain(labels.status.states.bookingPending)
+        expect(screen.container.textContent).toContain(labels.cabinet.place.paymentUnknown)
         expect(screen.container.textContent).toContain('2099')
         await expect
             .element(screen.getByText(labels.status.states.paymentPaid, { exact: true }))
@@ -465,19 +463,24 @@ describe('Чтение одного места', () => {
     })
 
     it('показывает первую ошибку без ложного пустого места и восстанавливается чтением', async () => {
+        const firstRead = Promise.withResolvers<Response>()
         const fetchMock = vi
             .fn()
-            .mockResolvedValueOnce(new Response(null, { status: 503 }))
+            .mockReturnValueOnce(firstRead.promise)
             .mockResolvedValueOnce(Response.json({ registration: seat() }))
         vi.stubGlobal('fetch', fetchMock)
         const screen = await render(interactivePlace())
+        await expect.element(screen.getByText(labels.loading, { exact: true })).toBeVisible()
+        expect(screen.getByRole('alert').elements()).toHaveLength(0)
+        expect(screen.getByRole('button', { name: labels.retryRead }).elements()).toHaveLength(0)
+        firstRead.resolve(new Response(null, { status: 503 }))
         await expect.element(screen.getByRole('alert')).toHaveTextContent(labels.failed)
-        await screen.getByRole('button', { name: labels.place.refresh, exact: true }).click()
+        await screen.getByRole('button', { name: labels.retryRead, exact: true }).click()
         await expect.element(screen.getByText('member@example.test', { exact: true })).toBeVisible()
         await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
         await expect
-            .element(screen.getByRole('button', { name: labels.place.refresh, exact: true }))
-            .toBeEnabled()
+            .element(screen.getByRole('button', { name: labels.retryRead, exact: true }))
+            .not.toBeInTheDocument()
     })
 
     it.each([null, 'unavailable', 'mismatched-id'])(

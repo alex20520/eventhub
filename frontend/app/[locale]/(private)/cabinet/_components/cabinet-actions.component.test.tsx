@@ -82,6 +82,7 @@ function dataFor(kind: 'group' | 'place', item: MyRegistrationItem) {
 
     return zMyRegistrationGroupResponse.parse({
         group: {
+            registrationMode: 'group',
             groupId,
             eventId: item.eventId,
             isGroupAuthor: true,
@@ -435,14 +436,7 @@ describe.each(['ru', 'en'] as const)('Серверные действия: %s', 
             vi.stubGlobal('fetch', fetchMock)
             const screen = await render(interactive(kind, item, locale))
 
-            if (kind === 'place') {
-                globalThis.dispatchEvent(new Event('focus'))
-            } else {
-                screen
-                    .getByRole('button', { name: labels.groupDetails.refresh })
-                    .element()
-                    .dispatchEvent(new MouseEvent('click', { bubbles: true }))
-            }
+            globalThis.dispatchEvent(new Event('focus'))
 
             await expect
                 .element(

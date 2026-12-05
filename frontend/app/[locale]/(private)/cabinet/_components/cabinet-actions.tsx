@@ -3,6 +3,7 @@ import type { RegistrationActions } from '@repo/api'
 import type { Locale } from '#/i18n/messages'
 
 import { buttonVariants } from '@repo/core/button'
+import { typographyPresetVariants } from '@repo/core/typography'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
@@ -35,7 +36,13 @@ export function CabinetActions({
           labels.cancelReasons.unavailable)
 
     return (
-        <section aria-label={labels.title} className="grid gap-2 text-sm text-muted-foreground">
+        <section
+            aria-label={labels.title}
+            className={typographyPresetVariants({
+                preset: 'body',
+                className: 'grid gap-2 text-muted-foreground',
+            })}
+        >
             {pay?.allowed ? (
                 <Link
                     href={localizedPath(

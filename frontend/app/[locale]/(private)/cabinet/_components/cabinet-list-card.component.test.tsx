@@ -1,6 +1,7 @@
 import type { CancellationFinancial, MyRegistrationItem } from '@repo/api'
 
 import { beforeEach, describe, expect, it } from 'vitest'
+import { page } from 'vitest/browser'
 
 import { getMessages } from '#/i18n/messages'
 import { ParticipantSessionContext } from '#/modules/participant-session/session-context'
@@ -55,6 +56,56 @@ beforeEach(() => {
 
 describe.each(['ru', 'en'] as const)('Статусы карточки и отмена: %s', (locale) => {
     const labels = getMessages(locale)
+
+    it.each(['light', 'dark'])(
+        'сохраняет роли и длинные данные на пяти ширинах: %s',
+        async (theme) => {
+            document.documentElement.dataset.theme = theme
+            const own = seat('own', 'ДлинноеИмяУчастника'.repeat(12), {
+                participant: {
+                    name: 'ДлинноеИмяУчастника'.repeat(12),
+                    email: `${'participant'.repeat(20)}@example.test`,
+                },
+                financial: { status: 'refund_pending', reason: null, payments: [], refunds: [] },
+            })
+            own.event.title = 'ДлинноеНазваниеМероприятия'.repeat(12)
+            const screen = await render(
+                <ParticipantSessionContext value={testSession('owner')}>
+                    <main className="eventhub-container">
+                        <CabinetListCard
+                            item={own}
+                            members={[own]}
+                            ownerEmail="other@example.test"
+                            locale={locale}
+                        />
+                    </main>
+                </ParticipantSessionContext>,
+            )
+
+            try {
+                for (const width of [320, 390, 768, 1440, 1920]) {
+                    await page.viewport(width, 900)
+                    const heading = screen.getByRole('heading', { name: own.event.title }).element()
+                    expect(getComputedStyle(heading).fontSize).toBe(width < 768 ? '20px' : '22px')
+                    expect(getComputedStyle(heading).fontFamily).toContain('Prata')
+                    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+                    await expect
+                        .element(screen.getByText(own.participant.email, { exact: true }))
+                        .toBeVisible()
+
+                    for (const element of screen.container.querySelectorAll(
+                        '[data-slot="badge"], a, button',
+                    )) {
+                        expect(getComputedStyle(element).fontSize).toBe('14px')
+                        expect(getComputedStyle(element).lineHeight).toBe('20px')
+                    }
+                }
+            } finally {
+                document.documentElement.removeAttribute('data-theme')
+                await page.viewport(1280, 720)
+            }
+        },
+    )
 
     it('показывает группу представителя с одним коллегой', async () => {
         const colleague = seat('guest', 'Коллега', { registrationMode: 'group' })

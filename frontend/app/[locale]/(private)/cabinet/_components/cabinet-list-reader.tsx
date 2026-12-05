@@ -4,6 +4,7 @@ import type { Locale } from '#/i18n/messages'
 import type { CabinetEvents, CabinetPeriod } from '#/modules/cabinet/list'
 
 import { Button } from '@repo/core/button'
+import { typographyPresetVariants } from '@repo/core/typography'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -51,13 +52,18 @@ function CabinetListReading({ locale, page, period }: Parameters<typeof CabinetL
 
     const [acceptedSnapshot, setAcceptedSnapshot] = useState<number | null>(null)
     const hasData = query.data !== undefined
-    const failed = query.isError || !hasData
+    const failed = query.isError || query.errorUpdatedAt > query.dataUpdatedAt
     const errorLabel = hasData ? labels.refreshFailed : labels.failed
 
-    const refreshLabel = failed ? labels.retryRead : labels.groupDetails.refresh
-
     return (
-        <div className="grid gap-6" aria-busy={query.isFetching}>
+        <div
+            className={typographyPresetVariants({
+                preset: 'body',
+                className: 'grid min-w-0 gap-6 wrap-anywhere',
+            })}
+            aria-busy={query.isFetching}
+        >
+            {query.isPending && !failed ? <p role="status">{labels.loading}</p> : null}
             {failed ? (
                 <p role="alert">
                     {acceptedSnapshot === query.dataUpdatedAt &&
@@ -76,7 +82,7 @@ function CabinetListReading({ locale, page, period }: Parameters<typeof CabinetL
                     }}
                 />
             ) : null}
-            {(failed || (query.data?.items.length ?? 0) > 0) && (
+            {failed && (
                 <Button
                     type="button"
                     variant="outline"
@@ -86,7 +92,7 @@ function CabinetListReading({ locale, page, period }: Parameters<typeof CabinetL
                         void query.refetch({ cancelRefetch: false })
                     }}
                 >
-                    {query.isFetching ? labels.refreshing : refreshLabel}
+                    {query.isFetching ? labels.refreshing : labels.retryRead}
                 </Button>
             )}
         </div>

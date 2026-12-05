@@ -41,20 +41,18 @@ export function CabinetPeriodNavigation({
             }}
         >
             <TabsList aria-label={labels.periodNavigation} activateOnFocus={false} className={`
-                h-[50px] w-full max-w-full justify-start gap-1 overflow-x-auto overflow-y-hidden
-                rounded-sm border border-border bg-card p-1
-                group-data-horizontal/tabs:h-[50px]
+                w-full justify-start gap-1 overflow-x-auto overflow-y-hidden rounded-sm border
+                border-border bg-card
                 sm:w-fit
             `}>
                 {periods.map((value) => (
                     <TabsTrigger key={value} value={value} className={`
-                        h-auto min-h-10 flex-none rounded-xs border-0 px-[15px] py-2 text-sm
-                        font-bold text-muted-foreground
+                        flex-none rounded-xs border-0 text-muted-foreground
                         enabled:not-data-active:not-data-disabled:cursor-pointer
                         enabled:not-data-active:not-data-disabled:hover:bg-muted
-                        data-active:pointer-events-none data-disabled:pointer-events-none
-                        data-active:bg-secondary data-active:text-secondary-foreground
-                        data-active:shadow-none
+                        data-disabled:pointer-events-none
+                        data-active:pointer-events-none data-active:bg-secondary
+                        data-active:text-secondary-foreground data-active:shadow-none
                         dark:data-active:bg-secondary dark:data-active:text-secondary-foreground
                     `}>
                         {labels.periods[value]}
