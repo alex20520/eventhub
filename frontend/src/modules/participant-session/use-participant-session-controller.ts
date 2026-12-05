@@ -21,7 +21,13 @@ import {
 import { signOutAction } from '@/participant-actions'
 
 type SessionState =
-    | { email: string; generation: number; ownerUserId: string; status: 'authenticated' }
+    | {
+          email: string
+          generation: number
+          ownerUserId: string
+          roles: readonly string[]
+          status: 'authenticated'
+      }
     | { status: 'expired' | 'loading' | 'revokeUnconfirmed' | 'signedOut' | 'unavailable' }
 
 async function ownerPreconditionFailed(response: Response) {
@@ -67,7 +73,12 @@ export function useParticipantSessionController(requireVerification = false) {
     const blocked = useRef(requireVerification)
 
     const acceptOwner = useCallback(
-        (ownerUserId: string, email: string, afterVerification: boolean) => {
+        (
+            ownerUserId: string,
+            email: string,
+            roles: readonly string[],
+            afterVerification: boolean,
+        ) => {
             const ownerChanged =
                 verifiedOwner.current !== null && verifiedOwner.current !== ownerUserId
             const accessRestored = blocked.current
@@ -81,10 +92,19 @@ export function useParticipantSessionController(requireVerification = false) {
             reconcileParticipantOperationOwner(ownerUserId)
             blocked.current = false
             setParticipantAccessBlock(null)
-            setState({ status: 'authenticated', ownerUserId, email, generation: revision.current })
+            setState({
+                status: 'authenticated',
+                ownerUserId,
+                email,
+                roles,
+                generation: revision.current,
+            })
 
             if (afterVerification || ownerChanged || accessRestored) {
-                publishParticipantSession({ status: 'authenticated', ownerUserId, email }, revision)
+                publishParticipantSession(
+                    { status: 'authenticated', ownerUserId, email, roles },
+                    revision,
+                )
             }
         },
         [],
@@ -129,7 +149,7 @@ export function useParticipantSessionController(requireVerification = false) {
                 const { owner } = identity
 
                 if (owner !== null) {
-                    acceptOwner(owner.id, owner.email, afterVerification)
+                    acceptOwner(owner.id, owner.email, owner.roles, afterVerification)
                     return owner.id
                 }
             } catch {

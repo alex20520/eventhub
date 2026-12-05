@@ -7,7 +7,7 @@ import { Button } from '@repo/core/button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useRef } from 'react'
 
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
@@ -17,25 +17,6 @@ import { readCheckout } from '#/modules/registration/read-checkout'
 import { Checkout } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 import { isCheckoutCancelled } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-payment'
 import { useCheckoutPayment } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/use-checkout-payment'
-
-function useCheckoutReturn(refresh: () => void, blocked: boolean) {
-    const refreshOnReturn = useEffectEvent(() => {
-        if (!blocked) {
-            refresh()
-        }
-    })
-
-    useEffect(() => {
-        const show = (event: PageTransitionEvent) => {
-            if (event.persisted) {
-                refreshOnReturn()
-            }
-        }
-
-        globalThis.addEventListener('pageshow', show)
-        return () => globalThis.removeEventListener('pageshow', show)
-    }, [])
-}
 
 interface CheckoutReaderProps {
     groupId: string
@@ -76,9 +57,6 @@ function CheckoutReading({ groupId, locale }: CheckoutReaderProps) {
         refetchOnWindowFocus: payment.state !== 'busy',
     })
     const snapshot = query.data
-    useCheckoutReturn(() => {
-        void query.refetch({ cancelRefetch: false })
-    }, payment.state === 'busy')
 
     const refreshDeadline = () => {
         const deadline = snapshot?.holdExpiresAt

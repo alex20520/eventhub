@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { page } from 'vitest/browser'
 
+import { HeaderAccount } from '#/components/eventhub/header-account'
 import { getMessages } from '#/i18n/messages'
 import {
     participantAccessDisabledKey,
@@ -8,7 +10,9 @@ import {
 } from '#/modules/participant-session/operation-context'
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
+import { useParticipantSessionController } from '#/modules/participant-session/use-participant-session-controller'
 import { nextRouterMock } from '#/tests/mocks/next-navigation'
+import { requestEmailCodeAction, signOutAction, verifyEmailCodeAction } from '@/participant-actions'
 
 const labels = getMessages('en').auth
 const returnPath = '/en/events/event-42/registration'
@@ -16,7 +20,10 @@ const owner = '019b1000-0000-7000-8000-000000000001'
 const otherOwner = '019b1000-0000-7000-8000-000000000002'
 
 function identity(id = owner) {
-    return Response.json({ user: { id, email: `${id}@example.test` }, expiresAt: '2099-01-01T00:00:00Z' })
+    return Response.json({
+        user: { id, email: `${id}@example.test` },
+        expiresAt: '2099-01-01T00:00:00Z',
+    })
 }
 
 function saveContext() {
@@ -49,7 +56,7 @@ function ProtectedAction({
 }
 
 function boundary(
-    operation = vi.fn(async () => new Response(null, { status: 204 })),
+    operation: () => Promise<Response> = vi.fn(async () => new Response(null, { status: 204 })),
     operationOwner?: string,
 ) {
     return (
@@ -71,11 +78,49 @@ function serverContent(serverOwner = owner, text = 'Private A') {
     )
 }
 
+function AccountMenu() {
+    const session = useParticipantSessionController()
+    return <HeaderAccount locale="en" links={[]} session={session} />
+}
+
+function boundaryWithAccountMenu(operation?: () => Promise<Response>) {
+    return (
+        <>
+            <AccountMenu />
+            {boundary(operation)}
+        </>
+    )
+}
+
 beforeEach(() => {
+    localStorage.clear()
     sessionStorage.clear()
+    vi.mocked(requestEmailCodeAction).mockReset().mockResolvedValue({ status: 'accepted' })
+    vi.mocked(signOutAction).mockReset().mockResolvedValue({ confirmed: true })
+    vi.mocked(verifyEmailCodeAction).mockReset().mockResolvedValue('accepted')
 })
 afterEach(() => {
+    localStorage.clear()
     sessionStorage.clear()
+})
+
+it('renders authenticated content and continuation without adding a sign-out button', async () => {
+    vi.mocked(fetch).mockResolvedValue(identity())
+    const screen = await render(
+        <ParticipantSessionBoundary labels={labels} returnPath={returnPath} />,
+    )
+    await expect
+        .element(screen.getByRole('link', { name: labels.continue }))
+        .toHaveAttribute('href', returnPath)
+    await expect
+        .element(screen.getByRole('button', { name: labels.signOut }))
+        .not.toBeInTheDocument()
+
+    await screen.rerender(boundary())
+    await expect.element(screen.getByRole('button', { name: 'Protected action' })).toBeVisible()
+    await expect
+        .element(screen.getByRole('button', { name: labels.signOut }))
+        .not.toBeInTheDocument()
 })
 
 it('stops before a protected action when the fresh session read is 401 and preserves suspended context', async () => {
@@ -159,7 +204,9 @@ it.each([
         await screen.getByRole('textbox', { name: 'Private draft' }).fill('A private draft')
         await screen.getByRole('button', { name: 'Protected action' }).click()
 
-        await expect.element(screen.getByRole('status', { name: labels.checkingSession })).toBeVisible()
+        await expect
+            .element(screen.getByRole('status', { name: labels.checkingSession }))
+            .toBeVisible()
         await expect
             .element(screen.getByRole('textbox', { name: 'Private draft' }))
             .not.toBeInTheDocument()
@@ -263,17 +310,14 @@ it.each(['expired', 'signedOut'] as const)(
         sessionStorage.setItem(participantAccessDisabledKey, block)
         const saved = block === 'expired' ? saveContext() : null
         const operation = vi.fn(async () => new Response(null, { status: 204 }))
-        vi.mocked(fetch)
-            .mockResolvedValueOnce(new Response(null, { status: 202 }))
-            .mockResolvedValueOnce(Response.json({ authenticated: true }, { status: 201 }))
-            .mockResolvedValueOnce(identity())
-            .mockResolvedValueOnce(identity())
+        vi.mocked(fetch).mockResolvedValueOnce(identity()).mockResolvedValueOnce(identity())
         const screen = await render(boundary(operation))
         await screen.getByRole('textbox', { name: labels.email }).fill('person@example.com')
         await screen.getByRole('button', { name: labels.sendCode }).click()
         await screen.getByRole('textbox', { name: labels.code }).fill('123456')
         expect(operation).not.toHaveBeenCalled()
         expect(nextRouterMock.replace).not.toHaveBeenCalled()
+        expect(verifyEmailCodeAction).not.toHaveBeenCalled()
         await screen.getByRole('button', { name: labels.verifyCode }).click()
         await expect
             .poll(() => vi.mocked(nextRouterMock.replace).mock.calls)
@@ -281,9 +325,12 @@ it.each(['expired', 'signedOut'] as const)(
         expect(operation).not.toHaveBeenCalled()
         expect(sessionStorage.getItem(participantOperationContextKey)).toBe(saved)
         expect(sessionStorage.getItem(participantAccessDisabledKey)).toBeNull()
+        expect(requestEmailCodeAction).toHaveBeenCalledExactlyOnceWith('person@example.com')
+        expect(verifyEmailCodeAction).toHaveBeenCalledExactlyOnceWith(
+            'person@example.com',
+            '123456',
+        )
         expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toStrictEqual([
-            '/api/participant/email-codes',
-            '/api/participant/sessions',
             '/api/participant/session',
         ])
         await screen.getByRole('button', { name: 'Protected action' }).click()
@@ -300,8 +347,6 @@ it('discards another owner’s suspended context after login and refuses their s
     saveContext()
     const operation = vi.fn(async () => new Response(null, { status: 204 }))
     vi.mocked(fetch)
-        .mockResolvedValueOnce(new Response(null, { status: 202 }))
-        .mockResolvedValueOnce(Response.json({ authenticated: true }, { status: 201 }))
         .mockResolvedValueOnce(identity(otherOwner))
         .mockResolvedValueOnce(identity(otherOwner))
     const screen = await render(boundary(operation, owner))
@@ -317,10 +362,7 @@ it('discards another owner’s suspended context after login and refuses their s
 it('does not continue when the post-verification session read fails', async () => {
     sessionStorage.setItem(participantAccessDisabledKey, 'expired')
     const operation = vi.fn(async () => new Response(null, { status: 204 }))
-    vi.mocked(fetch)
-        .mockResolvedValueOnce(new Response(null, { status: 202 }))
-        .mockResolvedValueOnce(Response.json({ authenticated: true }, { status: 201 }))
-        .mockResolvedValueOnce(new Response(null, { status: 502 }))
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 502 }))
     const screen = await render(boundary(operation))
     await screen.getByRole('textbox', { name: labels.email }).fill('person@example.com')
     await screen.getByRole('button', { name: labels.sendCode }).click()
@@ -331,21 +373,22 @@ it('does not continue when the post-verification session read fails', async () =
     expect(nextRouterMock.replace).not.toHaveBeenCalled()
 })
 
-it.each([204, 401, 502, 'network'] as const)(
+it.each(['confirmed', 'unconfirmed', 'network'] as const)(
     'clears context and local access on logout with %s, confirming only known outcomes',
     async (outcome) => {
         saveContext()
-        const request = vi.mocked(fetch).mockResolvedValueOnce(identity())
+        const request = vi.mocked(fetch).mockResolvedValue(identity())
 
         if (outcome === 'network') {
-            request.mockRejectedValueOnce(new Error('Connection lost'))
+            vi.mocked(signOutAction).mockRejectedValueOnce(new Error('Connection lost'))
         } else {
-            request.mockResolvedValueOnce(new Response(null, { status: outcome }))
+            vi.mocked(signOutAction).mockResolvedValueOnce({ confirmed: outcome === 'confirmed' })
         }
 
-        const screen = await render(boundary())
-        await screen.getByRole('button', { name: labels.signOut }).click()
-        const confirmed = outcome === 204 || outcome === 401
+        const screen = await render(boundaryWithAccountMenu())
+        await screen.getByRole('button', { name: getMessages('en').shell.accountMenu }).click()
+        await page.getByRole('menuitem', { name: labels.signOut }).click()
+        const confirmed = outcome === 'confirmed'
         await expect
             .element(screen.getByText(confirmed ? labels.signedOut : labels.revokeUnconfirmed))
             .toBeVisible()
@@ -353,11 +396,7 @@ it.each([204, 401, 502, 'network'] as const)(
         expect(sessionStorage.getItem(participantAccessDisabledKey)).toBe(
             confirmed ? 'signedOut' : 'revokeUnconfirmed',
         )
-        expect(fetch).toHaveBeenLastCalledWith('/api/participant/session', {
-            credentials: 'same-origin',
-            cache: 'no-store',
-            method: 'DELETE',
-        })
+        expect(signOutAction).toHaveBeenCalledExactlyOnceWith()
         await expect
             .element(screen.getByRole('button', { name: 'Protected action' }))
             .not.toBeInTheDocument()
@@ -379,14 +418,15 @@ it('rejects a stale preflight response after logout', async () => {
     const request = vi
         .mocked(fetch)
         .mockResolvedValueOnce(identity())
+        .mockResolvedValueOnce(identity())
         .mockReturnValueOnce(pendingRead)
-        .mockResolvedValueOnce(new Response(null, { status: 204 }))
-    const screen = await render(boundary(operation))
+    const screen = await render(boundaryWithAccountMenu(operation))
     await screen.getByRole('button', { name: 'Protected action' }).click()
-    await screen.getByRole('button', { name: labels.signOut }).click()
+    await screen.getByRole('button', { name: getMessages('en').shell.accountMenu }).click()
+    await page.getByRole('menuitem', { name: labels.signOut }).click()
     await expect.element(screen.getByText(labels.signedOut)).toBeVisible()
     resolveRead(identity())
-    await expect.poll(() => request.mock.settledResults[1]?.type).toBe('fulfilled')
+    await expect.poll(() => request.mock.settledResults[2]?.type).toBe('fulfilled')
     expect(operation).not.toHaveBeenCalled()
     await expect
         .element(screen.getByRole('button', { name: 'Protected action' }))

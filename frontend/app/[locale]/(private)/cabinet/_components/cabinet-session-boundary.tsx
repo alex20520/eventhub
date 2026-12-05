@@ -2,75 +2,98 @@
 
 import type { ComponentProps } from 'react'
 
-import { SessionLoading } from '#/modules/participant-session/session-loading'
-import { focusManager } from '@tanstack/react-query'
 import { Button } from '@repo/core/button'
+import { focusManager, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import { usePageTransition } from '#/hooks/use-page-transition'
 import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
+import { SessionLoading } from '#/modules/participant-session/session-loading'
 
 export function CabinetSessionBoundary({
-    snapshotId,
     recheckAccessOnRestore,
     retryServerReadOnFocus,
+    snapshotId,
     ...props
 }: ComponentProps<typeof ParticipantSessionBoundary> & {
-    snapshotId: string
     recheckAccessOnRestore?: boolean
     retryServerReadOnFocus?: boolean
+    snapshotId: string
 }) {
     const router = useRouter()
+    const client = useQueryClient()
+    const ownHistoryMarker = useRef<string | null>(null)
     const [activation, setActivation] = useState(0)
     const [suspendedSnapshot, setSuspendedSnapshot] = useState<string | null>(null)
 
     useLayoutEffect(() => {
+        const location = globalThis.location.href
+
         // Activity сохраняет state. Новый ключ при возврате запускает проверку владельца до показа карточек.
-        return () => setActivation((previous) => previous + 1)
+        return () => {
+            if (globalThis.location.href !== location) {
+                ownHistoryMarker.current = null
+            }
+
+            setActivation((previous) => previous + 1)
+        }
     }, [])
 
     useLayoutEffect(() => {
         if (!recheckAccessOnRestore) {
             return
         }
+
         // Запись истории переживает как скрытие Activity, так и повторное монтирование страницы.
         const state: unknown = globalThis.history.state
         const entry = typeof state === 'object' && state !== null ? state : {}
 
-        if ('managementSnapshotId' in entry && entry.managementSnapshotId === snapshotId) {
-            // oxlint-disable-next-line react/set-state-in-effect -- Скрываем прежние данные до первого кадра после возврата.
+        if (
+            'managementSnapshotId' in entry &&
+            entry.managementSnapshotId === snapshotId &&
+            ownHistoryMarker.current !== snapshotId
+        ) {
+            // HydrationBoundary обновляет существующий query после рендера: старый снимок нельзя переиспользовать.
+            client.removeQueries({ queryKey: ['participant'] })
             setSuspendedSnapshot(snapshotId)
             router.refresh()
             return
         }
 
+        // Повторный запуск эффекта в StrictMode не является возвратом через историю.
+        ownHistoryMarker.current = snapshotId
         globalThis.history.replaceState({ ...entry, managementSnapshotId: snapshotId }, '')
-    }, [recheckAccessOnRestore, router, snapshotId])
+    }, [client, recheckAccessOnRestore, router, snapshotId])
 
-    useLayoutEffect(() => {
-        function hide() {
-            flushSync(() => setSuspendedSnapshot(snapshotId))
+    function hide() {
+        if (recheckAccessOnRestore) {
+            client.removeQueries({ queryKey: ['participant'] })
         }
-        function show(event: PageTransitionEvent) {
-            if (event.persisted) {
-                hide()
-                router.refresh()
-            }
+
+        flushSync(() => setSuspendedSnapshot(snapshotId))
+    }
+
+    usePageTransition('pagehide', hide)
+    usePageTransition('pageshow', (event) => {
+        if (!event.persisted) {
+            return
         }
-        window.addEventListener('pagehide', hide)
-        window.addEventListener('pageshow', show)
-        return () => {
-            window.removeEventListener('pagehide', hide)
-            window.removeEventListener('pageshow', show)
-        }
-    }, [router, snapshotId])
+
+        hide()
+        router.refresh()
+    })
 
     useEffect(() => {
-        if (!retryServerReadOnFocus) return
+        if (!retryServerReadOnFocus) {
+            return
+        }
         // Серверный экран ошибки можно перечитать, даже когда reader ещё не смонтирован.
         return focusManager.subscribe((visible) => {
-            if (visible) router.refresh()
+            if (visible) {
+                router.refresh()
+            }
         })
     }, [retryServerReadOnFocus, router])
 

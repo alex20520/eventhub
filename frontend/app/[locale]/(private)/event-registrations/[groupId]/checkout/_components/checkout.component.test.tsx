@@ -21,7 +21,9 @@ import {
     clearPaymentOperation,
     savePaymentOperation,
 } from '#/modules/registration/payment-operation'
+import { nextRouterMock } from '#/tests/mocks/next-navigation'
 import { render, TestQuerySnapshot, testSession } from '#/tests/participant-query-harness'
+import { CabinetSessionBoundary } from '@/[locale]/(private)/cabinet/_components/cabinet-session-boundary'
 import { Checkout } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout'
 import { CheckoutReader } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-reader'
 import { useCheckoutPayment } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/use-checkout-payment'
@@ -277,6 +279,74 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         expect(request).toHaveBeenCalledTimes(1)
     })
 
+    it('при восстановлении страницы скрывает checkout до проверки владельца нового снимка', async () => {
+        const data = fixture()
+        allowPayment(data)
+        const initial = assembleCheckoutSnapshot(groupId, data.group.group, data.status)
+        const client = new QueryClient()
+        const key = participantKeys.checkout(ownerUserId, locale, groupId)
+        const currentSession = { user: { id: ownerUserId, email: 'owner@example.test' } }
+        const fetchSession = vi.fn(async () => Response.json(currentSession))
+        vi.stubGlobal('fetch', fetchSession)
+        const view = (snapshotId: string) => (
+            <CabinetSessionBoundary
+                snapshotId={snapshotId}
+                expectedOwnerUserId={ownerUserId}
+                labels={getMessages(locale).auth}
+                returnPath={`/${locale}/event-registrations/${groupId}/checkout`}
+                recheckAccessOnRestore
+            >
+                <TestQuerySnapshot queryKey={key} data={initial}>
+                    <CheckoutReader groupId={groupId} locale={locale} />
+                </TestQuerySnapshot>
+            </CabinetSessionBoundary>
+        )
+        const screen = await render(view('before'), client)
+        const participant = screen.getByText('Участник 2')
+        await expect.element(participant).toBeVisible()
+        globalThis.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+        expect(participant.query()).toBeNull()
+        expect(client.getQueryData(key)).toBeUndefined()
+        globalThis.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+        expect(nextRouterMock.refresh).toHaveBeenCalled()
+        expect(participant.query()).toBeNull()
+        expect(
+            screen.getByRole('button', { name: new RegExp(labels.continuePayment) }).query(),
+        ).toBeNull()
+        currentSession.user.id = 'other-owner'
+        await screen.rerender(view('after'))
+        await expect
+            .element(screen.getByText(getMessages(locale).auth.sessionChanged))
+            .toBeVisible()
+        expect(participant.query()).toBeNull()
+        expect(client.getQueryData(key)).toBeUndefined()
+    })
+
+    it('react query объединяет focus и visibility во время одного GET', async () => {
+        const data = fixture()
+        const request = mockReads(data, locale)
+        const initial = assembleCheckoutSnapshot(groupId, data.group.group, data.status)
+        const screen = await render(checkout(locale, initial))
+        await expect.element(screen.getByText('Участник 2')).toBeVisible()
+        globalThis.dispatchEvent(new PageTransitionEvent('pageshow'))
+        expect(request).not.toHaveBeenCalled()
+
+        const pending = Promise.withResolvers<Response>()
+        request.mockReturnValue(pending.promise)
+        globalThis.dispatchEvent(new Event('focus'))
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+        await expect.element(screen.getByRole('button', { name: labels.retry })).toBeDisabled()
+        expect(request).toHaveBeenCalledTimes(1)
+        pending.resolve(snapshotResponse(data))
+        await expect.element(screen.getByRole('button', { name: labels.retry })).toBeEnabled()
+        expect(request).toHaveBeenCalledTimes(1)
+
+        request.mockImplementation(async () => snapshotResponse(data))
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+        await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+        await expect.element(screen.getByRole('button', { name: labels.retry })).toBeEnabled()
+    })
+
     it('после полной отмены обновляет ту же заявку, убирает оплату и не восстанавливает места', async () => {
         fakeClock(boundary - 60_000)
         const data = fixture([seat(2), seat(3)], {
@@ -316,50 +386,43 @@ describe.each(['ru', 'en'] as const)('checkout: %s', (locale) => {
         expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
     })
 
-    it.each(['pageshow', 'visibilitychange'] as const)(
-        'возврат из открытого шлюза через %s читает отменённую заявку, даже при успехе платежа',
-        async (eventType) => {
-            fakeClock(boundary - 60_000)
-            const data = fixture([seat(2), seat(3)], {
-                holdExpiresAt: deadline,
-                offer: { paymentId: '019b1000-0000-7000-8000-000000000008', redirectUrl },
-            })
-            allowPayment(data)
-            const request = mockReads(data, locale)
-            const screen = await render(checkout(locale))
-            await expect
-                .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
-                .toBeVisible()
+    it('возврат на вкладку шлюза читает отменённую заявку, даже при успехе платежа', async () => {
+        fakeClock(boundary - 60_000)
+        const data = fixture([seat(2), seat(3)], {
+            holdExpiresAt: deadline,
+            offer: { paymentId: '019b1000-0000-7000-8000-000000000008', redirectUrl },
+        })
+        allowPayment(data)
+        const request = mockReads(data, locale)
+        const screen = await render(checkout(locale))
+        await expect
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
+            .toBeVisible()
 
-            const cancelled = cancelledFixture('succeeded')
-            const pending = Promise.withResolvers<Response>()
-            request.mockImplementation(async () => pending.promise)
-            globalThis.dispatchEvent(
-                eventType === 'pageshow'
-                    ? new PageTransitionEvent('pageshow', { persisted: true })
-                    : new Event('visibilitychange'),
-            )
-            await expect
-                .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
-                .toBeDisabled()
-            expect(screen.getByText(labels.loading).query()).toBeNull()
-            expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
-            // Соседние события возврата не запускают перекрывающиеся чтения.
-            globalThis.dispatchEvent(new Event('visibilitychange'))
-            pending.resolve(snapshotResponse(cancelled))
-            await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
-            expect(screen.container.querySelector('[role="timer"]')).toBeNull()
-            expect(
-                screen.getByRole('button', { name: new RegExp(labels.continuePayment) }).query(),
-            ).toBeNull()
-            expect(request).toHaveBeenCalledTimes(2)
-            expect(request.mock.calls.map(([url]) => url)).toStrictEqual([
-                `${groupPath}/checkout?locale=${locale}`,
-                `${groupPath}/checkout?locale=${locale}`,
-            ])
-            expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
-        },
-    )
+        const cancelled = cancelledFixture('succeeded')
+        const pending = Promise.withResolvers<Response>()
+        request.mockImplementation(async () => pending.promise)
+        globalThis.dispatchEvent(new Event('visibilitychange'))
+        await expect
+            .element(screen.getByRole('button', { name: new RegExp(labels.continuePayment) }))
+            .toBeDisabled()
+        expect(screen.getByText(labels.loading).query()).toBeNull()
+        expect(screen.container.querySelector(`a[href="${redirectUrl}"]`)).toBeNull()
+        // Соседние события возврата не запускают перекрывающиеся чтения.
+        globalThis.dispatchEvent(new Event('visibilitychange'))
+        pending.resolve(snapshotResponse(cancelled))
+        await expect.element(screen.getByText(labels.cancelled)).toBeVisible()
+        expect(screen.container.querySelector('[role="timer"]')).toBeNull()
+        expect(
+            screen.getByRole('button', { name: new RegExp(labels.continuePayment) }).query(),
+        ).toBeNull()
+        expect(request).toHaveBeenCalledTimes(2)
+        expect(request.mock.calls.map(([url]) => url)).toStrictEqual([
+            `${groupPath}/checkout?locale=${locale}`,
+            `${groupPath}/checkout?locale=${locale}`,
+        ])
+        expect(request.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
+    })
 
     it('после перезагрузки с сохранённой попыткой читает полную отмену без восстановления оплаты', async () => {
         fakeClock(boundary - 60_000)

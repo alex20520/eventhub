@@ -7,10 +7,10 @@ import { QuerySnapshot } from '#/components/providers/query-provider/query-snaps
 import { getLocale } from '#/i18n/locale'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { ParticipantSessionBoundary } from '#/modules/participant-session/participant-session-boundary'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { getParticipantCabinet } from '#/server/cabinet-adapter'
 import { readCheckoutSnapshot } from '#/server/checkout-snapshot'
+import { CabinetSessionBoundary } from '@/[locale]/(private)/cabinet/_components/cabinet-session-boundary'
 import { CheckoutReader } from '@/[locale]/(private)/event-registrations/[groupId]/checkout/_components/checkout-reader'
 
 export const instant = false
@@ -39,9 +39,10 @@ async function LocalizedCheckoutPage({ params }: { params: Promise<{ groupId: st
 
     return (
         <div className="mx-auto grid w-full max-w-[856px] min-w-0 gap-6">
-            <ParticipantSessionBoundary
+            <CabinetSessionBoundary
+                snapshotId={crypto.randomUUID()}
+                recheckAccessOnRestore
                 expectedOwnerUserId={initial?.ownerUserId}
-                showSignOut={false}
                 labels={labels.auth}
                 returnPath={localizedPath(
                     `/event-registrations/${encodeURIComponent(groupId)}/checkout`,
@@ -54,7 +55,7 @@ async function LocalizedCheckoutPage({ params }: { params: Promise<{ groupId: st
                 >
                     <CheckoutReader groupId={groupId} locale={locale} />
                 </QuerySnapshot>
-            </ParticipantSessionBoundary>
+            </CabinetSessionBoundary>
         </div>
     )
 }
