@@ -180,8 +180,9 @@ export const messages = {
         checkout: {
             title: 'Проверьте и оплатите',
             intro: 'Один платёж для всей группы. Каждый участник получит собственное подтверждение.',
-            reserved: 'Места зарезервированы',
-            holdUntil: 'Мест: {count} · до',
+            reservedOne: 'Место зарезервировано',
+            reserved: 'Зарезервировано мест: {count}',
+            holdUntil: 'Оплатите до',
             holdNote:
                 'Завершите оплату до истечения времени. Повторная попытка не продлевает резерв.',
             secure: 'Оплата проходит на защищённой странице шлюза',
@@ -930,8 +931,9 @@ export const messages = {
         checkout: {
             title: 'Review and pay',
             intro: 'One payment for the whole group. Each participant receives their own confirmation.',
-            reserved: 'Seats reserved',
-            holdUntil: 'Seats: {count} · until',
+            reservedOne: 'Seat reserved',
+            reserved: '{count} seats reserved',
+            holdUntil: 'Pay by',
             holdNote:
                 'Complete payment before the reservation expires. Retrying does not extend it.',
             secure: 'Payment takes place on the secure gateway page',

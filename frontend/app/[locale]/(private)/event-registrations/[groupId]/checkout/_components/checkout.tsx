@@ -91,7 +91,12 @@ export function Checkout({
     const { event } = snapshot
     const start = event && new Date(event.startsAt)
     const date = event && start && getCalendarDateParts(start, locale, event.timezone)
-    const pending = seats.some((seat) => seat.effectiveStatus === 'pending_payment')
+    const pendingCount = seats.filter((seat) => seat.effectiveStatus === 'pending_payment').length
+    const pending = pendingCount > 0
+    const reservedLabel = pendingCount === 1
+        ? labels.checkout.reservedOne
+        : labels.checkout.reserved.replace('{count}', String(pendingCount))
+    const deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
     const amount = checkoutPrice(snapshot, locale)
 
     return (
@@ -104,25 +109,18 @@ export function Checkout({
                     <div>
                         <TypographyPreset as="strong" preset="label">
                             {remainingSeconds > 0
-                                ? labels.checkout.reserved
+                                ? reservedLabel
                                 : labels.checkout.deadline}
                         </TypographyPreset>
                         <p>
-                            {labels.checkout.holdUntil.replace(
-                                '{count}',
-                                String(
-                                    seats.filter(
-                                        (seat) => seat.effectiveStatus === 'pending_payment',
-                                    ).length,
-                                ),
-                            )}{' '}
+                            {labels.checkout.holdUntil}{' '}
                             <time dateTime={holdExpiresAt}>
                                 {new Intl.DateTimeFormat(locale, {
                                     hour: '2-digit',
                                     minute: '2-digit',
-                                    timeZone: event?.timezone ?? 'UTC',
+                                    timeZone: deviceTimezone,
                                 }).format(new Date(holdExpiresAt))}{' '}
-                                {formatTimezoneLabel(event?.timezone ?? 'UTC', new Date(holdExpiresAt), locale)}
+                                {formatTimezoneLabel(deviceTimezone, new Date(holdExpiresAt), locale)}
                             </time>
                         </p>
                         {remainingSeconds === 0 && <p>{labels.checkout.deadlineReached}</p>}
