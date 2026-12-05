@@ -64,17 +64,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    ".next/catalog/types/**/*.ts",
-    ".next/catalog/dev/types/**/*.ts",
-    ".next/e2e-development/types/**/*.ts",
-    ".next/e2e-development/dev/types/**/*.ts",
-    ".next/e2e-catalog/types/**/*.ts",
-    ".next/e2e-catalog/dev/types/**/*.ts",
-    ".next/e2e-payment-result-direct/types/**/*.ts",
-    ".next/e2e-payment-result-direct/dev/types/**/*.ts",
-    ".next/place-record/types/**/*.ts",
-    ".next/place-record/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

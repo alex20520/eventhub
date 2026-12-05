@@ -194,3 +194,17 @@ chaos-default:
 	curl -fsS -X POST $(GATEWAY)/_admin/chaos/reset && echo
 	curl -fsS -X POST $(PARTNER)/_admin/chaos/reset && echo
 	docker compose up -d mail-chaos
+
+.PHONY: registration-acceptance partial-group-payment-acceptance participant-ingress-test
+
+## Проверить вход, создание записи и доставку письма на изолированном стенде.
+registration-acceptance:
+	bash scripts/run-registration-acceptance.sh --isolated-docker
+
+## Проверить частичную оплату групповой заявки через тестовый платёжный шлюз.
+partial-group-payment-acceptance:
+	bash scripts/run-partial-group-payment-acceptance.sh
+
+## Проверить доступ участника и сотрудников через прокси и выгрузку участников в CSV.
+participant-ingress-test:
+	bash scripts/check-participant-ingress.sh --isolated-docker
