@@ -194,7 +194,7 @@ test.describe('participant private access boundary', () => {
         await setSession(context, 'private-owner-one')
         await page.goto('/en/auth')
         await expect(
-            page.getByRole('button', { name: getMessages('en').auth.signOut }),
+            page.getByRole('link', { name: getMessages('en').auth.continue, exact: true }),
         ).toBeVisible()
 
         for (const [token, owner] of [
@@ -218,7 +218,7 @@ test.describe('participant private access boundary', () => {
         await page.reload()
         await expect(page.getByText(getMessages('en').auth.sessionExpired)).toBeVisible()
         await expect(
-            page.getByRole('button', { name: getMessages('en').auth.signOut }),
+            page.getByRole('link', { name: getMessages('en').auth.continue, exact: true }),
         ).toHaveCount(0)
     })
 
@@ -241,7 +241,7 @@ test.describe('participant private access boundary', () => {
                 const page = await current.newPage()
                 await page.goto(path)
                 await expect(
-                    page.getByRole('button', { name: getMessages('en').auth.signOut }),
+                    page.getByRole('link', { name: getMessages('en').auth.continue, exact: true }),
                 ).toBeVisible()
                 await expect(page).toHaveTitle(`${getMessages('en').auth.eyebrow} · EventHub`)
 
@@ -274,7 +274,7 @@ test.describe('participant private access boundary', () => {
         })
         await setSession(context, 'private-owner-one')
         await page.goto('/en/auth')
-        await expect(page.getByRole('button', { name: labels.signOut })).toBeVisible()
+        await expect(page.getByRole('link', { name: labels.continue, exact: true })).toBeVisible()
         await page.evaluate(
             ({ key, ownerUserId }) => {
                 sessionStorage.setItem(
@@ -287,7 +287,7 @@ test.describe('participant private access boundary', () => {
 
         await setSession(context, 'private-owner-two')
         await page.reload()
-        await expect(page.getByRole('button', { name: labels.signOut })).toBeVisible()
+        await expect(page.getByRole('link', { name: labels.continue, exact: true })).toBeVisible()
         expect(
             await page.evaluate(
                 (key) => sessionStorage.getItem(key),
@@ -314,7 +314,7 @@ test.describe('participant private access boundary', () => {
         await setSession(context, 'private-owner-two')
         await page.reload()
         await expect(page.getByText(labels.sessionExpired)).toBeVisible()
-        await expect(page.getByRole('button', { name: labels.signOut })).toHaveCount(0)
+        await expect(page.getByRole('link', { name: labels.continue, exact: true })).toHaveCount(0)
         expect(
             await page.evaluate(
                 (key) => JSON.parse(sessionStorage.getItem(key) ?? 'null'),

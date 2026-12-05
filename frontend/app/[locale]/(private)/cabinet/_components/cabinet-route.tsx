@@ -23,7 +23,6 @@ export async function CabinetRouteShell({
     retryServerReadOnFocus = false,
     returnPath,
     showNavigation = true,
-    showSignOut,
     showTitle = true,
     title,
 }: {
@@ -36,7 +35,6 @@ export async function CabinetRouteShell({
     retryServerReadOnFocus?: boolean
     returnPath: string
     showNavigation?: boolean
-    showSignOut?: boolean
     showTitle?: boolean
     title: string
 }) {
@@ -53,7 +51,6 @@ export async function CabinetRouteShell({
             labels={labels.auth}
             loadingFallback={loadingFallback}
             returnPath={returnPath}
-            showSignOut={showSignOut}
         >
             <section className="grid gap-6">
                 {header ?? (showTitle ? <h1 className="font-display text-3xl">{title}</h1> : null)}

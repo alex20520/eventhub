@@ -12,18 +12,18 @@ const session = testSession('organizer')
 const read = vi.fn(async () => new Response(null, { status: 403 }))
 const context = { ...session, runProtected: read }
 
-it('убирает загруженное событие после отзыва роли', async () => {
-    const labels = getMessages('ru').management
+it.each([
+    ['organizer', 'ru'],
+    ['organizer', 'en'],
+    ['admin', 'ru'],
+    ['admin', 'en'],
+] as const)('убирает загруженное событие после отзыва роли: %s %s', async (scope, locale) => {
+    const labels = getMessages(locale).management
     const title = 'Событие организатора'
     await render(
         <ParticipantSessionContext.Provider value={context}>
             <TestQuerySnapshot
-                queryKey={participantKeys.managementEvents(
-                    session.ownerUserId,
-                    'organizer',
-                    'ru',
-                    1,
-                )}
+                queryKey={participantKeys.managementEvents(session.ownerUserId, scope, locale, 1)}
                 data={{
                     items: [
                         {
@@ -31,32 +31,48 @@ it('убирает загруженное событие после отзыва
                             title,
                             startsAt: '2026-12-01T10:00:00Z',
                             timezone: 'UTC',
+                            endsAt: null,
+                            capacity: 2,
+                            occupiedSeats: 3,
+                            features: { occupancySummaryAvailable: false },
                             published: true,
                             warning: { code: 'capacity_conflict', occupiedSeats: 3, capacity: 2 },
-                            availability: { availableSeats: 0 },
+                            availability: {
+                                availableSeats: 0,
+                                canRegister: false,
+                                reason: 'capacity_conflict',
+                                calculatedAt: '2026-12-01T10:00:00Z',
+                            },
                         },
                     ],
                     pagination: { page: 1, pageSize: 20, totalItems: 1 },
                 }}
             >
                 <ManagementEventsReader
-                    scope="organizer"
-                    locale="ru"
+                    scope={scope}
+                    locale={locale}
                     page={1}
                     bitrixAdminUrl="https://bitrix.example/bitrix/admin/"
                 />
             </TestQuerySnapshot>
         </ParticipantSessionContext.Provider>,
     )
+    const internalLink = page.getByRole('link', { name: title, exact: true })
+    await expect
+        .element(internalLink)
+        .toHaveAttribute('href', `/${locale}/${scope}/events/1/participants`)
+    await expect.element(internalLink).not.toHaveAttribute('target')
     const row = page.getByRole('heading', { name: title })
     await expect.element(row).toBeVisible()
-    await expect
-        .element(page.getByRole('link', { name: labels.openBitrix }))
-        .toHaveAttribute('href', 'https://bitrix.example/bitrix/admin/')
+    const bitrix = page.getByRole('link', { name: labels.openBitrix })
+    await expect.element(bitrix).toHaveAttribute('href', 'https://bitrix.example/bitrix/admin/')
+    await expect.element(bitrix).toHaveAttribute('target', '_blank')
+    await expect.element(bitrix).toHaveAttribute('rel', 'noopener noreferrer')
+    await expect.element(bitrix).toHaveAttribute('referrerpolicy', 'no-referrer')
     await expect
         .element(page.getByText(labels.conflict, { exact: false }))
         .toHaveTextContent(
-            `${labels.conflict} (3 / 2). ${labels.available}: 0. ${labels.openBitrix}`,
+            `${labels.conflict} (3 / 2). ${labels.available}: 0. ${labels.capacityPreserved} ${labels.openBitrix}`,
         )
     await page.getByRole('button', { name: labels.refresh }).click()
     await expect.element(page.getByRole('alert')).toHaveTextContent(labels.forbidden)
@@ -91,3 +107,40 @@ it('при возврате на вкладку перечитывает спи�
     await expect.element(page.getByRole('alert')).toHaveTextContent(labels.refreshFailed)
     expect(refresh).toHaveBeenCalledTimes(1)
 })
+
+it.each([
+    ['admin', 'ru'],
+    ['organizer', 'en'],
+] as const)(
+    'возвращает с пустой дальней страницы через общую пагинацию: %s %s',
+    async (scope, locale) => {
+        const labels = getMessages(locale)
+        await render(
+            <ParticipantSessionContext.Provider value={session}>
+                <TestQuerySnapshot
+                    queryKey={participantKeys.managementEvents(
+                        session.ownerUserId,
+                        scope,
+                        locale,
+                        7,
+                    )}
+                    data={{ items: [], pagination: { page: 7, pageSize: 20, totalItems: 0 } }}
+                >
+                    <ManagementEventsReader scope={scope} locale={locale} page={7} />
+                </TestQuerySnapshot>
+            </ParticipantSessionContext.Provider>,
+        )
+        const pagination = page.getByRole('navigation', { name: labels.management.pagination })
+        await expect.element(pagination).toHaveAttribute('data-slot', 'pagination')
+        const first = labels.cabinet.pagePosition.replace('{page}', '1').replace('{pages}', '1')
+        await expect
+            .element(pagination.getByRole('link', { name: first }))
+            .toHaveAttribute('href', `/${locale}/${scope}`)
+        await expect
+            .element(pagination.getByRole('link', { name: labels.management.previous }))
+            .toHaveAttribute('href', `/${locale}/${scope}`)
+        await expect
+            .element(pagination.getByRole('link', { name: labels.management.next }))
+            .not.toBeInTheDocument()
+    },
+)

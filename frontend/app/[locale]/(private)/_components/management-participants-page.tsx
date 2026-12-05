@@ -84,6 +84,8 @@ async function Participants({ params, scope, searchParams }: Props) {
             ownerUserId={result.ownerUserId}
             title={getMessages(locale).management.participants}
             returnPath={returnPath}
+            showTitle={false}
+            showNavigation={false}
             recheckAccessOnRestore
         >
             <QuerySnapshot
@@ -99,7 +101,7 @@ async function Participants({ params, scope, searchParams }: Props) {
             >
                 <ManagementParticipantsReader
                     bitrixAdminUrl={serverEnvironment.BITRIX_ADMIN_URL}
-                    {...{ scope, locale, eventId, page, status }}
+                    {...{ scope, locale, eventId }}
                 />
             </QuerySnapshot>
         </CabinetRouteShell>

@@ -50,14 +50,16 @@ export default async function RegistrationPage({ params, searchParams }: Registr
             </Link>
             <h1 className="font-display text-3xl">{labels.registration.title}</h1>
 
-            <p className="hidden noscript:block">{labels.registration.javascriptRequired}</p>
+            <p className={`
+                hidden
+                noscript:block
+            `}>{labels.registration.javascriptRequired}</p>
             <ParticipantSessionBoundary
                 loadingFallback={
                     <div className="noscript:hidden">
                         <SessionLoading label={labels.auth.checkingSession} />
                     </div>
                 }
-                showSignOut={false}
                 labels={labels.auth}
                 returnPath={
                     localizedPath(`${eventPath}/registration`, locale) +

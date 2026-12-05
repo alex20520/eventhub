@@ -3,11 +3,23 @@ import type { ManagementParticipants } from '@repo/api'
 import type { Locale } from '#/i18n/messages'
 import type { Scope } from '#/modules/management/participant-query'
 
+import { Badge } from '@repo/core/badge'
+import { cn } from '@repo/core/cn'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@repo/core/table'
 import Link from 'next/link'
 
 import { getMessages } from '#/i18n/messages'
 import { eventPrice } from '#/modules/events/price'
 import { registrationCardHref } from '#/modules/management/participant-query'
+
+const paymentVariants = {
+    created: 'outline',
+    uncertain: 'warning',
+    pending: 'warning',
+    succeeded: 'success',
+    failed: 'destructive',
+    expired: 'outline',
+} as const
 
 export function ManagementParticipantTable({
     data,
@@ -38,70 +50,86 @@ export function ManagementParticipantTable({
         labels.refund,
     ]
     return (
-        <table className={`
-            block w-full min-w-0
+        <Table className={`
+            block w-full min-w-0 text-xs
             xl:table xl:table-fixed
-        `}>
-            <thead className={`
-                sr-only
+        `} aria-label={labels.participants}>
+            <TableHeader className={`
+                sr-only bg-muted text-left text-2xs font-extrabold tracking-wide
+                text-muted-foreground uppercase
                 xl:not-sr-only xl:table-header-group
             `}>
-                <tr>
-                    {columns.map((label) => (
-                        <th key={label} scope="col" className="p-2 text-start">
+                <TableRow className="border-input">
+                    {columns.map((label, index) => (
+                        <TableHead key={label} className={`
+                            px-3 text-2xs font-extrabold
+                            ${index === 0 ? 'w-[22%]' : ''}
+                        `}>
                             {label}
-                        </th>
+                        </TableHead>
                     ))}
-                </tr>
-            </thead>
-            <tbody className={`
-                grid gap-3
+                </TableRow>
+            </TableHeader>
+            <TableBody className={`
+                block
                 xl:table-row-group
             `}>
                 {data.items.map((seat) => {
+                    // API сохраняет порядок создания по уникальному attempt_number;
+                    // время создания не передаётся, совпадение времён порядок не меняет.
+                    const latestPayment = seat.payment.at(-1)
+                    const statusVariants = {
+                        confirmed: 'success',
+                        pending_payment: 'warning',
+                        expired: 'outline',
+                        cancelled: 'outline',
+                    } as const
                     const values = [
                         <>
-                            {seat.participantName}
-                            <br />
-                            {seat.participantEmail}
+                            <p className="font-bold">{seat.participantName}</p>
+                            <p className="mt-1 text-muted-foreground">{seat.participantEmail}</p>
                         </>,
                         <>
                             {scope === 'admin' ? (
-                                <Link
-                                    className="inline-flex min-h-11 items-center underline"
-                                    prefetch={false}
-                                    href={registrationCardHref(
-                                        locale,
-                                        seat.registrationId,
-                                        page,
-                                        status,
-                                    )}
-                                >
+                                <Link className={`
+                                    inline-flex min-h-11 items-center font-mono text-primary
+                                    underline underline-offset-4
+                                `} prefetch={false} href={registrationCardHref(locale, seat.registrationId, page, status)}>
                                     {seat.registrationId}
                                 </Link>
                             ) : (
-                                seat.registrationId
+                                <span className="font-mono">{seat.registrationId}</span>
                             )}
-                            <br />
-                            {seat.groupId}
+                            <p className="mt-1 font-mono text-muted-foreground">{seat.groupId}</p>
                         </>,
                         <>
                             <time dateTime={seat.createdAt}>
                                 {time.format(new Date(seat.createdAt))}
-                            </time>{' '}
-                            · {data.event.timezone}
+                            </time>
+                            <p className="mt-1 text-muted-foreground">{data.event.timezone}</p>
                         </>,
-                        eventPrice(seat, locale),
-                        labels.statuses[seat.status],
-                        seat.payment.length > 0
-                            ? seat.payment.map((p) => (
-                                  <div key={p.paymentId}>{labels.paymentStates[p.status]}</div>
-                              ))
-                            : labels.noOperations,
+                        <span key="price" className="font-mono tabular-nums">
+                            {eventPrice(seat, locale)}
+                        </span>,
+                        <Badge key="status" variant={statusVariants[seat.status]}>
+                            {labels.statuses[seat.status]}
+                        </Badge>,
+                        latestPayment ? (
+                            <Badge key="payment" variant={paymentVariants[latestPayment.status]}>
+                                {labels.paymentStates[latestPayment.status]}
+                            </Badge>
+                        ) : (
+                            labels.noOperations
+                        ),
                         <>
                             {seat.refund.map((r) => (
-                                <div key={r.refundId}>
-                                    {cabinet.cancellationResult.refundStatuses[r.status]}
+                                <div key={r.refundId} className={`
+                                    mb-1
+                                    last:mb-0
+                                `}>
+                                    <Badge variant="info">
+                                        {cabinet.cancellationResult.refundStatuses[r.status]}
+                                    </Badge>
                                 </div>
                             ))}
                             {seat.financial
@@ -110,26 +138,32 @@ export function ManagementParticipantTable({
                         </>,
                     ]
                     return (
-                        <tr key={seat.registrationId} className={`
-                                grid min-w-0 border-t align-top
-                                sm:grid-cols-2
-                                xl:table-row
-                            `}>
+                        <TableRow key={seat.registrationId} className={`
+                            block min-w-0 px-4 py-3 align-top
+                            last:border-b-0
+                            hover:bg-muted/40
+                            xl:table-row xl:p-0
+                        `}>
                             {columns.map((label, index) => (
-                                <td key={label} className="min-w-0 p-2 wrap-anywhere">
+                                <TableCell key={label} className={cn(`
+                                    min-w-0 px-0 py-1.5 align-top wrap-anywhere
+                                    xl:table-cell xl:px-3 xl:py-4 xl:text-left
+                                `, index === 0 ? 'block pb-3 text-left' : 'flex items-start justify-between gap-4 text-right')}>
                                     <span aria-hidden="true" className={`
-                                            block font-semibold
-                                            xl:hidden
-                                        `}>
+                                        shrink-0 text-2xs font-extrabold tracking-wide
+                                        text-muted-foreground uppercase
+                                        ${index === 0 ? 'hidden' : ''}
+                                        xl:hidden
+                                    `}>
                                         {label}
                                     </span>
-                                    {values[index]}
-                                </td>
+                                    <div className="min-w-0">{values[index]}</div>
+                                </TableCell>
                             ))}
-                        </tr>
+                        </TableRow>
                     )
                 })}
-            </tbody>
-        </table>
+            </TableBody>
+        </Table>
     )
 }

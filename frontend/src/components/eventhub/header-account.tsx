@@ -1,6 +1,8 @@
 'use client'
 
 import type { Locale } from '#/i18n/messages'
+import type { useParticipantSessionController } from '#/modules/participant-session/use-participant-session-controller'
+import type { NavigationLink } from '#/navigation/routes'
 
 import { Menu } from '@repo/core/menu'
 import { LogOutIcon, UserRoundIcon } from 'lucide-react'
@@ -11,19 +13,25 @@ import { useRef } from 'react'
 import { headerIconButtonVariants } from '#/components/eventhub/site-header-variants'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { useParticipantSessionController } from '#/modules/participant-session/use-participant-session-controller'
 import { activeNavHref, navigation } from '#/navigation/routes'
 
-export function HeaderAccount({ locale }: { locale: Locale }) {
+export function HeaderAccount({
+    links,
+    locale,
+    session,
+}: {
+    links: readonly NavigationLink[]
+    locale: Locale
+    session: Pick<ReturnType<typeof useParticipantSessionController>, 'signOut' | 'state'>
+}) {
     const labels = getMessages(locale)
     const pathname = usePathname()
     const loginRef = useRef<HTMLAnchorElement>(null)
-    const { signOut, state } = useParticipantSessionController()
+    const { signOut, state } = session
     const icon = <UserRoundIcon aria-hidden="true" className="size-5" strokeWidth={1.8} />
     const authenticated = state.status === 'authenticated'
     const loading = state.status === 'loading'
     const triggerRef = useRef<HTMLButtonElement>(null)
-    const links = [navigation.catalog, navigation.cabinet]
     const active = activeNavHref(pathname?.replace(/^\/(en|ru)(?=\/|$)/, '') || '/', links)
     const className = headerIconButtonVariants({ variant: 'cabinet' })
 
@@ -33,7 +41,8 @@ export function HeaderAccount({ locale }: { locale: Locale }) {
         if (result !== undefined) {
             requestAnimationFrame(() => {
                 const login = loginRef.current
-                if (login?.getClientRects().length) {
+
+                if (login && login.getClientRects().length > 0) {
                     login.focus()
                 } else {
                     triggerRef.current?.focus()
@@ -46,9 +55,9 @@ export function HeaderAccount({ locale }: { locale: Locale }) {
         <>
             {loading && (
                 <button type="button" aria-label={labels.auth.checkingSession} className={`
-                        ${className}
-                        max-[900px]:hidden
-                    `} disabled>
+                    ${className}
+                    max-[900px]:hidden
+                `} disabled>
                     {icon}
                 </button>
             )}
@@ -88,7 +97,14 @@ export function HeaderAccount({ locale }: { locale: Locale }) {
                                         <Link href={localizedPath(href, locale)} prefetch={false} />
                                     }
                                     aria-current={active === href ? 'location' : undefined}
-                                    className="block rounded-sm px-3 py-2 text-sm font-semibold outline-none aria-[current=location]:bg-secondary aria-[current=location]:text-secondary-foreground data-highlighted:bg-muted min-[901px]:hidden"
+                                    className={`
+                                        block rounded-sm px-3 py-2 text-sm font-semibold
+                                        outline-none
+                                        aria-[current=location]:bg-secondary
+                                        aria-[current=location]:text-secondary-foreground
+                                        data-highlighted:bg-muted
+                                        min-[901px]:hidden
+                                    `}
                                     closeOnClick
                                 >
                                     {labels.shell[labelKey]}
@@ -102,7 +118,11 @@ export function HeaderAccount({ locale }: { locale: Locale }) {
                                             prefetch={false}
                                         />
                                     }
-                                    className="block rounded-sm px-3 py-2 text-sm font-semibold outline-none data-highlighted:bg-muted"
+                                    className={`
+                                        block rounded-sm px-3 py-2 text-sm font-semibold
+                                        outline-none
+                                        data-highlighted:bg-muted
+                                    `}
                                     closeOnClick
                                 >
                                     {labels.shell.signIn}

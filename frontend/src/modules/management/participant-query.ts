@@ -56,8 +56,18 @@ export function participantHref(
     )
 }
 
-export function registrationCardHref(locale: Locale, id: string, listPage: number, status: string) {
+export function registrationCardHref(
+    locale: Locale,
+    id: string,
+    listPage: number,
+    status: string,
+    page = 1,
+) {
     const search = new URLSearchParams()
+
+    if (page !== 1) {
+        search.set('page', String(page))
+    }
 
     if (listPage !== 1) {
         search.set('listPage', String(listPage))

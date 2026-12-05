@@ -1,5 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 
+import { handleEmployeePreviewFixture } from './employee-preview.mjs'
+
 const ownerUserId = '019b1000-0000-7000-8000-000000000001'
 const registrationId = '019b1000-0000-7000-8000-000000000003'
 const groupId = '019b1000-0000-7000-8000-000000000004'
@@ -308,6 +310,14 @@ function revokeSession(response, token) {
 }
 
 function handleSession(request, response, token) {
+    const roles = ['ROLE_PARTICIPANT']
+
+    if (token === 'cabinet-management-admin') {
+        roles.push('ROLE_ADMIN')
+    } else if (token === 'cabinet-management-organizer') {
+        roles.push('ROLE_ORGANIZER')
+    }
+
     if (request.method === 'DELETE') {
         revokeSession(response, token)
     } else if (
@@ -331,7 +341,7 @@ function handleSession(request, response, token) {
                         recoveryOwnerB(token)
                             ? 'cabinet-b@example.test'
                             : 'cabinet@example.test',
-                    roles: token === 'cabinet-management-admin' ? ['ROLE_PARTICIPANT', 'ROLE_ADMIN'] : ['ROLE_PARTICIPANT'],
+                    roles,
                 },
                 expiresAt,
             }),
@@ -754,7 +764,11 @@ async function createFixtureSession(request, response) {
     const { email } = JSON.parse(body)
     let token = 'cabinet-owner'
 
-    if (/^cabinet-recovery-(?:return|owner-b)-[a-z0-9-]+@example\.test$/.test(email)) {
+    if (/^cabinet-routes-[a-f0-9-]+@example\.test$/.test(email)) {
+        token = email.split('@')[0]
+    } else if (email === 'cabinet-employee-organizer@example.test') {
+        token = 'cabinet-employee-organizer'
+    } else if (/^cabinet-recovery-(?:return|owner-b)-[a-z0-9-]+@example\.test$/.test(email)) {
         token = email.split('@')[0]
     } else if (email === 'cabinet-result-pending@example.test') {
         token = 'cabinet-result-pending'
@@ -806,6 +820,10 @@ async function handleRecoveryFixture(request, response, url, token) {
 export async function handleCabinetFixture(request, response, url) {
     const token = request.headers.authorization?.replace(/^Bearer /, '')
 
+    if (handleEmployeePreviewFixture(request, response, url)) {
+        return true
+    }
+
     if (await handleRecoveryFixture(request, response, url, token)) {
         return true
     }
@@ -825,13 +843,62 @@ export async function handleCabinetFixture(request, response, url) {
         if (token !== 'cabinet-management-admin') {
             sendError(response, 403, 'forbidden')
         } else {
-            response.end(JSON.stringify({ registration: registration('en', token), timeline: [], pagination: {page:1,pageSize:20,totalItems:0} }))
+            const locale = url.searchParams.get('locale') ?? 'ru'
+            const page = Number(url.searchParams.get('page') ?? 1)
+            const place = registration(locale, token)
+            place.isGroupAuthor = false
+            place.participant = { name: 'Алексей Смирнов', email: 'a.smirnov@example.com' }
+            place.event.title = 'EventHub Conf 2026'
+            place.amountMinor = 490000
+            place.currency = 'RUB'
+            place.actions.cancel.financialConsequence = {
+                status: 'full_refund',
+                reason: null,
+                amountMinor: 490000,
+                currency: 'RUB',
+            }
+            place.payment = [
+                {
+                    paymentId: groupId,
+                    status: 'succeeded',
+                    amountMinor: 490000,
+                    currency: 'RUB',
+                    capturedAt: '2026-11-18T11:33:08Z',
+                    accountedAt: '2026-11-18T11:35:10Z',
+                    signedSuccessReceivedAt: '2026-11-18T11:35:09Z',
+                    reviewStatus: 'not_required',
+                },
+            ]
+            const timeline = Array.from({ length: 25 }, (_, index) => ({
+                kind: index % 2 === 0 ? 'registration' : 'payment',
+                historyId: `fact:${String(index).padStart(3, '0')}`,
+                occurredAt: '2026-11-18T11:35:10Z',
+                operationId: index % 2 === 0 ? registrationId : groupId,
+                fromStatus: index === 0 ? null : index % 2 === 0 ? 'pending_payment' : 'pending',
+                toStatus: index % 2 === 0 ? 'confirmed' : 'succeeded',
+                actorId: index % 2 === 0 ? ownerUserId : null,
+                capturedAt: index % 2 === 0 ? null : '2026-11-18T11:33:08Z',
+                receivedAt: index % 2 === 0 ? null : '2026-11-18T11:35:09Z',
+                amountMinor: index % 2 === 0 ? null : '490000',
+                reason: null,
+            }))
+            response.end(
+                JSON.stringify({
+                    registration: place,
+                    timeline: timeline.slice((page - 1) * 20, page * 20),
+                    pagination: { page, pageSize: 20, totalItems: timeline.length },
+                }),
+            )
         }
         return true
     }
     if (adminList || url.pathname === '/api/v1/organizer/events/cabinet-event/participants') {
         if (
-            (adminList ? token !== 'cabinet-management-admin' : token !== 'cabinet-owner' && !token?.startsWith('cabinet-assignment-')) ||
+            (adminList
+                ? token !== 'cabinet-management-admin'
+                : token !== 'cabinet-owner' &&
+                  token !== 'cabinet-management-organizer' &&
+                  !token?.startsWith('cabinet-assignment-')) ||
             revokedAssignments.has(token)
         ) {
             sendError(response, 403, 'forbidden')
@@ -871,7 +938,11 @@ export async function handleCabinetFixture(request, response, url) {
                             actions: { cancel: null },
                         },
                     ],
-                    pagination: { page: Number(url.searchParams.get('page') ?? 1), pageSize: 20, totalItems: adminList ? 21 : 1 },
+                    pagination: {
+                        page: Number(url.searchParams.get('page') ?? 1),
+                        pageSize: 20,
+                        totalItems: adminList ? 21 : 1,
+                    },
                     calculatedAt: expiresAt,
                 }),
             )

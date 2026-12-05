@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { setTimeout } from 'node:timers/promises'
 
 import { handleCabinetFixture } from './cabinet.mjs'
+import { handleManagementRoutesFixture } from './management-routes.mjs'
 import { handleOwnEventBooking } from './own-event-booking.mjs'
 import { handlePaymentResultFixture } from './payment-result.mjs'
 
@@ -84,6 +85,7 @@ function handleCabinetEventAccess(request, response, id, locale) {
 
 async function handleParticipantFixture(request, response, url, id, locale) {
     return (
+        (await handleManagementRoutesFixture(request, response, url)) ||
         handleOwnEventBooking(request, response, url) ||
         handlePaymentResultFixture(request, response, url) ||
         (await handleCabinetFixture(request, response, url)) ||

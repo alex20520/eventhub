@@ -12,7 +12,12 @@ function sessionOwner(identity: unknown) {
         typeof identity.user.email === 'string' &&
         identity.user.email !== ''
     ) {
-        return { id: identity.user.id, email: identity.user.email }
+        const roles =
+            'roles' in identity.user && Array.isArray(identity.user.roles)
+                ? identity.user.roles.filter((role): role is string => typeof role === 'string')
+                : []
+
+        return { id: identity.user.id, email: identity.user.email, roles }
     }
     return null
 }

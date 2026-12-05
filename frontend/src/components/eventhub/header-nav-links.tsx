@@ -3,7 +3,7 @@
 import type { Locale } from '#/i18n/messages'
 
 import Link from 'next/link'
-import { useSelectedLayoutSegments } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 
 import { localizedPath } from '#/i18n/paths'
 import { activeNavHref } from '#/navigation/routes'
@@ -22,8 +22,7 @@ export function HeaderNavLinks({
     links: readonly NavLink[]
     locale: Locale
 }) {
-    const segments = useSelectedLayoutSegments()
-    const pathname = `/${segments.filter((segment) => !segment.startsWith('(')).join('/')}`
+    const pathname = usePathname()?.replace(/^\/(en|ru)(?=\/|$)/, '') || '/'
     const active = activeNavHref(pathname, links)
 
     return links.map(({ href, label }) => (

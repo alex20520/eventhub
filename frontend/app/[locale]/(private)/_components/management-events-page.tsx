@@ -10,10 +10,9 @@ import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
 import { managementPage } from '#/modules/management/participant-query'
 import { participantKeys } from '#/modules/participant-session/query-keys'
-
-import { readCabinetRoute } from '../cabinet/_components/cabinet-read'
-import { CabinetRouteShell } from '../cabinet/_components/cabinet-route'
-import { ManagementEventsReader } from './management-events-reader'
+import { ManagementEventsReader } from '@/[locale]/(private)/_components/management-events-reader'
+import { readCabinetRoute } from '@/[locale]/(private)/cabinet/_components/cabinet-read'
+import { CabinetRouteShell } from '@/[locale]/(private)/cabinet/_components/cabinet-route'
 
 export interface ManagementPageProps {
     searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -53,12 +52,15 @@ async function EventList({ scope, searchParams }: Props) {
     )
     const labels = getMessages(locale).management
     const title = labels[scope]
+    const emptySnapshot = result.status === 'unavailable' ? null : undefined
     return (
         <CabinetRouteShell
             locale={locale}
             ownerUserId={result.ownerUserId}
             title={title}
             returnPath={returnPath}
+            showTitle={false}
+            showNavigation={false}
             recheckAccessOnRestore
         >
             <QuerySnapshot
@@ -68,13 +70,7 @@ async function EventList({ scope, searchParams }: Props) {
                     locale,
                     page,
                 )}
-                data={
-                    result.status === 'ready'
-                        ? result.data
-                        : (result.status === 'unavailable'
-                          ? null
-                          : undefined)
-                }
+                data={result.status === 'ready' ? result.data : emptySnapshot}
             >
                 <ManagementEventsReader
                     scope={scope}

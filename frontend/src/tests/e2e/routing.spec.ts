@@ -47,5 +47,7 @@ test('кабинет открывается после проверки сесс
     ])
     await page.goto('/en/cabinet')
     await expect(page.getByRole('heading', { name: 'My events', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Account menu' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
 })

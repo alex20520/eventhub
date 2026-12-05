@@ -2,6 +2,7 @@ import type { Locale } from '#/i18n/messages'
 
 import { isLocale } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
+import { occupancySummaryHref } from '#/modules/management/occupancy-summary-href'
 import {
     managementPage,
     participantHref,
@@ -100,6 +101,10 @@ export function authReturnPath(returnTo: string | string[] | undefined, locale: 
 
     const [scope] = segments
 
+    if (scope === 'management') {
+        return summaryReturn(segments, query, targetLocale, fallback)
+    }
+
     if (scope === 'organizer' || scope === 'admin') {
         return managementReturn(scope, segments, query, targetLocale, fallback)
     }
@@ -113,6 +118,39 @@ export function authReturnPath(returnTo: string | string[] | undefined, locale: 
 
     const path = continuationReturn(segments, query)
     return path === null ? fallback : localizedPath(path, targetLocale)
+}
+
+function summaryReturn(
+    segments: string[],
+    query: string | undefined,
+    locale: Locale,
+    fallback: string,
+) {
+    const [, resource, encodedId, screen] = segments
+
+    if (
+        segments.length !== 4 ||
+        resource !== 'events' ||
+        screen !== 'occupancy-summary' ||
+        encodedId === undefined ||
+        encodedId === '' ||
+        query !== undefined
+    ) {
+        return fallback
+    }
+
+    let id: string
+
+    try {
+        id = decodeURIComponent(encodedId)
+    } catch {
+        return fallback
+    }
+
+    if (id === '.' || id === '..' || /[\s\p{Cc}/\\%?#@]/u.test(id)) {
+        return fallback
+    }
+    return occupancySummaryHref(locale, id)
 }
 
 function continuationReturn(segments: string[], query: string | undefined) {
@@ -223,16 +261,19 @@ function cardReturn(id: string, query: string | undefined, locale: Locale, fallb
 
     const search = new URLSearchParams(query)
     const raw = search.get('listPage') ?? '1'
+    const page = search.get('page') ?? '1'
     const status = selectedStatus(search.get('status') ?? undefined)
 
     if (
         status === null ||
         raw !== String(managementPage(raw)) ||
+        page !== String(managementPage(page)) ||
         [...search.keys()].some(
-            (key) => !['listPage', 'status'].includes(key) || search.getAll(key).length !== 1,
+            (key) =>
+                !['listPage', 'page', 'status'].includes(key) || search.getAll(key).length !== 1,
         )
     ) {
         return fallback
     }
-    return registrationCardHref(locale, id, managementPage(raw), status)
+    return registrationCardHref(locale, id, managementPage(raw), status, managementPage(page))
 }

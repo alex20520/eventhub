@@ -1,56 +1,96 @@
 'use client'
 
+import type { ComponentProps } from 'react'
+
 import type { Locale } from '#/i18n/messages'
 import type { ParticipantsSnapshot, Scope } from '#/modules/management/participant-query'
 
 import { zManagementParticipants } from '@repo/api/schemas'
 import { Button } from '@repo/core/button'
-import { useQuery } from '@tanstack/react-query'
+import { NumberedPagination } from '@repo/core/pagination'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { RefreshCwIcon, TriangleAlertIcon } from 'lucide-react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 
 import { getMessages } from '#/i18n/messages'
-import { participantHref, statuses } from '#/modules/management/participant-query'
+import { ManagementCapacityWarning } from '#/modules/management/capacity-warning'
+import { denyManagementAccess } from '#/modules/management/deny-access'
+import { EventsWorkspace } from '#/modules/management/events-workspace'
+import { OccupancySummaryLink } from '#/modules/management/occupancy-summary-link'
+import { ParticipantOverview } from '#/modules/management/participant-overview'
+import {
+    managementPage,
+    participantHref,
+    selectedStatus,
+} from '#/modules/management/participant-query'
+import { ParticipantStatusFilter } from '#/modules/management/participant-status-filter'
+import { ManagementScreenHeader } from '#/modules/management/screen-header'
 import { participantGet } from '#/modules/participant-session/participant-get'
 import { participantKeys } from '#/modules/participant-session/query-keys'
 import { useParticipantSession } from '#/modules/participant-session/session-context'
+import { ManagementExport } from '@/[locale]/(private)/_components/management-export'
+import { ManagementParticipantTable } from '@/[locale]/(private)/_components/management-participant-table'
 
-import { ManagementCapacityWarning } from './management-capacity-warning'
-import { ManagementParticipantTable } from './management-participant-table'
+function ListLink({
+    href,
+    ...props
+}: Omit<ComponentProps<typeof Link>, 'href'> & { href: string }) {
+    return (
+        <Link
+            {...props}
+            href={href}
+            prefetch={false}
+            onNavigate={(event) => {
+                event.preventDefault()
+                globalThis.history.pushState(null, '', href)
+            }}
+        />
+    )
+}
 
 export function ManagementParticipantsReader({
     bitrixAdminUrl,
     eventId,
     locale,
-    page,
     scope,
-    status,
 }: {
     bitrixAdminUrl?: string
     eventId: string
     locale: Locale
-    page: number
     scope: Scope
-    status: string
 }) {
+    const client = useQueryClient()
     const session = useParticipantSession()
-    const labels = getMessages(locale).management
-    const href = (n: number, filter = status) => participantHref(scope, locale, eventId, n, filter)
+    const { cabinet, management: labels } = getMessages(locale)
+    const searchParams = useSearchParams()
+    const page = managementPage(searchParams?.get('page'))
+    const status = selectedStatus(searchParams?.get('status') ?? undefined)
+    const href = (n: number, filter = status ?? 'confirmed') =>
+        participantHref(scope, locale, eventId, n, filter)
+    const queryKey = participantKeys.managementParticipants(
+        session.ownerUserId,
+        scope,
+        locale,
+        eventId,
+        page,
+        status ?? '',
+    )
     const query = useQuery<ParticipantsSnapshot>({
-        queryKey: participantKeys.managementParticipants(
-            session.ownerUserId,
-            scope,
-            locale,
-            eventId,
-            page,
-            status,
-        ),
+        queryKey,
+        enabled: status !== null,
         gcTime: 0,
         staleTime: 0,
         retry: false,
         refetchOnReconnect: false,
         refetchOnMount: (resource) => resource.state.isInvalidated,
         queryFn: async ({ signal }) => {
-            const search = new URLSearchParams({ scope, locale, page: String(page), status })
+            const search = new URLSearchParams({
+                scope,
+                locale,
+                page: String(page),
+                status: status ?? '',
+            })
             const response = await participantGet(
                 session,
                 `/api/participant/management-events/${encodeURIComponent(eventId)}/participants?${search}`,
@@ -58,6 +98,7 @@ export function ManagementParticipantsReader({
             )
 
             if (response?.status === 403) {
+                denyManagementAccess(client, session.ownerUserId, scope, eventId)
                 return 'forbidden'
             }
 
@@ -72,93 +113,179 @@ export function ManagementParticipantsReader({
         },
     })
     const { data } = query
-    const selected = status.split(',')
+
+    const snapshot = typeof data === 'object' ? data : undefined
+    const eventDate = snapshot
+        ? new Intl.DateTimeFormat(locale, {
+              dateStyle: 'long',
+              timeStyle: 'short',
+              timeZone: snapshot.event.timezone,
+          }).format(new Date(snapshot.event.startsAt))
+        : undefined
+    const totalPages = snapshot
+        ? Math.max(1, Math.ceil(snapshot.pagination.totalItems / snapshot.pagination.pageSize))
+        : 1
+    const emptyPage = snapshot?.items.length === 0
+    const rangeStart = snapshot && !emptyPage ? (page - 1) * snapshot.pagination.pageSize + 1 : 0
+    const rangeEnd = snapshot && !emptyPage ? rangeStart + snapshot.items.length - 1 : 0
+    const number = new Intl.NumberFormat(locale)
+
     return (
-        <div className="grid gap-4" aria-busy={query.isFetching}>
-            {query.isPending && <p role="status">{labels.participantsLoading}</p>}
-            {query.isError && (
-                <p role="alert">
-                    {typeof data === 'object'
-                        ? labels.participantsStale
-                        : labels.participantsFailed}
-                </p>
-            )}
-            {data === 'missing' && <p role="alert">{labels.missingEvent}</p>}
-            {data === 'forbidden' && <p role="alert">{labels.forbidden}</p>}
-            {typeof data === 'object' && (
-                <>
-                    <h2>{data.event.title}</h2>
-                    <ManagementCapacityWarning event={data.event} {...{ locale, bitrixAdminUrl }} />
-                    <nav aria-label={labels.statusLabel} className={`
-                        flex flex-wrap gap-3
-                        [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center
-                    `}>
-                        {statuses.map((value) => {
-                            const active = selected.includes(value)
-                            const next = statuses.filter((item) =>
-                                item === value ? !active : selected.includes(item),
-                            )
-                            return (
-                                <Link
-                                    key={value}
-                                    aria-current={active ? 'true' : undefined}
-                                    className={active ? 'font-bold underline' : undefined}
-                                    prefetch={false}
-                                    href={href(1, next.join(',') || 'all')}
-                                >
-                                    {labels.statuses[value]}
-                                </Link>
-                            )
-                        })}
-                        <Link
-                            prefetch={false}
-                            aria-current={status === 'all' ? 'true' : undefined}
-                            href={href(1, 'all')}
+        <EventsWorkspace {...{ locale, scope }} currentPage="participants">
+            <ManagementScreenHeader
+                eyebrow={labels.workspace[scope]}
+                title={snapshot?.event.title ?? labels.participants}
+                description={
+                    snapshot && (
+                        <>
+                            <time dateTime={snapshot.event.startsAt}>{eventDate}</time> ·{' '}
+                            {snapshot.event.timezone}
+                        </>
+                    )
+                }
+                actions={
+                    <Button
+                        variant="outline"
+                        type="button"
+                        className={`
+                            w-full shrink-0
+                            sm:w-auto
+                        `}
+                        loading={query.isFetching}
+                        disabled={status === null}
+                        onClick={() => {
+                            void query.refetch({ cancelRefetch: false })
+                        }}
+                    >
+                        <RefreshCwIcon aria-hidden="true" />
+                        {labels.refreshParticipants}
+                    </Button>
+                }
+            />
+            <div className="grid min-w-0 gap-4" aria-busy={query.isFetching}>
+                {status === null && (
+                    <div role="alert" className="rounded-md border bg-card p-6 text-sm">
+                        <p>{labels.invalidStatus}</p>
+                        <ListLink
+                            className="inline-flex min-h-11 items-center text-primary underline"
+                            href={href(1, 'confirmed')}
                         >
-                            {labels.all}
-                        </Link>
-                        {status !== 'confirmed' && (
-                            <Link prefetch={false} href={href(1, 'confirmed')}>
-                                {labels.reset}
-                            </Link>
+                            {labels.reset}
+                        </ListLink>
+                    </div>
+                )}
+                {status !== null && snapshot && (
+                    <>
+                        {snapshot.event.warning && (
+                            <div role="alert" className={`
+                                flex items-start gap-3 rounded-sm border border-warning/30
+                                bg-warning-soft p-4 text-sm text-warning
+                            `}>
+                                <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />
+                                <div className="min-w-0">
+                                    <h2 className="mb-1 font-bold">{labels.capacityConflict}</h2>
+                                    <ManagementCapacityWarning
+                                        event={snapshot.event}
+                                        {...{ locale, bitrixAdminUrl }}
+                                    />
+                                </div>
+                            </div>
                         )}
-                    </nav>
-                    {data.items.length > 0 ? (
-                        <ManagementParticipantTable {...{ data, locale, scope, page, status }} />
-                    ) : (
-                        <p>{labels.emptyParticipants}</p>
-                    )}
-                    <nav aria-label={labels.pagination} className={`
-                            flex gap-4
-                            [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center
+                        <ParticipantOverview data={snapshot} locale={locale} />
+                        <OccupancySummaryLink event={snapshot.event} locale={locale} />
+                    </>
+                )}
+                {status !== null && data !== 'missing' && data !== 'forbidden' && (
+                    <div className="text-sm">
+                        <ManagementExport
+                            key={JSON.stringify([session.ownerUserId, scope, eventId])}
+                            available={typeof data === 'object'}
+                            {...{ scope, eventId, status, locale }}
+                            onForbidden={() => {
+                                denyManagementAccess(client, session.ownerUserId, scope, eventId)
+                            }}
+                        />
+                    </div>
+                )}
+                {status !== null && query.isPending && (
+                    <p
+                        role="status"
+                        className="rounded-md border bg-card p-6 text-sm text-muted-foreground"
+                    >
+                        {labels.participantsLoading}
+                    </p>
+                )}
+                {query.isError && (
+                    <p role="alert" className={`
+                        rounded-sm border border-warning/30 bg-warning-soft p-4 text-sm text-warning
+                    `}>
+                        {typeof data === 'object'
+                            ? labels.participantsStale
+                            : labels.participantsFailed}
+                    </p>
+                )}
+                {data === 'missing' && (
+                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                        {labels.missingEvent}
+                    </p>
+                )}
+                {data === 'forbidden' && (
+                    <p role="alert" className="rounded-md border bg-card p-6 text-sm">
+                        {labels.forbidden}
+                    </p>
+                )}
+                {status !== null && data !== 'missing' && data !== 'forbidden' && (
+                    <ParticipantStatusFilter {...{ eventId, locale, scope, status }} />
+                )}
+                {status !== null && snapshot && (
+                    <section
+                        aria-label={labels.participants}
+                        className="min-w-0 overflow-hidden rounded-md border bg-card"
+                    >
+                        {!emptyPage ? (
+                            <ManagementParticipantTable
+                                data={snapshot}
+                                {...{ locale, scope, page, status }}
+                            />
+                        ) : (
+                            <p className="px-6 py-10 text-sm text-muted-foreground">
+                                {labels.emptyParticipants}
+                            </p>
+                        )}
+                        <div className={`
+                            flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3
+                            text-xs text-muted-foreground
                         `}>
-                        {page > 1 && (
-                            <Link
+                            <p>
+                                {labels.shownParticipants
+                                    .replace('{from}', number.format(rangeStart))
+                                    .replace('{to}', number.format(rangeEnd))
+                                    .replace(
+                                        '{total}',
+                                        number.format(snapshot.pagination.totalItems),
+                                    )}
+                            </p>
+                            <NumberedPagination
+                                page={page}
+                                totalPages={totalPages}
+                                hrefForPage={href}
+                                label={labels.participantPagination}
+                                previousLabel={labels.previous}
+                                nextLabel={labels.next}
+                                pageLabel={(value) =>
+                                    cabinet.pagePosition
+                                        .replace('{page}', number.format(value))
+                                        .replace('{pages}', number.format(totalPages))
+                                }
                                 prefetch={false}
-                                href={href(data.items.length > 0 ? page - 1 : 1)}
-                            >
-                                {data.items.length > 0 ? labels.previous : labels.first}
-                            </Link>
-                        )}
-                        {page * data.pagination.pageSize < data.pagination.totalItems && (
-                            <Link prefetch={false} href={href(page + 1)}>
-                                {labels.next}
-                            </Link>
-                        )}
-                    </nav>
-                </>
-            )}
-            <Button
-                variant="outline"
-                className="justify-self-start"
-                type="button"
-                disabled={query.isFetching}
-                onClick={() => {
-                    void query.refetch({ cancelRefetch: false })
-                }}
-            >
-                {labels.refreshParticipants}
-            </Button>
-        </div>
+                                onPageChange={(value) => {
+                                    globalThis.history.pushState(null, '', href(value))
+                                }}
+                            />
+                        </div>
+                    </section>
+                )}
+            </div>
+        </EventsWorkspace>
     )
 }

@@ -56,7 +56,6 @@ async function CabinetListRoute({ searchParams }: CabinetPageProps) {
             }
             loadingFallback={<CabinetListSkeleton locale={locale} />}
             showNavigation={false}
-            showSignOut={false}
         >
             <QuerySnapshot
                 queryKey={participantKeys.list(result.ownerUserId ?? '', locale, period, page)}

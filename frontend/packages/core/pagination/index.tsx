@@ -87,10 +87,26 @@ function PaginationNext({
     )
 }
 
+function mobilePageNumbers(page: number, totalPages: number) {
+    if (totalPages <= 4) {
+        return Array.from({ length: totalPages }, (_, index) => index + 1)
+    }
+
+    // У конца списка оставляем последние два номера, даже если текущий в ряд не попадает.
+    const isNearEnd = page >= totalPages - 2
+    const middle = isNearEnd ? totalPages - 1 : Math.max(2, page)
+    const numbers = [1, middle, totalPages]
+    return numbers.flatMap((number, index) => {
+        const previous = numbers[index - 1]
+        return previous !== undefined && number - previous === 2 ? [previous + 1, number] : [number]
+    })
+}
+
 export function NumberedPagination({
     hrefForPage,
     label,
     nextLabel,
+    onPageChange,
     page,
     pageLabel,
     prefetch,
@@ -104,6 +120,7 @@ export function NumberedPagination({
     previousLabel: string
     totalPages: number
     hrefForPage: (page: number) => string
+    onPageChange?: (page: number) => void
     pageLabel: (page: number) => string
 }) {
     if (totalPages === 0 || (totalPages === 1 && page === 1)) {
@@ -113,6 +130,40 @@ export function NumberedPagination({
     const start = Math.max(1, Math.min(page - 1, totalPages - 2))
     const numbers = [1, start, start + 1, start + 2, totalPages]
     const pages = [...new Set(numbers.filter((n) => n <= totalPages))]
+    const mobilePages = mobilePageNumbers(page, totalPages)
+    const currentPageIsHidden = !mobilePages.includes(page)
+    const navigateToPage = (target: number): React.ComponentProps<typeof Link>['onNavigate'] =>
+        onPageChange
+            ? (event) => {
+                  event.preventDefault()
+                  onPageChange(target)
+              }
+            : undefined
+    const renderPages = (visiblePages: number[], className: string) =>
+        visiblePages.map((number, index) => {
+            const previous = visiblePages[index - 1]
+            return (
+                <Fragment key={number}>
+                    {previous !== undefined && number - previous > 1 && (
+                        <PaginationItem aria-hidden="true" className={className}>
+                            <span className="px-1">…</span>
+                        </PaginationItem>
+                    )}
+                    <PaginationItem className={className}>
+                        <PaginationLink
+                            href={hrefForPage(number)}
+                            aria-label={pageLabel(number)}
+                            isActive={number === page}
+                            className="min-h-11 min-w-11"
+                            prefetch={prefetch}
+                            onNavigate={navigateToPage(number)}
+                        >
+                            {number}
+                        </PaginationLink>
+                    </PaginationItem>
+                </Fragment>
+            )
+        })
     return (
         <Pagination aria-label={label}>
             <PaginationContent className="flex-wrap justify-center">
@@ -123,32 +174,20 @@ export function NumberedPagination({
                             href={hrefForPage(Math.min(page - 1, totalPages))}
                             rel="prev"
                             prefetch={prefetch}
+                            onNavigate={navigateToPage(Math.min(page - 1, totalPages))}
                         />
                     </PaginationItem>
                 )}
-                {pages.map((number, index) => {
-                    const previous = pages[index - 1]
-                    return (
-                        <Fragment key={number}>
-                            {previous !== undefined && number - previous > 1 && (
-                                <PaginationItem aria-hidden="true">
-                                    <span className="px-1">…</span>
-                                </PaginationItem>
-                            )}
-                            <PaginationItem>
-                                <PaginationLink
-                                    href={hrefForPage(number)}
-                                    aria-label={pageLabel(number)}
-                                    isActive={number === page}
-                                    className="min-h-11 min-w-11"
-                                    prefetch={prefetch}
-                                >
-                                    {number}
-                                </PaginationLink>
-                            </PaginationItem>
-                        </Fragment>
-                    )
-                })}
+                {renderPages(pages, 'hidden sm:list-item')}
+                {renderPages(mobilePages, 'sm:hidden')}
+                {currentPageIsHidden && (
+                    <PaginationItem className={`
+                        sr-only
+                        sm:hidden
+                    `}>
+                        <span aria-current="page">{pageLabel(page)}</span>
+                    </PaginationItem>
+                )}
                 {page < totalPages && (
                     <PaginationItem>
                         <PaginationNext
@@ -156,6 +195,7 @@ export function NumberedPagination({
                             href={hrefForPage(page + 1)}
                             rel="next"
                             prefetch={prefetch}
+                            onNavigate={navigateToPage(page + 1)}
                         />
                     </PaginationItem>
                 )}

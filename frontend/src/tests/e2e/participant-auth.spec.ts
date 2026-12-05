@@ -257,24 +257,46 @@ test.describe('participant session expiry and logout', () => {
             ])
         })
 
-        for (const revokeStatus of [204, 401, 502]) {
+        for (const revokeStatus of [204, 401, 502] as const) {
             test(`logout ${revokeStatus} removes cookie/context and gives an accurate localized status: ${locale}`, async ({
                 context,
                 page,
             }) => {
                 const labels = getMessages(locale).auth
-                const requests = await mockSessionLifecycle(page, { revokeStatus })
+                const requests: string[] = []
+                let signOutActions = 0
+                page.on('request', (request) => {
+                    const path = new URL(request.url()).pathname
+
+                    if (path.startsWith('/api/participant/')) {
+                        requests.push(`${request.method()} ${path}`)
+                    }
+
+                    if (
+                        request.method() === 'POST' &&
+                        request.headers()['next-action'] !== undefined
+                    ) {
+                        signOutActions += 1
+                    }
+                })
+                const token = {
+                    204: 'cabinet-owner',
+                    401: 'cabinet-revoke-expired',
+                    502: 'cabinet-revoke-error',
+                }[revokeStatus]
                 await context.addCookies([
                     {
                         name: sessionCookie,
-                        value: 'test-credential',
+                        value: token,
                         url: 'http://localhost:3101',
                         httpOnly: true,
                         sameSite: 'Lax',
                     },
                 ])
                 await page.goto(`/${locale}/auth`)
-                await expect(page.getByRole('button', { name: labels.signOut })).toBeVisible()
+                await expect(
+                    page.getByRole('link', { name: labels.continue, exact: true }),
+                ).toBeVisible()
                 const initialReads = [...requests]
                 await page.evaluate(
                     ({ key, owner }) => {
@@ -282,7 +304,10 @@ test.describe('participant session expiry and logout', () => {
                     },
                     { key: participantOperationContextKey, owner: ownerUserId },
                 )
-                await page.getByRole('button', { name: labels.signOut }).click()
+                await page
+                    .getByRole('button', { name: getMessages(locale).shell.accountMenu })
+                    .click()
+                await page.getByRole('menuitem', { name: labels.signOut }).click()
                 const message = revokeStatus === 502 ? labels.revokeUnconfirmed : labels.signedOut
                 await expect(page.getByText(message)).toBeVisible()
                 await expect(page.getByRole('textbox', { name: labels.email })).toBeVisible()
@@ -301,7 +326,8 @@ test.describe('participant session expiry and logout', () => {
                     ),
                 ).toBe(revokeStatus === 502 ? 'revokeUnconfirmed' : 'signedOut')
                 const afterLogout = [...requests]
-                expect(afterLogout).toEqual([...initialReads, 'DELETE /api/participant/session'])
+                expect(afterLogout).toEqual(initialReads)
+                expect(signOutActions).toBe(1)
                 await page.reload()
                 await expect(page.getByText(message)).toBeVisible()
                 expect(requests).toEqual(afterLogout)

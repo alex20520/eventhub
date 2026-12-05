@@ -1,3 +1,5 @@
+'use client'
+
 import type { Locale } from '#/i18n/messages'
 
 import Link from 'next/link'
@@ -9,11 +11,16 @@ import { LocaleToggle } from '#/components/eventhub/locale-toggle'
 import { ThemeToggle } from '#/components/eventhub/theme-toggle'
 import { getMessages } from '#/i18n/messages'
 import { localizedPath } from '#/i18n/paths'
-import { navigation } from '#/navigation/routes'
+import { useParticipantSessionController } from '#/modules/participant-session/use-participant-session-controller'
+import { headerNavigation, navigation } from '#/navigation/routes'
 
 export function SiteHeader({ locale }: { locale: Locale }) {
     const labels = getMessages(locale).shell
-    const links = [navigation.catalog, navigation.cabinet].map((link) => ({
+    const session = useParticipantSessionController()
+    const navigationLinks = headerNavigation(
+        session.state.status === 'authenticated' ? session.state.roles : [],
+    )
+    const links = navigationLinks.map((link) => ({
         href: link.href,
         label: labels[link.labelKey],
     }))
@@ -67,7 +74,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
                         <LocaleToggle labels={labels} locale={locale} />
                     </Suspense>
                     <ThemeToggle labels={labels} />
-                    <HeaderAccount locale={locale} />
+                    <HeaderAccount locale={locale} links={navigationLinks} session={session} />
                 </div>
             </div>
         </header>

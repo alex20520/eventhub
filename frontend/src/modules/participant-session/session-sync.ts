@@ -1,7 +1,7 @@
 import type { ParticipantAccessBlock } from '#/modules/participant-session/operation-context'
 
 type SessionChange =
-    | { email: string; ownerUserId: string; status: 'authenticated' }
+    | { email: string; ownerUserId: string; roles: readonly string[]; status: 'authenticated' }
     | { status: 'loading' | ParticipantAccessBlock }
 
 const sessionChangeEvent = 'eventhub-participant-session-change'
@@ -50,6 +50,7 @@ export function cookieLoginSinceLogout() {
 export function subscribeCookieChange(listener: (change: CookieChange) => void) {
     function receive(event: StorageEvent) {
         const change = event.newValue
+
         if (
             event.key === cookieChangeKey &&
             (change === 'login' ||
@@ -60,6 +61,7 @@ export function subscribeCookieChange(listener: (change: CookieChange) => void) 
             listener(change)
         }
     }
+
     globalThis.addEventListener('storage', receive)
     return () => globalThis.removeEventListener('storage', receive)
 }
