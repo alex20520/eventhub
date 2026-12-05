@@ -20,4 +20,18 @@ final class OrganizerAssignmentRepository extends ServiceEntityRepository
     {
         return $this->find($eventId);
     }
+
+    /** null означает неизвестное событие; null в organizerUserId — административный маршрут после проверки роли. */
+    public function canReadEvent(string $eventId, ?string $organizerUserId): ?bool
+    {
+        $allowed = $this->getEntityManager()->getConnection()->fetchOne(
+            'SELECT CASE WHEN CAST(:user AS uuid) IS NULL OR EXISTS (
+                SELECT 1 FROM organizer_assignment a JOIN identity_user u USING (organizer_source_id)
+                WHERE a.event_id = e.source_id AND u.id = :user
+            ) THEN 1 ELSE 0 END FROM event_content e WHERE e.source_id = :event',
+            ['user' => $organizerUserId, 'event' => $eventId],
+        );
+
+        return false === $allowed ? null : 1 === (int) $allowed;
+    }
 }

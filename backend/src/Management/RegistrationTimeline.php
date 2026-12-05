@@ -19,6 +19,12 @@ final readonly class RegistrationTimeline
         private ReadRegistrationActions $actions,
     ) {}
 
+    public function exists(string $id): bool
+    {
+        return 1 === preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $id)
+            && null !== $this->seats->findSeat($id);
+    }
+
     public function page(Participant $admin, string $id, string $locale, int $page, int $size): ?RegistrationHistoryPage
     {
         $seat = $this->seats->detailsProjectionSql($locale);

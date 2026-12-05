@@ -112,6 +112,57 @@ final class CancellationAccessApiTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    #[TestDox('История проверяет сессию, роль и существование места до параметров запроса')]
+    public function testHistoryAccessPrecedesQueryValidation(): void
+    {
+        $author = $this->seedUser($this->email('history-order-author'));
+        $seat = $this->seedSeat($this->eventId, $this->email('history-order-seat'), $author);
+        $unknown = '00000000-0000-4000-8000-000000000099';
+        foreach ([$seat, $unknown, 'unknown'] as $id) {
+            $this->request('GET', '/api/v1/admin/registrations/'.$id.'/history?page=0');
+            $this->assertJsonResponse($this->client->getResponse(), 401, 'ErrorResponse');
+            self::assertSame('unauthorized', $this->body()['error']['code']);
+        }
+        $this->authenticate($this->email('history-order-participant'));
+        foreach ([$seat, $unknown, 'unknown'] as $id) {
+            $this->request('GET', '/api/v1/admin/registrations/'.$id.'/history?page=0');
+            $this->assertJsonResponse($this->client->getResponse(), 403, 'ErrorResponse');
+            self::assertSame('forbidden', $this->body()['error']['code']);
+        }
+        $this->authenticate($this->email('history-order-admin'), ['ROLE_ADMIN']);
+        foreach ([$unknown, 'unknown'] as $id) {
+            foreach (['', '?page=0', '?page_size=2147483648'] as $query) {
+                $this->request('GET', '/api/v1/admin/registrations/'.$id.'/history'.$query);
+                $this->assertJsonResponse($this->client->getResponse(), 404, 'ErrorResponse');
+                self::assertSame('registration_not_found', $this->body()['error']['code']);
+                self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+            }
+        }
+        $this->request('GET', '/api/v1/admin/registrations/'.$seat.'/history?page=0');
+        $this->assertJsonResponse($this->client->getResponse(), 422, 'ErrorResponse');
+        self::assertSame('invalid_management_query', $this->body()['error']['code']);
+    }
+
+    #[TestDox('История принимает верхнюю границу page/page_size и отклоняет превышение')]
+    public function testHistoryPaginationUpperBounds(): void
+    {
+        $author = $this->seedUser($this->email('history-bounds-author'));
+        $seat = $this->seedSeat($this->eventId, $this->email('history-bounds-seat'), $author);
+        $url = '/api/v1/admin/registrations/'.$seat.'/history';
+        $this->authenticate($this->email('history-bounds-admin'), ['ROLE_ADMIN']);
+        foreach (['page' => 'page', 'page_size' => 'pageSize'] as $parameter => $field) {
+            $this->request('GET', $url.'?'.$parameter.'=2147483647');
+            $this->assertJsonResponse($this->client->getResponse(), 200, 'RegistrationHistoryPage');
+            self::assertSame(2147483647, $this->body()['pagination'][$field]);
+            self::assertSame($seat, $this->body()['registration']['registrationId']);
+            self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+
+            $this->request('GET', $url.'?'.$parameter.'=2147483648');
+            $this->assertJsonResponse($this->client->getResponse(), 422, 'ErrorResponse');
+            self::assertSame('invalid_management_query', $this->body()['error']['code']);
+        }
+    }
+
     public function testHistoryPaginatesEqualTimestampsAndRequiresSession(): void
     {
         $author = $this->seedUser($this->email('history-author'));

@@ -22,6 +22,7 @@ final readonly class ParticipantList
         $occupied = str_replace('?', 'statement_timestamp()', SeatLedger::OCCUPIED);
         $financial = CancellationFinancialRepository::projectionSql();
         $rows = $this->db->fetchAllAssociative(
+        $effective = ParticipantStatusFilter::effectiveSql('e.at');
             "WITH event AS (
                 SELECT e.*, coalesce(t.title, e.title) AS localized_title, statement_timestamp() AS at,
                     (CAST(:organizer AS uuid) IS NULL OR EXISTS (
@@ -31,8 +32,7 @@ final readonly class ParticipantList
                 FROM event_content e LEFT JOIN event_translation t ON t.event_id = e.source_id AND t.locale = :locale
                 WHERE e.source_id = :id
             ), seats AS (
-                SELECT r.*, CASE WHEN status = 'pending_payment' AND hold_expires_at <= e.at THEN 'expired'
-                    ELSE status END AS effective_status
+                SELECT r.*, $effective AS effective_status
                 FROM registration r JOIN event e ON e.permitted AND r.event_id = e.source_id
             ), filtered AS (SELECT * FROM seats WHERE effective_status IN (:statuses)),
             selected AS (SELECT * FROM filtered ORDER BY created_at, id LIMIT :size OFFSET :offset)

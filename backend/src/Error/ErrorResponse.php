@@ -18,9 +18,9 @@ final readonly class ErrorResponse
     }
 
     /** @param array<string, mixed>|object $details */
-    public static function json(string $code, string $message, array|object $details = [], int $status = 409): JsonResponse
+    public static function json(string $code, string $message, array|object $details = [], int $status = 409, ?string $requestId = null): JsonResponse
     {
-        $body = new self($code, $message, $details, self::requestId());
+        $body = new self($code, $message, $details, $requestId ?? self::requestId());
 
         return new JsonResponse([
             'error' => [

@@ -8,6 +8,11 @@ use App\Registration\RegistrationStatus;
 
 final class ParticipantStatusFilter
 {
+    public static function effectiveSql(string $at): string
+    {
+        return "CASE WHEN status = 'pending_payment' AND hold_expires_at <= $at THEN 'expired' ELSE status END";
+    }
+
     /** @return list<string>|null null означает недопустимое значение параметра. */
     public static function parse(mixed $value = 'confirmed'): ?array
     {
