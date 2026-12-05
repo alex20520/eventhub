@@ -17,10 +17,10 @@ fi
 compose=(docker compose -f docker-compose.yml -f docker-compose.app.yml)
 "${compose[@]}" config --quiet
 "${compose[@]}" build api bitrix
-"${compose[@]}" stop frontend api bitrix-delivery event-import-worker event-reconcile email-worker
+"${compose[@]}" stop frontend api bitrix-delivery event-import-worker event-reconcile email-worker payment-worker payment-refund payment-reconcile
 "${compose[@]}" run --rm --no-deps frontend npm ci
 "${compose[@]}" run --rm --no-deps api composer install --no-interaction
-"${compose[@]}" up -d --wait --wait-timeout 120
+"${compose[@]}" up -d --wait --wait-timeout 120 api bitrix
 if ! "${compose[@]}" exec -T bitrix test -f /var/www/html/bitrix/modules/main/install/wizard/wizard.php; then
     # Download on the host: some local Docker networks cannot reach the distributor.
     mkdir -p .cache
@@ -39,7 +39,7 @@ fi
 "${compose[@]}" exec -T api php bin/console cache:clear
 "${compose[@]}" exec -T api php bin/console doctrine:migrations:migrate --no-interaction
 "${compose[@]}" exec -T api php bin/console app:events:sync
-"${compose[@]}" restart bitrix-delivery event-import-worker event-reconcile
+"${compose[@]}" up -d --wait --wait-timeout 120
 source scripts/published-event-id.sh
 event_id=$(published_event_id "${compose[@]}")
 printf '\nBootstrap завершён.\n'
