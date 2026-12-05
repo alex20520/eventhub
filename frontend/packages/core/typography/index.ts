@@ -1,2 +1,5 @@
+export { typographyPresetVariants } from './preset-variants'
 export { Typography } from './typography'
+export { TypographyPreset } from './typography-preset'
 export { typographyVariants } from './variants'
+export type { TypographyPresetName, TypographyPresetProps } from './typography-preset'

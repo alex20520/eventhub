@@ -90,10 +90,12 @@
     --eventhub-text-hero: clamp(2rem, 4vw, 3.75rem);
     --eventhub-text-hero-mobile: clamp(1.9rem, 8.5vw, 3rem);
     --eventhub-text-section-mobile: 1.55rem;
+    --eventhub-text-section-title-mobile: 1.25rem;
     --eventhub-text-display: clamp(2.65rem, 5.3vw, 5.4rem);
     --eventhub-leading-tight: 1.08;
     --eventhub-leading-heading: 1.18;
     --eventhub-leading-body: 1.6;
+    --eventhub-leading-event-copy: 1.625rem;
     --eventhub-tracking-hero: -0.035em;
     --space-1: 4px;
     --space-2: 8px;

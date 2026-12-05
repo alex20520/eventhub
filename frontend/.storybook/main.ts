@@ -3,6 +3,8 @@ import type { StorybookConfig } from '@storybook/nextjs-vite'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { mergeConfig } from 'vite'
+
 function getAbsolutePath(value: string) {
     return path.dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)))
 }
@@ -26,6 +28,15 @@ const config: StorybookConfig = {
         reactDocgen: false,
     },
     staticDirs: ['../public'],
+    viteFinal(viteConfig) {
+        return mergeConfig(viteConfig, {
+            server: {
+                watch: {
+                    ignored: ['**/.next/**', '**/storybook-static/**'],
+                },
+            },
+        })
+    },
 }
 
 export default config

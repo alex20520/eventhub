@@ -22,7 +22,9 @@
     --text-hero: var(--eventhub-text-hero);
     --text-hero-mobile: var(--eventhub-text-hero-mobile);
     --text-section-mobile: var(--eventhub-text-section-mobile);
+    --text-section-title-mobile: var(--eventhub-text-section-title-mobile);
     --text-display: var(--eventhub-text-display);
+    --leading-event-copy: var(--eventhub-leading-event-copy);
     --radius-xs: var(--eventhub-radius-xs);
     --radius-sm: var(--eventhub-radius-sm);
     --radius-md: var(--eventhub-radius-md);
