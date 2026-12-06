@@ -209,3 +209,18 @@ partial-group-payment-acceptance:
 ## Проверить доступ участника и сотрудников через прокси и выгрузку участников в CSV.
 participant-ingress-test:
 	bash scripts/check-participant-ingress.sh --isolated-docker
+
+.PHONY: load-registration load-event-page
+export EVENT_ID
+
+## Проверить конкурентную регистрацию: make load-registration EVENT_ID=8.
+load-registration:
+	python3 scripts/load-registration.py "$$EVENT_ID" $(LOAD_ARGS)
+
+## Проверить страницу события под нагрузкой: make load-event-page EVENT_ID=8.
+load-event-page:
+	@case "$$EVENT_ID" in ''|*[!0-9]*) echo 'Укажите числовой EVENT_ID, например EVENT_ID=8.' >&2; exit 2;; esac; \
+	proxy_addr=$$($(APP_COMPOSE) port proxy 80) && \
+	docker run --rm -i --network host \
+	  -e EVENT_URL="http://eventhub.127.0.0.1.nip.io:$${proxy_addr##*:}/ru/events/$$EVENT_ID" \
+	  grafana/k6 run - < scripts/load-event-page.js
